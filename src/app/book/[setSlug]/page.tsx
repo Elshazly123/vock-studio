@@ -9,13 +9,13 @@ export default async function BookPage({
   params,
   searchParams,
 }: {
-  params: { setSlug: string };
-  searchParams: { categoryId?: string; hours?: string };
+  params: Promise<{ setSlug: string }>;
+  searchParams: Promise<{ categoryId?: string; hours?: string }>;
 }) {
-  const raw = await prisma.set.findUnique({ where: { slug: params.setSlug } });
-  if (!raw) notFound();
+  const raw = await prisma.set.findUnique({ where: { slug: (await params).setSlug } });
+  if (!raw?.isActive) notFound();
   const set = parseSet(raw);
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
   const l = localizeSet(set, locale);
 
@@ -26,9 +26,10 @@ export default async function BookPage({
   });
   const categories = rawCategories.map(parseCategory);
 
+  const query = await searchParams;
   const preselected =
-    searchParams.categoryId && searchParams.hours
-      ? { categoryId: searchParams.categoryId, hours: Number(searchParams.hours) }
+    query.categoryId && query.hours
+      ? { categoryId: query.categoryId, hours: Number(query.hours) }
       : undefined;
 
   return (

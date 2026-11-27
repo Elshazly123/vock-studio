@@ -199,23 +199,19 @@ async function main() {
   }
 
   console.log("🌱 إضافة حساب صاحب الاستوديو...");
-  const ownerPassword = process.env.OWNER_PASSWORD || "admin123";
-  const passwordHash = await bcrypt.hash(ownerPassword, 10);
-  await prisma.teamMember.upsert({
-    where: { username: "admin" },
-    update: { passwordHash, canSettings: true },
-    create: {
-      name: "صاحب الاستوديو",
-      username: "admin",
-      passwordHash,
-      isOwner: true,
-      canBookings: true,
-      canSets: true,
-      canPricing: true,
-      canTeam: true,
-      canSettings: true,
-    },
-  });
+  const owner = await prisma.teamMember.findUnique({ where: { username: "admin" }, select: { id: true } });
+  if (!owner) {
+    const password = process.env.OWNER_PASSWORD;
+    if (!password || password.length < 16 || Buffer.byteLength(password) > 72) {
+      throw new Error("Set a unique OWNER_PASSWORD between 16 characters and 72 bytes before creating the owner.");
+    }
+    await prisma.teamMember.create({
+      data: {
+        name: "صاحب الاستوديو", username: "admin", passwordHash: await bcrypt.hash(password, 10),
+        isOwner: true, canBookings: true, canSets: true, canPricing: true, canTeam: true, canSettings: true,
+      },
+    });
+  }
 
   console.log("🌱 إضافة إعدادات الموقع الافتراضية...");
   await prisma.siteSettings.upsert({
@@ -224,8 +220,6 @@ async function main() {
     create: { id: "main" },
   });
 
-  console.log("✅ خلصنا. حساب الدخول الافتراضي: admin / " + ownerPassword);
-  console.log("⚠️ غيّر كلمة السر دي فورًا بعد أول نشر فعلي (متغير البيئة OWNER_PASSWORD).");
 }
 
 main()

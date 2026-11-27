@@ -2,177 +2,146 @@
 
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, verifyPassword, signSession, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { hashPassword, verifyPassword, signAccess, privateCookie, SESSION_COOKIE_NAME, SESSION_TTL } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
+import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable } from "@/lib/booking-rules";
+import { normalizeReceipt } from "@/lib/receipt";
 
-function requirePermission(key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings") {
-  const user = getCurrentUser();
-  if (!user || !user[key]) {
-    throw new Error("مش مسموحلك تعمل الإجراء ده");
-  }
+const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings"]);
+type Permission = z.infer<typeof permission>;
+
+async function requirePermission(key: Permission) {
+  const user = await getCurrentUser();
+  if (!user || !user[key]) throw new Error("مش مسموحلك تعمل الإجراء ده");
   return user;
 }
 
-// ---------- تسجيل الدخول / الخروج ----------
-
 const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_MS = 15 * 60 * 1000; // 15 دقيقة
+const LOCKOUT_MS = 15 * 60 * 1000;
+const credentials = z.object({
+  username: z.string().trim().min(1).max(100),
+  password: z.string().min(1).refine((value) => Buffer.byteLength(value) <= 72),
+});
+let dummyHash: Promise<string> | undefined;
 
 export async function login(username: string, password: string) {
-  const member = await prisma.teamMember.findUnique({ where: { username } });
-  if (!member) return { error: "اسم المستخدم أو كلمة السر غلط" };
-
-  if (member.lockedUntil && member.lockedUntil > new Date()) {
-    const minutesLeft = Math.ceil((member.lockedUntil.getTime() - Date.now()) / 60000);
-    return { error: `الحساب مقفول مؤقتًا بعد محاولات كتير غلط. حاول تاني بعد ${minutesLeft} دقيقة.` };
-  }
-
-  const ok = await verifyPassword(password, member.passwordHash);
-  if (!ok) {
-    const nextAttempts = member.failedAttempts + 1;
-    const shouldLock = nextAttempts >= MAX_FAILED_ATTEMPTS;
-    await prisma.teamMember.update({
-      where: { id: member.id },
-      data: {
-        failedAttempts: shouldLock ? 0 : nextAttempts,
-        lockedUntil: shouldLock ? new Date(Date.now() + LOCKOUT_MS) : null,
-      },
+  const parsed = credentials.safeParse({ username, password });
+  const invalid = { error: "اسم المستخدم أو كلمة السر غلط أو الحساب مقفول مؤقتًا" };
+  if (!parsed.success) return invalid;
+  const id = await serializable(async (tx) => {
+    const member = await tx.teamMember.findUnique({
+      where: { username: parsed.data.username },
+      select: { id: true, passwordHash: true, lockedUntil: true, failedAttempts: true },
     });
-    if (shouldLock) {
-      return { error: "محاولات كتير غلط. الحساب مقفول 15 دقيقة لحمايتك." };
+    const locked = member?.lockedUntil && member.lockedUntil > new Date();
+    const hash = member?.passwordHash ?? await (dummyHash ??= hashPassword(randomBytes(32).toString("hex")));
+    const ok = await verifyPassword(parsed.data.password, hash);
+    if (!member || locked) return null;
+    if (!ok) {
+      const attempts = member.failedAttempts + 1;
+      const lock = attempts >= MAX_FAILED_ATTEMPTS;
+      await tx.teamMember.update({
+        where: { id: member.id },
+        data: { failedAttempts: lock ? 0 : attempts, lockedUntil: lock ? new Date(Date.now() + LOCKOUT_MS) : null },
+      });
+      return null;
     }
-    return { error: "اسم المستخدم أو كلمة السر غلط" };
-  }
-
-  // دخول ناجح: نصفّر أي محاولات فاشلة سابقة
-  if (member.failedAttempts > 0 || member.lockedUntil) {
-    await prisma.teamMember.update({
-      where: { id: member.id },
-      data: { failedAttempts: 0, lockedUntil: null },
-    });
-  }
-
-  const token = signSession({
-    id: member.id,
-    name: member.name,
-    username: member.username,
-    canBookings: member.canBookings,
-    canSets: member.canSets,
-    canPricing: member.canPricing,
-    canTeam: member.canTeam,
-    canSettings: member.canSettings,
+    if (member.failedAttempts || member.lockedUntil) {
+      await tx.teamMember.update({ where: { id: member.id }, data: { failedAttempts: 0, lockedUntil: null } });
+    }
+    return member.id;
   });
-
-  cookies().set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7, // أسبوع
+  if (!id) return invalid;
+  (await cookies()).set(SESSION_COOKIE_NAME, signAccess("admin", id, SESSION_TTL), {
+    ...privateCookie, path: "/", maxAge: SESSION_TTL,
   });
-
   return { ok: true };
 }
 
 export async function logout() {
-  cookies().delete(SESSION_COOKIE_NAME);
+  (await cookies()).delete(SESSION_COOKIE_NAME);
 }
 
 // ---------- الحجوزات ----------
 
 export async function confirmBooking(bookingId: string) {
-  requirePermission("canBookings");
-  await prisma.booking.update({
-    where: { id: bookingId },
-    data: { status: "confirmed" },
+  await requirePermission("canBookings");
+  recordId.parse(bookingId);
+  return serializable(async (tx) => {
+    const booking = await tx.booking.findUnique({ where: { id: bookingId } });
+    if (!booking || !["pending_deposit", "pending_verification", "confirmed"].includes(booking.status)) {
+      return { error: "الحجز غير موجود" };
+    }
+    if (booking.status === "confirmed") return { ok: true };
+    const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
+      booking.startTime, booking.tierHours, booking.id);
+    if (conflict) return { error: conflict };
+    await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" } });
+    return { ok: true };
   });
 }
 
 export async function deleteBooking(bookingId: string) {
-  requirePermission("canBookings");
-  await prisma.booking.delete({ where: { id: bookingId } });
+  await requirePermission("canBookings");
+  await prisma.booking.delete({ where: { id: recordId.parse(bookingId) } });
 }
 
-export async function createBookingAdmin(input: {
-  setId: string;
-  categoryId: string;
-  tierHours: number;
-  customerName: string;
-  customerPhone: string;
-  customerEmail: string;
-  date: string;
-  startTime: string;
-  notes?: string;
-}) {
-  requirePermission("canBookings");
-
-  const tier = await prisma.pricingTier.findFirst({
-    where: { categoryId: input.categoryId, hours: input.tierHours },
+export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
+  await requirePermission("canBookings");
+  const { date, ...data } = bookingFields.extend({
+    customerPhone: z.string().trim().min(1).max(30).regex(/^\+?[\d ()-]+$/),
+  }).parse({
+    ...input, customerEmail: input?.customerEmail || "no-email@vockstudio.com",
   });
-  if (!tier) throw new Error("الباقة غير متاحة");
-
-  const depositAmount = Math.round((tier.price * 0.2) / 50) * 50;
-
-  await prisma.booking.create({
-    data: {
-      setId: input.setId,
-      categoryId: input.categoryId,
-      tierHours: input.tierHours,
-      customerName: input.customerName,
-      customerPhone: input.customerPhone,
-      customerEmail: input.customerEmail || "no-email@vockstudio.com",
-      date: new Date(`${input.date}T00:00:00`),
-      startTime: input.startTime,
-      price: tier.price,
-      depositAmount,
-      notes: input.notes,
-      status: "confirmed", // حجز يدوي من الأدمن بيتحط مؤكد على طول
-    },
+  await serializable(async (tx) => {
+    const tier = await tx.pricingTier.findUnique({
+      where: { categoryId_hours: { categoryId: data.categoryId, hours: data.tierHours } }, select: { price: true },
+    });
+    if (!tier) throw new Error("الباقة غير متاحة");
+    const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
+    if (conflict) throw new Error(conflict);
+    await tx.booking.create({
+      data: {
+        ...data, date: dateRange(date).gte, price: tier.price,
+        depositAmount: Math.round((tier.price * 0.2) / 50) * 50, status: "confirmed",
+      },
+    });
   });
 }
 
-export async function getAllBookings() {
-  requirePermission("canBookings");
-  return prisma.booking.findMany({
-    orderBy: { date: "asc" },
-    include: { set: true, category: true },
-  });
+export async function issueBookingRecovery(bookingId: string) {
+  await requirePermission("canBookings");
+  const id = recordId.parse(bookingId);
+  if (!await prisma.booking.findUnique({ where: { id: recordId.parse(id) }, select: { id: true } })) return null;
+  return signAccess("booking-recovery", id, 60 * 60);
 }
 
 // ---------- إدارة المواعيد المقفولة ----------
 
-export async function getBlockedSlots() {
-  requirePermission("canBookings");
-  return prisma.blockedSlot.findMany({
-    orderBy: { date: "asc" },
-  });
-}
 
 export async function addBlockedSlot(input: { date: string; setId: string | null; reason?: string }) {
-  requirePermission("canBookings");
+  await requirePermission("canBookings");
   await prisma.blockedSlot.create({
     data: {
-      date: new Date(`${input.date}T00:00:00`),
-      setId: input.setId,
-      reason: input.reason,
+      date: dateRange(day.parse(input.date)).gte,
+      setId: recordId.nullable().parse(input.setId),
+      reason: z.string().max(500).optional().parse(input.reason),
     },
   });
 }
 
 export async function removeBlockedSlot(id: string) {
-  requirePermission("canBookings");
-  await prisma.blockedSlot.delete({ where: { id } });
+  await requirePermission("canBookings");
+  await prisma.blockedSlot.delete({ where: { id: recordId.parse(id) } });
 }
 
 // ---------- السيتات والصور ----------
 
-export async function getAllSetsAdmin() {
-  requirePermission("canSets");
-  return prisma.set.findMany({ orderBy: { name: "asc" } });
-}
 
 export async function addSet() {
-  requirePermission("canSets");
+  await requirePermission("canSets");
   const created = await prisma.set.create({
     data: {
       slug: "set-" + Date.now(),
@@ -190,19 +159,24 @@ export async function updateSet(
   id: string,
   fields: { name?: string; tag?: string; description?: string; isActive?: boolean; nameEn?: string; tagEn?: string; descriptionEn?: string }
 ) {
-  requirePermission("canSets");
-  await prisma.set.update({ where: { id }, data: fields });
+  await requirePermission("canSets");
+  const label = z.string().max(200);
+  const description = z.string().max(4000);
+  const data = z.object({
+    name: label, tag: label, description, isActive: z.boolean(), nameEn: label, tagEn: label, descriptionEn: description,
+  }).partial().strict().parse(fields);
+  await prisma.set.update({ where: { id: recordId.parse(id) }, data });
 }
 
 export async function deleteSet(id: string) {
-  requirePermission("canSets");
+  await requirePermission("canSets");
   try {
-    await prisma.set.delete({ where: { id } });
+    await prisma.set.delete({ where: { id: recordId.parse(id) } });
     return { mode: "deleted" as const };
   } catch {
     // فيه حجوزات مرتبطة بالسيت ده، فمينفعش يتمسح نهائي (عشان محتفظين بسجل
     // الحجوزات القديمة). بدل كده بنخفيه من الموقع بس (isActive: false).
-    await prisma.set.update({ where: { id }, data: { isActive: false } });
+    await prisma.set.update({ where: { id: recordId.parse(id) }, data: { isActive: false } });
     return { mode: "archived" as const };
   }
 }
@@ -212,40 +186,39 @@ export async function deleteSet(id: string) {
 // الملفات فيها مؤقت. لو حجم الصور الكلي كبر أوي، الخطوة الجاية المنطقية هي
 // النقل لتخزين خارجي (S3 / Cloudinary) بدل الداتابيز.
 export async function addSetImage(setId: string, dataUrl: string) {
-  requirePermission("canSets");
-  const set = await prisma.set.findUnique({ where: { id: setId } });
+  await requirePermission("canSets");
+  const set = await prisma.set.findUnique({ where: { id: recordId.parse(setId) } });
   if (!set) throw new Error("السيت مش موجود");
   const images = JSON.parse(set.images) as string[];
-  images.push(dataUrl);
-  await prisma.set.update({ where: { id: setId }, data: { images: JSON.stringify(images) } });
+  const image = await normalizeReceipt(dataUrl);
+  if (!image) throw new Error("صورة غير صالحة");
+  images.push("data:image/jpeg;base64," + image.toString("base64"));
+  await prisma.set.update({ where: { id: recordId.parse(setId) }, data: { images: JSON.stringify(images) } });
 }
 
 export async function removeSetImage(setId: string, index: number) {
-  requirePermission("canSets");
-  const set = await prisma.set.findUnique({ where: { id: setId } });
+  await requirePermission("canSets");
+  const set = await prisma.set.findUnique({ where: { id: recordId.parse(setId) } });
   if (!set) throw new Error("السيت مش موجود");
   const images = JSON.parse(set.images) as string[];
+  if (!Number.isInteger(index) || index < 0 || index >= images.length) return;
   images.splice(index, 1);
-  await prisma.set.update({ where: { id: setId }, data: { images: JSON.stringify(images) } });
+  await prisma.set.update({ where: { id: recordId.parse(setId) }, data: { images: JSON.stringify(images) } });
 }
 
 // ---------- الأسعار ----------
 
-export async function getCategoriesAdmin() {
-  requirePermission("canPricing");
-  return prisma.pricingCategory.findMany({
-    orderBy: { sortOrder: "asc" },
-    include: { tiers: { orderBy: { hours: "asc" } } },
-  });
-}
+
+const money = z.number().finite().min(0).max(1_000_000);
 
 export async function updateTier(tierId: string, price: number, original: number) {
-  requirePermission("canPricing");
-  await prisma.pricingTier.update({ where: { id: tierId }, data: { price, original } });
+  await requirePermission("canPricing");
+  await prisma.pricingTier.update({ where: { id: recordId.parse(tierId) }, data: { price: money.parse(price), original: money.parse(original) } });
 }
 
 export async function addCategory(input: { label: string; includes: string[] }) {
-  requirePermission("canPricing");
+  await requirePermission("canPricing");
+  input = z.object({ label: z.string().trim().min(1).max(150), includes: z.array(z.string().max(200)).max(50) }).parse(input);
   const key = input.label
     .toLowerCase()
     .replace(/[^a-z0-9\u0600-\u06FF]+/g, "-")
@@ -264,37 +237,39 @@ export async function addCategory(input: { label: string; includes: string[] }) 
 }
 
 export async function deleteCategory(id: string) {
-  requirePermission("canPricing");
+  await requirePermission("canPricing");
   try {
-    await prisma.pricingCategory.delete({ where: { id } });
+    await prisma.pricingCategory.delete({ where: { id: recordId.parse(id) } });
     return { mode: "deleted" as const };
   } catch {
     // فيه حجوزات مرتبطة بالفئة دي، فبنخفيها بدل ما نمسحها نهائي
-    await prisma.pricingCategory.update({ where: { id }, data: { isActive: false } });
+    await prisma.pricingCategory.update({ where: { id: recordId.parse(id) }, data: { isActive: false } });
     return { mode: "archived" as const };
   }
 }
 
 export async function setCategoryActive(id: string, isActive: boolean) {
-  requirePermission("canPricing");
-  await prisma.pricingCategory.update({ where: { id }, data: { isActive } });
+  await requirePermission("canPricing");
+  await prisma.pricingCategory.update({ where: { id: recordId.parse(id) }, data: { isActive: z.boolean().parse(isActive) } });
 }
 
 export async function addTier(categoryId: string, hours: number, price: number, original: number) {
-  requirePermission("canPricing");
-  await prisma.pricingTier.create({ data: { categoryId, hours, price, original } });
+  await requirePermission("canPricing");
+  await prisma.pricingTier.create({ data: { categoryId: recordId.parse(categoryId), hours: z.number().int().min(1).max(24).parse(hours), price: money.parse(price), original: money.parse(original) } });
 }
 
 export async function deleteTier(tierId: string) {
-  requirePermission("canPricing");
-  await prisma.pricingTier.delete({ where: { id: tierId } });
+  await requirePermission("canPricing");
+  await prisma.pricingTier.delete({ where: { id: recordId.parse(tierId) } });
 }
 
 // ---------- الكوبونات ----------
 
 export async function getCoupons() {
-  requirePermission("canPricing");
-  return prisma.coupon.findMany({ orderBy: { createdAt: "desc" } });
+  await requirePermission("canPricing");
+  return prisma.coupon.findMany({
+    orderBy: { createdAt: "desc" }, select: { id: true, code: true, type: true, value: true, isActive: true, usageLimit: true, usedCount: true },
+  });
 }
 
 export async function addCoupon(input: {
@@ -304,44 +279,44 @@ export async function addCoupon(input: {
   usageLimit: number | null;
   expiresAt: string | null;
 }) {
-  requirePermission("canPricing");
-  await prisma.coupon.create({
-    data: {
-      code: input.code.toUpperCase().trim(),
-      type: input.type,
-      value: input.value,
-      usageLimit: input.usageLimit,
-      expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-    },
-  });
+  await requirePermission("canPricing");
+  const { expiresAt, ...data } = z.object({
+    code: couponCode, type: z.enum(["fixed", "percent"]), value: money,
+    usageLimit: z.number().int().positive().max(1_000_000).nullable(), expiresAt: day.nullable(),
+  }).refine((row) => row.type !== "percent" || row.value <= 100).parse(input);
+  await prisma.coupon.create({ data: { ...data, expiresAt: expiresAt ? new Date(expiresAt) : null } });
 }
 
 export async function toggleCoupon(id: string, isActive: boolean) {
-  requirePermission("canPricing");
-  await prisma.coupon.update({ where: { id }, data: { isActive } });
+  await requirePermission("canPricing");
+  await prisma.coupon.update({ where: { id: recordId.parse(id) }, data: { isActive: z.boolean().parse(isActive) } });
 }
 
 export async function deleteCoupon(id: string) {
-  requirePermission("canPricing");
-  await prisma.coupon.delete({ where: { id } });
+  await requirePermission("canPricing");
+  await prisma.coupon.delete({ where: { id: recordId.parse(id) } });
 }
 
 // ---------- قايمة الانتظار ----------
 
 export async function getWaitlist() {
-  requirePermission("canBookings");
-  return prisma.waitlistEntry.findMany({ orderBy: { date: "asc" } });
+  await requirePermission("canBookings");
+  const entries = await prisma.waitlistEntry.findMany({
+    orderBy: { date: "asc" },
+    select: { id: true, setId: true, date: true, customerName: true, customerPhone: true },
+  });
+  return entries.map((entry) => ({ ...entry, date: entry.date.toISOString().slice(0, 10) }));
 }
 
 export async function removeWaitlistEntry(id: string) {
-  requirePermission("canBookings");
-  await prisma.waitlistEntry.delete({ where: { id } });
+  await requirePermission("canBookings");
+  await prisma.waitlistEntry.delete({ where: { id: recordId.parse(id) } });
 }
 
 // ---------- إحصائيات ----------
 
 export async function getStats() {
-  requirePermission("canBookings");
+  await requirePermission("canBookings");
 
   const bookings = await prisma.booking.findMany({
     where: { status: { in: ["confirmed", "pending_verification"] } },
@@ -373,8 +348,18 @@ export async function getStats() {
 
 // ---------- بوستات انستجرام مختارة ----------
 
+const httpsUrl = z.string().max(2048).refine((value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+});
+
 export async function updateInstagramPosts(posts: string[]) {
-  requirePermission("canSettings");
+  await requirePermission("canSettings");
+  posts = z.array(httpsUrl.refine((url) => /^https:\/\/(?:www\.)?instagram\.com\//i.test(url))).max(30).parse(posts);
   await prisma.siteSettings.upsert({
     where: { id: "main" },
     update: { instagramPosts: JSON.stringify(posts) },
@@ -385,7 +370,16 @@ export async function updateInstagramPosts(posts: string[]) {
 // ---------- وسائط الهيرو (صور/فيديو الصفحة الرئيسية) ----------
 
 export async function updateHeroImages(images: string[]) {
-  requirePermission("canSettings");
+  await requirePermission("canSettings");
+  const existing = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: { heroImages: true } });
+  const previous: string[] = JSON.parse(existing?.heroImages ?? "[]");
+  const submitted = z.array(z.string().max(700_000)).max(20).parse(images);
+  images = await Promise.all(submitted.map(async (value) => {
+    if (previous.includes(value)) return value;
+    const image = await normalizeReceipt(value);
+    if (!image) throw new Error("صورة غير صالحة");
+    return "data:image/jpeg;base64," + image.toString("base64");
+  }));
   await prisma.siteSettings.upsert({
     where: { id: "main" },
     update: { heroImages: JSON.stringify(images) },
@@ -394,7 +388,8 @@ export async function updateHeroImages(images: string[]) {
 }
 
 export async function updateHeroVideo(url: string | null) {
-  requirePermission("canSettings");
+  await requirePermission("canSettings");
+  url = httpsUrl.nullable().parse(url);
   await prisma.siteSettings.upsert({
     where: { id: "main" },
     update: { heroVideoUrl: url },
@@ -412,7 +407,12 @@ export async function updateSettings(data: {
   facebookUrl: string | null;
   tiktokUrl: string | null;
 }) {
-  requirePermission("canSettings");
+  await requirePermission("canSettings");
+  data = z.object({
+    whatsappNumber: z.string().regex(/^\+?\d{8,16}$/), transferNumber: z.string().trim().min(1).max(100),
+    address: z.string().trim().min(1).max(500), instagramUrl: httpsUrl.nullable(),
+    facebookUrl: httpsUrl.nullable(), tiktokUrl: httpsUrl.nullable(),
+  }).strict().parse(data);
   await prisma.siteSettings.upsert({
     where: { id: "main" },
     update: data,
@@ -422,10 +422,6 @@ export async function updateSettings(data: {
 
 // ---------- الفريق ----------
 
-export async function getTeam() {
-  requirePermission("canTeam");
-  return prisma.teamMember.findMany({ orderBy: { createdAt: "asc" } });
-}
 
 export async function addTeamMember(input: {
   name: string;
@@ -437,7 +433,15 @@ export async function addTeamMember(input: {
   canTeam: boolean;
   canSettings: boolean;
 }) {
-  requirePermission("canTeam");
+  const actor = await requirePermission("canTeam");
+  input = credentials.extend({
+    name: z.string().trim().min(1).max(150),
+    password: credentials.shape.password.refine((value) => value.length >= 12),
+    canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(), canSettings: z.boolean(),
+  }).strict().parse(input);
+  if (!actor.isOwner && permission.options.some((key) => input[key] && !actor[key])) {
+    throw new Error("مش مسموحلك تمنح صلاحية مش عندك");
+  }
   const passwordHash = await hashPassword(input.password);
   await prisma.teamMember.create({
     data: {
@@ -454,10 +458,13 @@ export async function addTeamMember(input: {
 }
 
 export async function removeTeamMember(id: string) {
-  requirePermission("canTeam");
-  const member = await prisma.teamMember.findUnique({ where: { id } });
-  if (member?.isOwner) throw new Error("مينفعش تشيل الحساب الأساسي");
-  await prisma.teamMember.delete({ where: { id } });
+  const actor = await requirePermission("canTeam");
+  const member = await prisma.teamMember.findUnique({ where: { id: recordId.parse(id) } });
+  if (!member || member.isOwner || member.id === actor.id ||
+      (!actor.isOwner && permission.options.some((key) => member[key] && !actor[key]))) {
+    throw new Error("مش مسموحلك تعدل الحساب ده");
+  }
+  await prisma.teamMember.delete({ where: { id: recordId.parse(id) } });
 }
 
 export async function toggleTeamPermission(
@@ -465,6 +472,13 @@ export async function toggleTeamPermission(
   key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings",
   value: boolean
 ) {
-  requirePermission("canTeam");
-  await prisma.teamMember.update({ where: { id }, data: { [key]: value } });
+  const actor = await requirePermission("canTeam");
+  const field = permission.parse(key);
+  const allowed = z.boolean().parse(value);
+  const member = await prisma.teamMember.findUnique({ where: { id: recordId.parse(id) } });
+  if (!member || member.isOwner || member.id === actor.id ||
+      (!actor.isOwner && (!actor[field] || permission.options.some((item) => member[item] && !actor[item])))) {
+    throw new Error("مش مسموحلك تعدل الحساب ده");
+  }
+  await prisma.teamMember.update({ where: { id: member.id }, data: { [field]: allowed } });
 }

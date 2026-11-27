@@ -15,7 +15,7 @@ export default function AdminLoginPage() {
     setLoading(true);
     const res = await login(username, password);
     setLoading(false);
-    if (res?.error) {
+    if ("error" in res) {
       setError(res.error);
       return;
     }
@@ -27,6 +27,7 @@ export default function AdminLoginPage() {
     <section className="mx-auto max-w-sm px-5 py-24 text-center">
       <h1 className="font-black tracking-tight text-xl text-neutral-50">لوحة التحكم</h1>
       <input
+        autoComplete="username"
         placeholder="اسم المستخدم"
         value={username}
         onChange={(e) => setUsername(e.target.value)}
@@ -34,6 +35,7 @@ export default function AdminLoginPage() {
       />
       <input
         type="password"
+        autoComplete="current-password"
         placeholder="كلمة السر"
         value={password}
         onChange={(e) => setPassword(e.target.value)}

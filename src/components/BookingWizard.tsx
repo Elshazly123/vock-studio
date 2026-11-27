@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
 import { createBooking, getAvailableSlots, joinWaitlist, validateCoupon, type SlotStatus } from "@/lib/booking-actions";
@@ -10,7 +11,7 @@ import { t, type Locale } from "@/lib/i18n";
 type Step = 1 | 2 | 3;
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return formatInTimeZone(new Date(), "Africa/Cairo", "yyyy-MM-dd");
 }
 
 export default function BookingWizard({
@@ -70,13 +71,16 @@ export default function BookingWizard({
   const [waitlistName, setWaitlistName] = useState("");
   const [waitlistPhone, setWaitlistPhone] = useState("");
   const [waitlistSent, setWaitlistSent] = useState(false);
+  const [waitlistError, setWaitlistError] = useState<string | null>(null);
 
   useEffect(() => {
     if (step !== 2) return;
     let cancelled = false;
     setLoadingSlots(true);
     setTime(null);
-    getAvailableSlots(setId, date)
+    setWaitlistSent(false);
+    setWaitlistError(null);
+    getAvailableSlots(setId, date, pkg?.hours)
       .then((slots) => {
         if (!cancelled) setAvailableSlots(slots);
       })
@@ -86,7 +90,7 @@ export default function BookingWizard({
     return () => {
       cancelled = true;
     };
-  }, [date, step, setId]);
+  }, [date, step, setId, pkg?.hours]);
 
   async function handleApplyCoupon() {
     if (!couponInput.trim() || !pkg) return;
@@ -104,8 +108,14 @@ export default function BookingWizard({
 
   async function handleJoinWaitlist() {
     if (!waitlistName || !/^01[0125][0-9]{8}$/.test(waitlistPhone)) return;
-    await joinWaitlist({ setId, date, customerName: waitlistName, customerPhone: waitlistPhone });
-    setWaitlistSent(true);
+    setWaitlistError(null);
+    try {
+      const result = await joinWaitlist({ setId, date, customerName: waitlistName, customerPhone: waitlistPhone });
+      if (result.error) setWaitlistError(result.error);
+      else setWaitlistSent(true);
+    } catch {
+      setWaitlistError(locale === "ar" ? "تعذّر التسجيل، جرّب تاني" : "Could not join the waitlist. Try again.");
+    }
   }
 
   async function handleSubmit() {
@@ -222,6 +232,7 @@ export default function BookingWizard({
                   <button onClick={handleJoinWaitlist} className="btn-secondary w-full">
                     {s.waitlist_submit}
                   </button>
+                  {waitlistError && <p className="mt-2 text-sm text-red-400">{waitlistError}</p>}
                 </div>
               )}
             </div>

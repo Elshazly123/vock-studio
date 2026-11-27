@@ -16,7 +16,7 @@ export default async function HomePage() {
   const sets = raw.map(parseSet);
   const settings = await getSettings();
   const heroFrames = settings.heroImages.length > 0 ? settings.heroImages.slice(0, 12) : sets.flatMap((st) => st.images).slice(0, 12);
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";
 

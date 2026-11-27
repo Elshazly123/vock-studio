@@ -16,9 +16,19 @@ const DEFAULTS: SiteSettingsData = {
 function safeArray(json: string): string[] {
   try {
     const parsed = JSON.parse(json || "[]");
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
   } catch {
     return [];
+  }
+}
+
+function safeUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
   }
 }
 
@@ -29,11 +39,14 @@ export async function getSettings(): Promise<SiteSettingsData> {
     whatsappNumber: row.whatsappNumber,
     address: row.address,
     transferNumber: row.transferNumber,
-    instagramUrl: row.instagramUrl,
-    facebookUrl: row.facebookUrl,
-    tiktokUrl: row.tiktokUrl,
-    instagramPosts: safeArray(row.instagramPosts),
+    instagramUrl: safeUrl(row.instagramUrl),
+    facebookUrl: safeUrl(row.facebookUrl),
+    tiktokUrl: safeUrl(row.tiktokUrl),
+    instagramPosts: safeArray(row.instagramPosts).filter((post) => {
+      const url = safeUrl(post);
+      return url !== null && ["www.instagram.com", "instagram.com"].includes(new URL(url).hostname);
+    }),
     heroImages: safeArray(row.heroImages),
-    heroVideoUrl: row.heroVideoUrl,
+    heroVideoUrl: safeUrl(row.heroVideoUrl),
   };
 }

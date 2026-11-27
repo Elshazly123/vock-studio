@@ -1,0 +1,100 @@
+import { Prisma } from "@prisma/client";
+import { formatInTimeZone } from "date-fns-tz";
+import { z } from "zod";
+import { prisma } from "./prisma";
+import { DAILY_SLOTS } from "./types";
+
+export const recordId = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
+export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+});
+export const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+export const phone = z.string().regex(/^01[0125][0-9]{8}$/, "رقم الموبايل غير صحيح");
+export const couponCode = z.string().trim().min(1).max(80).transform((value) => value.toUpperCase());
+export const bookingFields = z.object({
+  setId: recordId,
+  categoryId: recordId,
+  tierHours: z.number().int().min(1).max(24),
+  customerName: z.string().trim().min(2, "الاسم قصير جدًا").max(150),
+  customerPhone: phone,
+  customerEmail: z.string().trim().email("الإيميل غير صحيح").max(254),
+  date: day,
+  startTime: time,
+  notes: z.string().max(2000).optional(),
+});
+
+export const customerBooking = bookingFields.extend({
+  startTime: time.refine((value) => DAILY_SLOTS.includes(value)),
+  couponCode: couponCode.optional(),
+});
+
+export const studioToday = () => formatInTimeZone(new Date(), "Africa/Cairo", "yyyy-MM-dd");
+const pendingLifetime = 2 * 60 * 60 * 1000;
+
+export function dateRange(value: string) {
+  const gte = new Date(value + "T00:00:00.000Z");
+  const lt = new Date(gte.getTime() + 86_400_000);
+  return { gte, lt };
+}
+
+export async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034" || attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
+    }
+  }
+}
+
+const dayMs = 86_400_000;
+
+export async function activeBookings(tx: Prisma.TransactionClient, setId: string, value: string, except?: string) {
+  const { gte, lt } = dateRange(value);
+  const rows = await tx.booking.findMany({
+    where: {
+      setId, date: { gte: new Date(gte.getTime() - dayMs), lt: new Date(lt.getTime() + dayMs) }, id: except ? { not: except } : undefined,
+      OR: [
+        { status: { in: ["pending_verification", "confirmed"] } },
+        { status: "pending_deposit", createdAt: { gte: new Date(Date.now() - pendingLifetime) } },
+      ],
+    },
+    select: { startTime: true, tierHours: true, date: true },
+  });
+  return rows.map(({ date, ...row }) => ({ ...row, dayOffset: Math.floor((date.getTime() - gte.getTime()) / dayMs) }));
+}
+
+export async function blockedDays(tx: Prisma.TransactionClient, setId: string, value: string) {
+  const { gte, lt } = dateRange(value);
+  const rows = await tx.blockedSlot.findMany({
+    where: { date: { gte, lt: new Date(lt.getTime() + dayMs) }, OR: [{ setId }, { setId: null }] },
+    select: { date: true },
+  });
+  return { today: rows.some((row) => row.date < lt), tomorrow: rows.some((row) => row.date >= lt) };
+}
+
+const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+
+export function overlaps(startTime: string, hours: number, other: { startTime: string; tierHours: number; dayOffset?: number }) {
+  const start = minutes(startTime);
+  const otherStart = minutes(other.startTime) + (other.dayOffset ?? 0) * 1440;
+  return start < otherStart + other.tierHours * 60 && otherStart < start + hours * 60;
+}
+
+export function overlapsBlockedDay(startTime: string, hours: number, blocked: { today: boolean; tomorrow: boolean }) {
+  return blocked.today || (blocked.tomorrow && minutes(startTime) + hours * 60 > 1440);
+}
+
+export async function bookingConflict(
+  tx: Prisma.TransactionClient, setId: string, value: string, startTime: string, hours: number, except?: string,
+) {
+  if (overlapsBlockedDay(startTime, hours, await blockedDays(tx, setId, value))) {
+    return "الاستوديو مقفول في اليوم ده، اختار يوم تاني";
+  }
+  if ((await activeBookings(tx, setId, value, except)).some((other) => overlaps(startTime, hours, other))) {
+    return "الميعاد ده اتحجز لحظة قبلك، اختار وقت تاني";
+  }
+  return null;
+}

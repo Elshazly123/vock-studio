@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { csvCell } from "@/lib/csv";
 import { useRouter } from "next/navigation";
 import type { SessionPayload } from "@/lib/auth";
 import { formatEGP, depositFor, hoursLabel, toWhatsappLink } from "@/lib/types";
 import {
   logout,
   confirmBooking,
+  issueBookingRecovery,
   deleteBooking,
   createBookingAdmin,
   addSet,
@@ -63,7 +65,7 @@ type SetRow = {
 };
 
 type TierRow = { id: string; hours: number; price: number; original: number };
-type CategoryRow = { id: string; key: string; label: string; isActive: boolean; tiers: TierRow[] };
+type CategoryRow = { id: string; label: string; isActive: boolean; tiers: TierRow[] };
 type SettingsRow = {
   whatsappNumber: string;
   address: string;
@@ -176,7 +178,8 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
   const [showManualForm, setShowManualForm] = useState(false);
 
   async function confirm(id: string) {
-    await confirmBooking(id);
+    const result = await confirmBooking(id);
+    if (result.error) window.alert(result.error);
     router.refresh();
   }
 
@@ -184,6 +187,17 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
     if (!window.confirm(`متأكد إنك عايز تمسح حجز "${customerName}" نهائيًا؟ الخطوة دي مش قابلة للتراجع.`)) return;
     await deleteBooking(id);
     router.refresh();
+  }
+
+  async function copyRecovery(id: string) {
+    try {
+      const token = await issueBookingRecovery(id);
+      if (!token) return;
+      await navigator.clipboard.writeText(`${window.location.origin}/book/access#${token}`);
+      window.alert("تم نسخ رابط صالح لمدة ساعة. أرسله للعميل بعد التحقق من هويته.");
+    } catch {
+      window.alert("تعذّر نسخ رابط الحجز");
+    }
   }
 
   const stalePending = bookings.filter((b) => {
@@ -206,7 +220,7 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
         STATUS_MAP[b.status]?.label ?? b.status,
       ]),
     ];
-    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -307,6 +321,9 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
                           واتساب تأكيد
                         </a>
                       )}
+                      <button onClick={() => copyRecovery(b.id)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400">
+                        نسخ رابط الحجز
+                      </button>
                       <button onClick={() => handleDelete(b.id, b.customerName)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-500 hover:border-red-500 hover:text-red-400">
                         حذف
                       </button>
@@ -861,7 +878,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
         <div className="grid gap-3 sm:grid-cols-3">
           <input placeholder="الاسم" value={newMember.name} onChange={(e) => setNewMember({ ...newMember, name: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
           <input placeholder="اسم المستخدم" dir="ltr" value={newMember.username} onChange={(e) => setNewMember({ ...newMember, username: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
-          <input placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
+          <input type="password" autoComplete="new-password" placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         </div>
         <div className="mt-3 flex flex-wrap gap-3">
           {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings"] as const).map((key) => (
@@ -1169,7 +1186,6 @@ type CouponRow = {
   isActive: boolean;
   usageLimit: number | null;
   usedCount: number;
-  expiresAt: string | null;
 };
 
 function CouponsTab() {
@@ -1179,7 +1195,7 @@ function CouponsTab() {
 
   function refresh() {
     getCoupons().then((data) => {
-      setCoupons(data as unknown as CouponRow[]);
+      setCoupons(data);
       setLoading(false);
     });
   }
@@ -1300,7 +1316,7 @@ function WaitlistTab({ sets }: { sets: SetRow[] }) {
 
   function refresh() {
     getWaitlist().then((data) => {
-      setEntries(data as unknown as WaitlistRow[]);
+      setEntries(data);
       setLoading(false);
     });
   }

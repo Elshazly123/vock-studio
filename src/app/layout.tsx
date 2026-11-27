@@ -22,7 +22,7 @@ const mono = IBM_Plex_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = getLocale();
+  const locale = await getLocale();
   const isAr = locale === "ar";
 
   return {
@@ -51,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const settings = await getSettings();
-  const locale = getLocale();
+  const locale = await getLocale();
   const strings = t(locale);
 
   return (

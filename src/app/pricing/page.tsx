@@ -8,7 +8,7 @@ import PricingBrowser from "@/components/PricingBrowser";
 export const revalidate = 30;
 
 export async function generateMetadata() {
-  const locale = getLocale();
+  const locale = await getLocale();
   return { title: locale === "ar" ? "الأسعار | VOCK" : "Pricing | VOCK" };
 }
 
@@ -19,7 +19,7 @@ export default async function PricingPage() {
     include: { tiers: { orderBy: { hours: "asc" } } },
   });
   const categories = raw.map(parseCategory);
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
 
   return (

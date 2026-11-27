@@ -9,11 +9,11 @@ import BookFromSetPackages from "@/components/BookFromSetPackages";
 
 export const revalidate = 30;
 
-export default async function SetDetailPage({ params }: { params: { slug: string } }) {
-  const raw = await prisma.set.findUnique({ where: { slug: params.slug } });
-  if (!raw) notFound();
+export default async function SetDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const raw = await prisma.set.findUnique({ where: { slug: (await params).slug } });
+  if (!raw?.isActive) notFound();
   const set = parseSet(raw);
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
   const l = localizeSet(set, locale);
 

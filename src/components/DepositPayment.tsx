@@ -14,9 +14,9 @@ function resizeImageFile(file: File, maxWidth = 900): Promise<string> {
       const img = new Image();
       img.onerror = reject;
       img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
+        const scale = Math.min(1, maxWidth / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
         const canvas = document.createElement("canvas");
         canvas.width = w;
         canvas.height = h;
@@ -81,9 +81,13 @@ export default function DepositPayment({
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
-    const dataUrl = await resizeImageFile(file);
-    setProofPreview(dataUrl);
-    setError(null);
+    try {
+      if (file.size > 15 * 1024 * 1024) throw new Error("Image too large");
+      setProofPreview(await resizeImageFile(file));
+      setError(null);
+    } catch {
+      setError(locale === "ar" ? "اختار صورة صالحة أقل من 15 ميجابايت" : "Choose a valid image smaller than 15 MB");
+    }
   }
 
   async function handleMarkSent() {
@@ -174,7 +178,7 @@ export default function DepositPayment({
           <label className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-sm border border-dashed border-neutral-700 text-neutral-500 hover:border-orange-500 hover:text-orange-500">
             <span className="text-2xl">+</span>
             <span className="text-xs">{s.upload_proof}</span>
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
           </label>
         )}
       </div>
