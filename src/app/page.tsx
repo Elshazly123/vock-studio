@@ -1,3 +1,5 @@
+import { HomepageWork } from "@/components/PortfolioWorks";
+import { getHomepagePortfolio } from "@/lib/portfolio";
 import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +16,7 @@ export const revalidate = 30;
 export default async function HomePage() {
   const raw = await prisma.set.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
   const sets = raw.map(parseSet);
-  const settings = await getSettings();
+  const [settings, work] = await Promise.all([getSettings(), getHomepagePortfolio()]);
   const heroFrames = settings.heroImages.length > 0 ? settings.heroImages.slice(0, 12) : sets.flatMap((st) => st.images).slice(0, 12);
   const locale = await getLocale();
   const s = t(locale);
@@ -99,6 +101,8 @@ export default async function HomePage() {
           </div>
         </Reveal>
       </section>
+
+      <HomepageWork {...work} locale={locale} />
 
       <InstagramFeed posts={settings.instagramPosts} locale={locale} />
 

@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { portfolioCategories } from "../src/lib/portfolio-defaults";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -196,6 +197,12 @@ async function main() {
         },
       });
     }
+  }
+
+  for (const [position, category] of portfolioCategories.entries()) {
+    await prisma.portfolioCategory.upsert({
+      where: { slug: category.slug }, update: {}, create: { ...category, position },
+    });
   }
 
   console.log("🌱 إضافة حساب صاحب الاستوديو...");

@@ -1,0 +1,36 @@
+import { prisma } from "./prisma";
+import { getCurrentUser } from "./session";
+import { parsePortfolioVideo } from "./portfolio-media";
+
+export const portfolioCategorySelect = { id: true, slug: true, nameEn: true, nameAr: true, position: true } as const;
+export const projectSelect = {
+  id: true, slug: true, titleEn: true, titleAr: true, client: true, descriptionEn: true, descriptionAr: true,
+  serviceEn: true, serviceAr: true, orientation: true, videoUrl: true, coverVersion: true, featured: true,
+  publishedAt: true, position: true, categoryId: true, category: { select: portfolioCategorySelect },
+} as const;
+export const projectOrder = [{ position: "asc" }, { id: "asc" }] as const;
+
+export function portfolioVideo(value: string) {
+  const hosts = (process.env.PORTFOLIO_VIDEO_HOSTS ?? "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);
+  return parsePortfolioVideo(value, hosts);
+}
+
+export async function canManagePortfolio() {
+  const user = await getCurrentUser();
+  return Boolean(user?.isOwner || user?.canPortfolio);
+}
+
+export async function getHomepagePortfolio() {
+  const [featured, settings] = await Promise.all([
+    prisma.portfolioProject.findMany({
+      where: { featured: true, publishedAt: { not: null } }, orderBy: [...projectOrder], select: projectSelect, take: 6,
+    }),
+    prisma.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreel: { select: projectSelect } } }),
+  ]);
+  const reel = settings?.showreel;
+  return { featured, showreel: reel?.publishedAt && reel.videoUrl && portfolioVideo(reel.videoUrl) ? reel : null };
+}
+
+export function coverPath(project: { id: string; coverVersion: number }) {
+  return `/portfolio/cover/${project.id}?v=${project.coverVersion}`;
+}

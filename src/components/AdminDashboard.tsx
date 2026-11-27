@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import PortfolioManager from "./PortfolioManager";
+import type { Locale } from "@/lib/i18n";
 import { csvCell } from "@/lib/csv";
 import { useRouter } from "next/navigation";
 import type { SessionPayload } from "@/lib/auth";
@@ -88,6 +90,7 @@ type TeamRow = {
   canPricing: boolean;
   canTeam: boolean;
   canSettings: boolean;
+  canPortfolio: boolean;
 };
 
 type BlockedSlotRow = { id: string; date: string; setId: string | null; reason: string | null };
@@ -106,6 +109,7 @@ export default function AdminDashboard({
   initialTeam,
   initialBlockedSlots,
   initialSettings,
+  locale,
 }: {
   user: SessionPayload;
   initialBookings: BookingRow[];
@@ -114,6 +118,7 @@ export default function AdminDashboard({
   initialTeam: TeamRow[];
   initialBlockedSlots: BlockedSlotRow[];
   initialSettings: SettingsRow;
+  locale: Locale;
 }) {
   const router = useRouter();
   const tabs = [
@@ -124,6 +129,7 @@ export default function AdminDashboard({
     { id: "pricing", label: "الأسعار", show: user.canPricing },
     { id: "coupons", label: "الكوبونات", show: user.canPricing },
     { id: "team", label: "الفريق والصلاحيات", show: user.canTeam },
+    { id: "portfolio", label: locale === "ar" ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
     { id: "settings", label: "الإعدادات العامة", show: user.canSettings },
   ].filter((t) => t.show);
   const [tab, setTab] = useState(tabs[0]?.id ?? "bookings");
@@ -167,6 +173,7 @@ export default function AdminDashboard({
       {tab === "pricing" && <PricingTab categories={initialCategories} />}
       {tab === "coupons" && <CouponsTab />}
       {tab === "team" && <TeamTab team={initialTeam} />}
+      {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
       {tab === "settings" && <SettingsTab settings={initialSettings} />}
     </section>
   );
@@ -806,6 +813,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   canPricing: "تعديل الأسعار",
   canTeam: "إدارة الفريق (صلاحية حساسة)",
   canSettings: "تعديل الإعدادات العامة",
+  canPortfolio: "إدارة معرض الأعمال",
 };
 
 function TeamTab({ team }: { team: TeamRow[] }) {
@@ -819,9 +827,10 @@ function TeamTab({ team }: { team: TeamRow[] }) {
     canPricing: false,
     canTeam: false,
     canSettings: false,
+    canPortfolio: false,
   });
 
-  async function handleToggle(id: string, key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings", value: boolean) {
+  async function handleToggle(id: string, key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio", value: boolean) {
     await toggleTeamPermission(id, key, value);
     router.refresh();
   }
@@ -834,7 +843,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
   async function handleAdd() {
     if (!newMember.name || !newMember.username || !newMember.password) return;
     await addTeamMember(newMember);
-    setNewMember({ name: "", username: "", password: "", canBookings: true, canSets: false, canPricing: false, canTeam: false, canSettings: false });
+    setNewMember({ name: "", username: "", password: "", canBookings: true, canSets: false, canPricing: false, canTeam: false, canSettings: false, canPortfolio: false });
     router.refresh();
   }
 
@@ -857,7 +866,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
               )}
             </div>
             <div className="mt-3 flex flex-wrap gap-3">
-              {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings"] as const).map((key) => (
+              {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"] as const).map((key) => (
                 <label key={key} className="flex items-center gap-2 text-xs text-neutral-300">
                   <input
                     type="checkbox"
@@ -881,7 +890,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
           <input type="password" autoComplete="new-password" placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         </div>
         <div className="mt-3 flex flex-wrap gap-3">
-          {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings"] as const).map((key) => (
+          {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"] as const).map((key) => (
             <label key={key} className="flex items-center gap-2 text-xs text-neutral-300">
               <input
                 type="checkbox"

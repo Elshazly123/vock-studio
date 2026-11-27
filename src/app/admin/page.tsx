@@ -1,3 +1,4 @@
+import { getLocale } from "@/lib/locale";
 import { redirect } from "next/navigation";
 import { teamSelect } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
@@ -36,6 +37,7 @@ export default async function AdminPage() {
   return (
     <AdminDashboard
       user={user}
+      locale={await getLocale()}
       initialBookings={bookings.map((booking) => ({
         ...booking, date: booking.date.toISOString(), createdAt: booking.createdAt.toISOString(),
         paymentProofUrl: booking.paymentProofUrl ? `/admin/receipts/${booking.id}` : null,

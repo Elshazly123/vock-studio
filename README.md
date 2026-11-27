@@ -28,3 +28,7 @@ Customers upload JPEG, PNG or WebP. The browser converts the selected image for 
 Admin requests use signed expiring cookies and retrieve current permissions server-side. Account lockout is per username. Configure ingress rate limiting for authentication and public booking, waitlist and upload traffic. Use HTTPS for production cookies.
 
 See the [Phase 1 rollout and credential rotation notes](docs/security-rollout.md).
+
+## Portfolio
+
+See the [Portfolio V2 guide](docs/portfolio-rollout.md) for publishing, approved media sources, the additive schema change, deployment, and rollback.

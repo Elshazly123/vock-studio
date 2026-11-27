@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { WorkGrid, portfolioCopy } from "@/components/PortfolioWorks";
+import { getLocale } from "@/lib/locale";
+import { portfolioCategorySelect, projectOrder, projectSelect } from "@/lib/portfolio";
+import { prisma } from "@/lib/prisma";
+import { getSettings } from "@/lib/settings";
+import { toWhatsappLink } from "@/lib/types";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const strings = portfolioCopy[await getLocale()];
+  return {
+    title: strings.portfolio, description: strings.intro, alternates: { canonical: "/portfolio" },
+    openGraph: { title: `${strings.portfolio} | VOCK`, description: strings.intro, url: "/portfolio", type: "website" },
+  };
+}
+
+export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ category?: string | string[] }> }) {
+  const [locale, categories, settings, query] = await Promise.all([
+    getLocale(),
+    prisma.portfolioCategory.findMany({ select: portfolioCategorySelect, orderBy: [{ position: "asc" }, { id: "asc" }] }),
+    getSettings(),
+    searchParams,
+  ]);
+  const current = categories.find(({ slug }) => slug === query.category);
+  const projects = await prisma.portfolioProject.findMany({
+    where: { publishedAt: { not: null }, ...(current ? { categoryId: current.id } : {}) },
+    select: projectSelect, orderBy: [...projectOrder],
+  });
+  const strings = portfolioCopy[locale];
+  const tabs = [{ slug: "", label: strings.all }, ...categories.map((category) => ({
+    slug: category.slug, label: locale === "ar" ? category.nameAr : category.nameEn,
+  }))];
+  return (
+    <div className="portfolio-shell">
+      <header className="portfolio-masthead border-b border-neutral-800 pb-9 pt-12 sm:pt-20">
+        <h1 className="portfolio-display text-5xl sm:text-7xl lg:text-8xl">{strings.title}</h1>
+        <p className="mt-4 max-w-xl text-base text-neutral-300 sm:text-lg">{strings.intro}</p>
+      </header>
+      <nav aria-label={strings.portfolio} className="my-7 flex flex-wrap gap-2">
+        {tabs.map(({ slug, label }) => {
+          const active = slug === (current?.slug ?? "");
+          return <Link key={slug} href={slug ? `/portfolio?category=${slug}` : "/portfolio"}
+            aria-current={active ? "page" : undefined} className={`portfolio-filter ${active ? "portfolio-filter-active" : ""}`}>{label}</Link>;
+        })}
+      </nav>
+      {projects.length ? <WorkGrid projects={projects} locale={locale} />
+        : <div className="portfolio-empty"><p>{strings.empty}</p></div>}
+      <div className="mt-14 flex flex-wrap gap-3 border-y border-neutral-800 py-7 sm:mt-20">
+        <Link className="btn-primary" href="/sets">{strings.booking}</Link>
+        <a className="btn-secondary" href={toWhatsappLink(settings.whatsappNumber)} rel="noreferrer" target="_blank">{strings.contact}</a>
+      </div>
+    </div>
+  );
+}

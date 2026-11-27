@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/session";
 import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable } from "@/lib/booking-rules";
 import { normalizeReceipt } from "@/lib/receipt";
 
-const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings"]);
+const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"]);
 type Permission = z.infer<typeof permission>;
 
 async function requirePermission(key: Permission) {
@@ -432,12 +432,13 @@ export async function addTeamMember(input: {
   canPricing: boolean;
   canTeam: boolean;
   canSettings: boolean;
+  canPortfolio: boolean;
 }) {
   const actor = await requirePermission("canTeam");
   input = credentials.extend({
     name: z.string().trim().min(1).max(150),
     password: credentials.shape.password.refine((value) => value.length >= 12),
-    canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(), canSettings: z.boolean(),
+    canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(), canSettings: z.boolean(), canPortfolio: z.boolean().default(false),
   }).strict().parse(input);
   if (!actor.isOwner && permission.options.some((key) => input[key] && !actor[key])) {
     throw new Error("مش مسموحلك تمنح صلاحية مش عندك");
@@ -453,6 +454,7 @@ export async function addTeamMember(input: {
       canPricing: input.canPricing,
       canTeam: input.canTeam,
       canSettings: input.canSettings,
+      canPortfolio: input.canPortfolio,
     },
   });
 }
@@ -469,7 +471,7 @@ export async function removeTeamMember(id: string) {
 
 export async function toggleTeamPermission(
   id: string,
-  key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings",
+  key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio",
   value: boolean
 ) {
   const actor = await requirePermission("canTeam");
