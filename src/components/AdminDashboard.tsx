@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import PortfolioManager from "./PortfolioManager";
+import dynamic from "next/dynamic";
 import type { Locale } from "@/lib/i18n";
 import { csvCell } from "@/lib/csv";
 import { useRouter } from "next/navigation";
@@ -41,6 +41,8 @@ import {
   updateHeroImages,
   updateHeroVideo,
 } from "@/lib/admin-actions";
+
+const PortfolioManager = dynamic(() => import("./PortfolioManager"));
 
 type BookingRow = {
   id: string;

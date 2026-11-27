@@ -1,10 +1,12 @@
+import { isPreview, siteOrigin } from "@/lib/deployment";
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = "https://vock-studio-xqfk.vercel.app";
+  const base = siteOrigin();
+  if (isPreview() || !base) return [];
   const [sets, projects] = await Promise.all([
     prisma.set.findMany({ where: { isActive: true }, select: { slug: true } }),
     prisma.portfolioProject.findMany({ where: { publishedAt: { not: null } }, select: { slug: true, updatedAt: true } }),

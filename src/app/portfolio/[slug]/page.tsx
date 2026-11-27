@@ -1,3 +1,4 @@
+import { isPreview, siteOrigin } from "@/lib/deployment";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,8 +42,8 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const strings = portfolioCopy[locale];
   const text = projectText(project, locale);
   const source = project.videoUrl && portfolioVideo(project.videoUrl);
-  const site = "https://vock-studio-xqfk.vercel.app";
-  const structured = !preview && source && project.coverVersion && project.publishedAt && {
+  const site = isPreview() ? null : siteOrigin();
+  const structured = !preview && site && source && project.coverVersion && project.publishedAt && {
     "@context": "https://schema.org", "@type": "VideoObject",
     name: text.title, description: text.description || text.category,
     thumbnailUrl: new URL(coverPath(project), site).href,

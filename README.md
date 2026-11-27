@@ -32,3 +32,5 @@ See the [Phase 1 rollout and credential rotation notes](docs/security-rollout.md
 ## Portfolio
 
 See the [Portfolio V2 guide](docs/portfolio-rollout.md) for publishing, approved media sources, the additive schema change, deployment, and rollback.
+
+For an isolated staging release, follow the [Vercel Preview launch guide](docs/vercel-preview.md).
