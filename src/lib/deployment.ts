@@ -1,17 +1,17 @@
 const productionSite = "https://vock-studio-xqfk.vercel.app";
 const previewBranch = "vock-portfolio-v2";
 
-export function isPreview(env: NodeJS.ProcessEnv = process.env) {
+export function isPreview(env: Record<string, string | undefined> = process.env) {
   return env.VERCEL_ENV === "preview";
 }
 
-export function siteOrigin(env: NodeJS.ProcessEnv = process.env): string | null {
+export function siteOrigin(env: Record<string, string | undefined> = process.env): string | null {
   if (!isPreview(env)) return productionSite;
   const hostname = env.VERCEL_URL;
   return hostname && /^[a-z0-9][a-z0-9-]*\.vercel\.app$/i.test(hostname) ? "https://" + hostname : null;
 }
 
-export function verifyPreviewEnvironment(env: NodeJS.ProcessEnv = process.env) {
+export function verifyPreviewEnvironment(env: Record<string, string | undefined> = process.env) {
   if (env.VERCEL_GIT_COMMIT_REF === previewBranch && env.VERCEL_ENV !== "preview") {
     throw new Error("The portfolio staging branch must use the Vercel Preview target.");
   }

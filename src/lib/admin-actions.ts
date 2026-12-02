@@ -7,6 +7,7 @@ import { z } from "zod";
 import { hashPassword, verifyPassword, signAccess, privateCookie, SESSION_COOKIE_NAME, SESSION_TTL } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
 import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable } from "@/lib/booking-rules";
+import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
 
 const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"]);
@@ -30,10 +31,10 @@ export async function login(username: string, password: string) {
   const parsed = credentials.safeParse({ username, password });
   const invalid = { error: "اسم المستخدم أو كلمة السر غلط أو الحساب مقفول مؤقتًا" };
   if (!parsed.success) return invalid;
-  const id = await serializable(async (tx) => {
+  const memberSession = await serializable(async (tx) => {
     const member = await tx.teamMember.findUnique({
       where: { username: parsed.data.username },
-      select: { id: true, passwordHash: true, lockedUntil: true, failedAttempts: true },
+      select: { id: true, passwordHash: true, lockedUntil: true, failedAttempts: true, sessionVersion: true, mustChangePassword: true },
     });
     const locked = member?.lockedUntil && member.lockedUntil > new Date();
     const hash = member?.passwordHash ?? await (dummyHash ??= hashPassword(randomBytes(32).toString("hex")));
@@ -46,18 +47,20 @@ export async function login(username: string, password: string) {
         where: { id: member.id },
         data: { failedAttempts: lock ? 0 : attempts, lockedUntil: lock ? new Date(Date.now() + LOCKOUT_MS) : null },
       });
+      if (lock) await auditAccount(tx, "login.locked", member.id);
       return null;
     }
     if (member.failedAttempts || member.lockedUntil) {
       await tx.teamMember.update({ where: { id: member.id }, data: { failedAttempts: 0, lockedUntil: null } });
     }
-    return member.id;
+    await auditAccount(tx, "login.succeeded", member.id, member.id);
+    return member;
   });
-  if (!id) return invalid;
-  (await cookies()).set(SESSION_COOKIE_NAME, signAccess("admin", id, SESSION_TTL), {
+  if (!memberSession) return invalid;
+  (await cookies()).set(SESSION_COOKIE_NAME, signAccess("admin", memberSession.id, SESSION_TTL, memberSession.sessionVersion), {
     ...privateCookie, path: "/", maxAge: SESSION_TTL,
   });
-  return { ok: true };
+  return { ok: true, mustChangePassword: memberSession.mustChangePassword };
 }
 
 export async function logout() {
@@ -409,7 +412,7 @@ export async function updateSettings(data: {
 }) {
   await requirePermission("canSettings");
   data = z.object({
-    whatsappNumber: z.string().regex(/^\+?\d{8,16}$/), transferNumber: z.string().trim().min(1).max(100),
+    whatsappNumber: z.string().trim().regex(/^(?:\+?\d{8,16})?$/), transferNumber: z.string().trim().min(1).max(100),
     address: z.string().trim().min(1).max(500), instagramUrl: httpsUrl.nullable(),
     facebookUrl: httpsUrl.nullable(), tiktokUrl: httpsUrl.nullable(),
   }).strict().parse(data);

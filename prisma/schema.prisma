@@ -100,6 +100,12 @@ model TeamMember {
   failedAttempts Int    @default(0)
   lockedUntil    DateTime?
   createdAt    DateTime @default(now())
+  sessionVersion Int      @default(0)
+  mustChangePassword Boolean @default(false)
+  recoveryEmail String? @unique
+  recoveryTokens AccountToken[]
+  recoveryCodes AccountBackupCode[]
+
 }
 
 // أيام/مواعيد بيقفلها الأدمن يدويًا (إجازة، صيانة...) — لو setId فاضي (null)
@@ -194,4 +200,50 @@ model PortfolioSettings {
   id         String            @id @default("main")
   showreelId String?
   showreel   PortfolioProject? @relation(fields: [showreelId], references: [id], onDelete: SetNull)
+}
+
+model AccountToken {
+  id        String    @id @default(cuid())
+  digest    String    @unique
+  purpose   String
+  email     String?
+  memberId  String
+  version   Int
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  member    TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, purpose])
+  @@index([expiresAt])
+}
+
+model AccountBackupCode {
+  id        String    @id @default(cuid())
+  digest    String    @unique
+  memberId  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  member    TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+}
+
+model AccountRateLimit {
+  id        String   @id
+  hits      Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model AccountAudit {
+  id        String   @id @default(cuid())
+  event     String
+  actorId   String?
+  memberId  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([memberId, createdAt])
 }

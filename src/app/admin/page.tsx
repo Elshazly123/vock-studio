@@ -1,14 +1,16 @@
 import { getLocale } from "@/lib/locale";
 import { redirect } from "next/navigation";
 import { teamSelect } from "@/lib/auth";
-import { getCurrentUser } from "@/lib/session";
+import { getAccountSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import AdminDashboard from "@/components/AdminDashboard";
 
 export default async function AdminPage() {
-  const user = await getCurrentUser();
-  if (!user) return redirect("/admin/login");
+  const session = await getAccountSession();
+  if (!session) return redirect("/admin/login");
+  if (session.mustChangePassword) return redirect("/admin/account");
+  const { sessionVersion, mustChangePassword, ...user } = session;
 
   const bookings = user.canBookings
     ? await prisma.booking.findMany({ orderBy: { date: "asc" }, select: {

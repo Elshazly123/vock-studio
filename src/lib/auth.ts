@@ -44,24 +44,33 @@ function signature(purpose: Purpose, body: string) {
   return createHmac("sha256", assertSigningSecret()).update(`v2:${purpose}:${body}`).digest();
 }
 
-export function signAccess(purpose: Purpose, id: string, ttl: number): string {
-  const body = Buffer.from(JSON.stringify({ id, exp: Math.floor(Date.now() / 1000) + ttl })).toString("base64url");
+export function signAccess(purpose: Purpose, id: string, ttl: number, version?: number): string {
+  const body = Buffer.from(JSON.stringify({ id, version, exp: Math.floor(Date.now() / 1000) + ttl })).toString("base64url");
   return `${body}.${signature(purpose, body).toString("base64url")}`;
 }
 
-export function verifyAccess(purpose: Purpose, token?: string): string | null {
+function readAccess(purpose: Purpose, token?: string): { id: string; version: number } | null {
   if (typeof token !== "string" || token.length > 512 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const [body, mac] = token.split(".");
   const supplied = Buffer.from(mac, "base64url");
   if (supplied.length !== 32 || supplied.toString("base64url") !== mac ||
       !timingSafeEqual(signature(purpose, body), supplied)) return null;
   try {
-    const { id, exp } = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    const { id, exp, version = 0 } = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     return typeof id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(id) &&
-      Number.isSafeInteger(exp) && exp > Math.floor(Date.now() / 1000) ? id : null;
+      Number.isSafeInteger(exp) && exp > Math.floor(Date.now() / 1000) &&
+      Number.isSafeInteger(version) && version >= 0 ? { id, version } : null;
   } catch {
     return null;
   }
+}
+
+export function verifyAccess(purpose: Purpose, token?: string): string | null {
+  return readAccess(purpose, token)?.id ?? null;
+}
+
+export function verifyAdminAccess(token?: string) {
+  return readAccess("admin", token);
 }
 
 export const privateCookie = {

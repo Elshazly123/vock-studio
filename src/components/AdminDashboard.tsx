@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { csvCell } from "@/lib/csv";
 import { useRouter } from "next/navigation";
@@ -148,9 +149,14 @@ export default function AdminDashboard({
         <p className="text-sm text-neutral-400">
           مسجل دخول كـ <span className="text-orange-500">{user.name}</span>
         </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/admin/account" className="text-sm text-orange-300 hover:underline">
+            {locale === "ar" ? "أمان الحساب" : "Account security"}
+          </Link>
         <button onClick={handleLogout} className="text-xs text-neutral-500 hover:text-orange-500">
           تسجيل خروج
         </button>
+        </div>
       </div>
 
       <div className="mb-8 flex flex-wrap gap-2">

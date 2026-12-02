@@ -66,3 +66,5 @@ The [bootstrap script](bootstrap-staging-admin.cjs) checks the URL and server id
 ## Preview handoff
 
 Confirm the existing branch-scoped `DATABASE_URL` uses **vock_staging_runtime**, not the migration login, and has `sslmode=require&sslaccept=strict`. The independently configured `STAGING_DATABASE_HOST` must match the runtime URL's exact host, including an explicit port if present. `STAGING_DATABASE_NAME` must be `vock_staging` and `STAGING_DATABASE_USER` must be `vock_staging_runtime`. Keep the staging signing secret separate from production. The runtime binding may use a Neon pooled endpoint if the corresponding identity and client options match the Preview guard. Compare Neon project IDs and branch/endpoint mapping against both production database bindings before launch. This bundle neither changes Vercel nor launches a deployment.
+
+For an already initialized staging database that needs Phase 4 account recovery, follow the [account security migration and operator recovery guide](../../docs/account-security.md).
