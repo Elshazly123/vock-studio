@@ -29,6 +29,11 @@ export default function AccountSecuritySettings({ locale, forced, verifiedEmail,
     const data = new FormData(form);
     const read = (key: string) => String(data.get(key) ?? "");
     const current = read("current");
+    if (section === "codes" && (unusedCodes ?? 0) > 0 &&
+        !window.confirm(locale === "ar"
+          ? "هيتم إلغاء كل الرموز الاحتياطية القديمة غير المستخدمة. هل تريد المتابعة؟"
+          : "All unused backup codes will be invalidated. Continue?")) return;
+    if (section === "codes") setCodes([]);
     setBusy(section);
     setNotice(undefined);
     if (section === "staff") setTemporary("");
@@ -95,6 +100,24 @@ export default function AccountSecuritySettings({ locale, forced, verifiedEmail,
       {!forced && <Link href="/admin" className="text-sm text-orange-300 underline">{s.dashboard}</Link>}
     </div>
     {forced && <p className="mb-6 text-orange-300">{s.forced}</p>}
+    {!forced && <section aria-label={locale === "ar" ? "حالة استعادة الحساب" : "Recovery readiness"} className="mb-6 rounded-sm border border-neutral-800 bg-neutral-900/55 p-5">
+      <h2 className="mb-3 text-base font-semibold">{locale === "ar" ? "حالة استعادة الحساب" : "Recovery readiness"}</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="min-w-0 rounded-sm border border-neutral-800 p-3">
+          <p className="text-sm text-neutral-400">{s.email}</p>
+          <p className={verifiedEmail ? "mt-1 break-all text-sm text-green-300" : "mt-1 text-sm text-orange-300"}>{verifiedEmail ? s.verified : s.unset}</p>
+        </div>
+        <div className="rounded-sm border border-neutral-800 p-3">
+          <p className="text-sm text-neutral-400">{s.codes}</p>
+          <p className={(unusedCodes ?? 0) > 0 ? "mt-1 text-sm text-green-300" : "mt-1 text-sm text-orange-300"}>{s.existingCodes}: {unusedCodes ?? 0}</p>
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-neutral-300">
+        {(unusedCodes ?? 0) === 0
+          ? (locale === "ar" ? "أنشئ رموزًا احتياطية واحفظها في مدير كلمات المرور حتى تتمكن من استعادة حسابك بدون بريد أو تدخل تقني." : "Generate backup codes and save them in a password manager to recover your account without email or technical assistance.")
+          : (locale === "ar" ? "احتفظ بالرموز في مكان آمن. كل رمز يُستخدم مرة واحدة." : "Keep your codes in a safe place. Each code works once.")}
+      </p>
+    </section>}
     <div className="grid items-start gap-4 lg:grid-cols-2">
       {sectionForm("password", s.change, <>
         {current()}
@@ -116,7 +139,7 @@ export default function AccountSecuritySettings({ locale, forced, verifiedEmail,
         {sectionForm("codes", s.codes, <>
           <p className="text-sm text-neutral-400">{s.existingCodes} · {unusedCodes}</p>
           {current()}
-          {button(s.generate)}
+          {button((unusedCodes ?? 0) > 0 ? s.generate : (locale === "ar" ? "إنشاء رموز احتياطية" : "Generate backup codes"))}
           {codes.length > 0 && <ul dir="ltr" className="grid gap-2 break-all rounded-sm bg-neutral-950 p-3 font-mono text-xs sm:grid-cols-2">
             {codes.map((code) => <li key={code}>{code}</li>)}
           </ul>}

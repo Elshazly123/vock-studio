@@ -124,18 +124,20 @@ export default function AdminDashboard({
   locale: Locale;
 }) {
   const router = useRouter();
+  const ar = locale === "ar";
   const tabs = [
-    { id: "bookings", label: "الحجوزات", show: user.canBookings },
-    { id: "availability", label: "المواعيد", show: user.canBookings },
-    { id: "waitlist", label: "قايمة الانتظار", show: user.canBookings },
-    { id: "sets", label: "السيتات والصور", show: user.canSets },
-    { id: "pricing", label: "الأسعار", show: user.canPricing },
-    { id: "coupons", label: "الكوبونات", show: user.canPricing },
-    { id: "team", label: "الفريق والصلاحيات", show: user.canTeam },
-    { id: "portfolio", label: locale === "ar" ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
-    { id: "settings", label: "الإعدادات العامة", show: user.canSettings },
+    { id: "bookings", label: ar ? "الحجوزات" : "Bookings", show: user.canBookings },
+    { id: "availability", label: ar ? "المواعيد" : "Availability", show: user.canBookings },
+    { id: "waitlist", label: ar ? "قائمة الانتظار" : "Waitlist", show: user.canBookings },
+    { id: "sets", label: ar ? "السيتات والصور" : "Sets & photos", show: user.canSets },
+    { id: "pricing", label: ar ? "الأسعار" : "Pricing", show: user.canPricing },
+    { id: "coupons", label: ar ? "الكوبونات" : "Coupons", show: user.canPricing },
+    { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & permissions", show: user.canTeam },
+    { id: "portfolio", label: ar ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
+    { id: "settings", label: ar ? "الإعدادات العامة" : "General settings", show: user.canSettings },
   ].filter((t) => t.show);
-  const [tab, setTab] = useState(tabs[0]?.id ?? "bookings");
+  const [selectedTab, setTab] = useState(tabs[0]?.id ?? "");
+  const tab = tabs.some((t) => t.id === selectedTab) ? selectedTab : (tabs[0]?.id ?? "");
 
   async function handleLogout() {
     await logout();
@@ -145,34 +147,42 @@ export default function AdminDashboard({
 
   return (
     <section className="mx-auto max-w-4xl px-5 py-10">
-      <div className="mb-6 flex items-center justify-between">
-        <p className="text-sm text-neutral-400">
-          مسجل دخول كـ <span className="text-orange-500">{user.name}</span>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 break-words text-sm text-neutral-400">
+          {ar ? "مسجل دخول كـ" : "Signed in as"} <span className="text-orange-500">{user.name}</span>
         </p>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/admin/account" className="text-sm text-orange-300 hover:underline">
-            {locale === "ar" ? "أمان الحساب" : "Account security"}
-          </Link>
-        <button onClick={handleLogout} className="text-xs text-neutral-500 hover:text-orange-500">
-          تسجيل خروج
+        <button type="button" onClick={handleLogout} className="rounded-sm px-3 py-2 text-sm text-neutral-400 hover:text-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
+          {ar ? "تسجيل خروج" : "Sign out"}
         </button>
-        </div>
       </div>
 
-      <div className="mb-8 flex flex-wrap gap-2">
+      <nav aria-label={ar ? "أقسام لوحة التحكم" : "Dashboard sections"} className="mb-8 flex flex-wrap gap-2">
+        <Link href="/admin/account" className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-orange-500 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          {ar ? "أمان الحساب" : "Account security"}
+        </Link>
         {tabs.map((t) => (
           <button
             key={t.id}
+            type="button"
+            aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
             className={
-              "rounded-sm border px-4 py-2 text-sm font-semibold " +
+              "min-h-10 rounded-sm border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 " +
               (tab === t.id ? "border-orange-500 bg-orange-600 text-white" : "border-neutral-800 text-neutral-300 hover:border-neutral-600")
             }
           >
             {t.label}
           </button>
         ))}
-      </div>
+      </nav>
+
+      {!tab && <p className="rounded-sm border border-neutral-800 p-4 text-sm text-neutral-300">
+        {ar ? "لا توجد أقسام عمل متاحة لحسابك حاليًا. يمكنك إدارة كلمة السر وطرق الاستعادة من أمان الحساب." : "No work sections are currently assigned to your account. You can manage your password and recovery methods in Account security."}
+      </p>}
 
       {tab === "bookings" && <BookingsTab bookings={initialBookings} sets={initialSets} categories={initialCategories} />}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
