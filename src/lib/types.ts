@@ -164,3 +164,5 @@ export function cancellationPolicy(locale: Locale): string {
   }
   return "لو حبيت تلغي أو تأجل الحجز قبل الميعاد بـ 24 ساعة أو أكتر، بنرجعلك الديبوزيت كامل. الإلغاء في أقل من 24 ساعة من الميعاد، الديبوزيت مش قابل للاسترداد.";
 }
+
+export function isHoursPackage(categoryKey:string,hours:number){return categoryKey==="location"&&hours>=20;}

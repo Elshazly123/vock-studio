@@ -6,12 +6,14 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { hashPassword, verifyPassword, signAccess, privateCookie, SESSION_COOKIE_NAME, SESSION_TTL } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
-import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict } from "@/lib/booking-rules";
+import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
-import { depositFor, type DepositPolicyData } from "@/lib/types";
+import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath } from "next/cache";
+import { consumeHours,restoreHours } from "./hours-wallet";
+import { fromZonedTime } from "date-fns-tz";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
 
 const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"]);
@@ -101,10 +103,11 @@ export async function deleteBooking(bookingId: string) {
   const user=await requirePermission("canBookings");
   const id=recordId.parse(bookingId);
   return serializable(async tx=>{
-    const old=await tx.booking.findUnique({where:{id},select:{id:true,status:true}});
+    const old=await tx.booking.findUnique({where:{id},select:{id:true,status:true,date:true,startTime:true}});
     if(!old)return {error:"الحجز غير موجود"};
     if(old.status==="cancelled")return {ok:true};
     await tx.booking.update({where:{id},data:{status:"cancelled"}});
+    await restoreHours(tx,old,user.id);
     await tx.bookingAudit.create({data:{bookingId:id,actorId:user.id,event:"booking.cancelled",previousStatus:old.status}});
     return {ok:true};
   });
@@ -121,7 +124,7 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
     const tier = await tx.pricingTier.findUnique({
       where: { categoryId_hours: { categoryId: data.categoryId, hours: data.tierHours } }, select: { price: true, category: { select: { key: true, isActive:true } } },
     });
-    if (!tier?.category.isActive || !await tx.set.findFirst({where:{id:data.setId,isActive:true},select:{id:true}})) throw new Error("الباقة أو اللوكيشن غير متاح");
+    if (!tier?.category.isActive || isHoursPackage(tier.category.key,data.tierHours) || !await tx.set.findFirst({where:{id:data.setId,isActive:true},select:{id:true}})) throw new Error("الباقة أو اللوكيشن غير متاح");
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
     if (conflict) throw new Error(conflict);
     const booking=await tx.booking.create({
@@ -515,4 +518,40 @@ export async function updateDepositPolicy(input: DepositPolicyData): Promise<{ok
   });
   revalidatePath("/pricing"); revalidatePath("/sets/[slug]","page"); revalidatePath("/book/[setSlug]","page"); revalidatePath("/admin");
   return {ok:true,policy:data};
+}
+
+export async function loadHoursWallets(search:string=""){
+ await requirePermission("canBookings");
+ const q=z.string().trim().max(100).parse(search);
+ const rows=await prisma.hoursWallet.findMany({where:q?{OR:[{customerName:{contains:q,mode:"insensitive"}},{customerPhone:{contains:q}}]}:{},orderBy:{createdAt:"desc"},take:50,include:{entries:{orderBy:{createdAt:"desc"},take:10,select:{id:true,kind:true,hours:true,bookingId:true,createdAt:true}}}});
+ return rows.map(w=>({...w,expiresAt:w.expiresAt.toISOString(),createdAt:w.createdAt.toISOString(),entries:w.entries.map(e=>({...e,createdAt:e.createdAt.toISOString()}))}));
+}
+export async function purchaseHoursWallet(input:{customerName:string;customerPhone:string;customerEmail:string;hours:number;expires:string;paymentConfirmed:boolean}){
+ const user=await requirePermission("canPricing");
+ const parsed=z.object({customerName:z.string().trim().min(2).max(150),customerPhone:z.string().regex(/^01[0125][0-9]{8}$/),customerEmail:z.string().trim().email().max(254),hours:z.number().int().min(20).max(1000),expires:day,paymentConfirmed:z.literal(true)}).parse(input);
+ const expiresAt=fromZonedTime(parsed.expires+"T23:59:59.999","Africa/Cairo");
+ if(expiresAt<=new Date())return {error:"اختار تاريخ صلاحية مستقبلي"};
+ return serializable(async tx=>{
+  const tier=await tx.pricingTier.findFirst({where:{hours:parsed.hours,category:{key:"location",isActive:true}},select:{price:true}});
+  if(!tier||tier.price<=0)return {error:"الباقة غير متاحة"};
+  const wallet=await tx.hoursWallet.create({data:{customerName:parsed.customerName,customerPhone:parsed.customerPhone,customerEmail:parsed.customerEmail,totalHours:parsed.hours,remainingHours:parsed.hours,paidAmount:tier.price,expiresAt,createdBy:user.id}});
+  await tx.hoursEntry.create({data:{walletId:wallet.id,kind:"purchase",hours:parsed.hours,actorId:user.id}});
+  return {ok:true};
+ });
+}
+export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number}){
+ const user=await requirePermission("canBookings");
+ const v=z.object({walletId:recordId,setId:recordId,date:day,startTime:z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),hours:z.number().int().min(1).max(12)}).parse(input);
+ if(!isFutureBookingSlot(v.date,v.startTime))return {error:"اختار موعدًا مستقبليًا"};
+ try{return await serializable(async tx=>{
+  const wallet=await tx.hoursWallet.findUnique({where:{id:v.walletId}});
+  const cat=await tx.pricingCategory.findFirst({where:{key:"location",isActive:true},select:{id:true}});
+  if(!wallet||!cat||!await tx.set.findFirst({where:{id:v.setId,isActive:true},select:{id:true}}))return {error:"الرصيد أو اللوكيشن غير متاح"};
+  const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours);if(conflict)return {error:conflict};
+  const date=dateRange(v.date).gte;
+  const booking=await tx.booking.create({data:{setId:v.setId,categoryId:cat.id,tierHours:v.hours,customerName:wallet.customerName,customerPhone:wallet.customerPhone,customerEmail:wallet.customerEmail,date,startTime:v.startTime,price:0,depositAmount:0,status:"confirmed",notes:"جلسة من رصيد ساعات مدفوع"},select:{id:true}});
+  await consumeHours(tx,wallet.id,booking.id,v.hours,date,v.startTime,user.id);
+  await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.hours_redeemed"}});
+  return {ok:true};
+ });}catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};return {error:"تعذر استخدام الرصيد. راجع الرصيد والصلاحية والموعد."};}
 }

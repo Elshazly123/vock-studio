@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatEGP, depositFor, hoursLabel, localizeCategory, type PricingCategoryData, type PricingTierData, type DepositPolicyData } from "@/lib/types";
+import { formatEGP, depositFor, isHoursPackage, hoursLabel, localizeCategory, type PricingCategoryData, type PricingTierData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
 export type SelectedPackage = {
@@ -74,6 +74,7 @@ export default function PackagePicker({
           const id = category.id + "-" + tier.hours;
           const deposit = depositFor(tier.price,category.key,depositPolicy);
           const isSelected = selectedId === id;
+          const credit=isHoursPackage(category.key,tier.hours);
           return (
             <div
               key={tier.id}
@@ -91,9 +92,9 @@ export default function PackagePicker({
               </div>
               <p className="mt-2 font-mono text-xs text-neutral-500 line-through">{formatEGP(tier.original, locale)}</p>
               <p className="font-black tracking-tight text-xl text-orange-500">{formatEGP(tier.price, locale)}</p>
-              <p className="mt-1 font-mono text-[11px] text-neutral-500">{s.deposit_label} {formatEGP(deposit, locale)}</p>
+              <p className="mt-1 font-mono text-[11px] text-neutral-500">{credit ? (locale==="ar"?"رصيد مدفوع مقدمًا — يستخدم على جلسات منفصلة":"Prepaid hours — use across sessions") : `${s.deposit_label} ${formatEGP(deposit, locale)}`}</p>
               <button
-                disabled={tier.hours > 24}
+                disabled={tier.hours > 24 || credit}
                 onClick={() =>
                   onSelect({
                     categoryId: category.id,
@@ -113,7 +114,7 @@ export default function PackagePicker({
                     : "border border-neutral-700 text-neutral-200 hover:border-orange-500 hover:text-orange-500")
                 }
               >
-                {tier.hours > 24 ? (locale === "ar" ? "باقة ساعات — تواصل مع الإدارة" : "Hours package — contact studio") : isSelected ? s.package_selected : s.select_package}
+                {tier.hours > 24 || credit ? (locale === "ar" ? "باقة ساعات — تواصل مع الإدارة" : "Hours package — contact studio") : isSelected ? s.package_selected : s.select_package}
               </button>
             </div>
           );

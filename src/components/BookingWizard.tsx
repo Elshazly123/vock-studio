@@ -5,7 +5,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
 import { createBooking, getAvailableSlots, joinWaitlist, validateBookingCoupon, type SlotStatus } from "@/lib/booking-actions";
-import { cancellationPolicy, hoursLabel, formatEGP, depositFor, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
+import { cancellationPolicy, hoursLabel, formatEGP, depositFor, isHoursPackage, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
 type Step = 1 | 2 | 3;
@@ -36,7 +36,7 @@ export default function BookingWizard({
     if (!preselected) return null;
     const cat = categories.find((c) => c.id === preselected.categoryId);
     const tier = cat?.tiers.find((ti) => ti.hours === preselected.hours);
-    if (!cat || !tier || tier.hours > 24) return null;
+    if (!cat || !tier || tier.hours > 24 || isHoursPackage(cat.key,tier.hours)) return null;
     return {
       categoryId: cat.id,
       categoryKey: cat.key,

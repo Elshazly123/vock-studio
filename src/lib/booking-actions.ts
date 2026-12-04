@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { DAILY_SLOTS, depositFor } from "@/lib/types";
+import { DAILY_SLOTS, depositFor, isHoursPackage } from "@/lib/types";
 import { getDepositPolicy } from "@/lib/deposit-policy";
 import { quoteCoupon, reserveCoupon, couponHoldExpired } from "@/lib/coupon-usage";
 import { canAccessBooking, grantBookingAccess } from "@/lib/booking-access";
@@ -42,7 +42,7 @@ export async function validateCoupon(code: string, price: number): Promise<{ err
 export async function validateBookingCoupon(code: string, categoryId: string, hours: number): Promise<{ error: string } | { discount: number; finalPrice: number; depositAmount: number }> {
   if (!recordId.safeParse(categoryId).success || !Number.isInteger(hours) || hours<1 || hours>24) return {error:"الباقة غير متاحة"} as const;
   const tier = await prisma.pricingTier.findFirst({where:{categoryId,hours,category:{isActive:true}},select:{price:true,category:{select:{key:true}}}});
-  if (!tier) return {error:"الباقة غير متاحة"} as const;
+  if (!tier || isHoursPackage(tier.category.key,hours)) return {error:"الباقة غير متاحة"} as const;
   const quote = await validateCoupon(code,tier.price);
   if ("error" in quote) return quote;
   return {...quote,depositAmount:depositFor(quote.finalPrice,tier.category.key,await getDepositPolicy())};
@@ -85,7 +85,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
         select: { price: true, category: { select: { key: true } } },
       }),
     ]);
-    if (!set || !tier) return { error: "الباقة غير متاحة" };
+    if (!set || !tier || isHoursPackage(tier.category.key,data.tierHours)) return { error: "باقة رصيد ساعات — تواصل مع الإدارة" };
     if(!await unverifiedBookingLimit(tx,data.customerPhone,data.customerEmail))return {error:"عندك حجوزات لسه مستنية التحويل أو المراجعة. كملها أو تواصل مع الإدارة."};
     if (!isFutureBookingSlot(date,data.startTime)) return {error:"اختار ميعاد لسه ماعداش"};
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);

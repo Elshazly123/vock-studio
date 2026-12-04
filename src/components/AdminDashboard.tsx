@@ -45,6 +45,7 @@ import {
 } from "@/lib/admin-actions";
 
 const PortfolioManager = dynamic(() => import("./PortfolioManager"));
+const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
 
 type BookingRow = {
   id: string;
@@ -131,6 +132,7 @@ export default function AdminDashboard({
   const ar = locale === "ar";
   const tabs = [
     { id: "bookings", label: ar ? "الحجوزات" : "Bookings", show: user.canBookings },
+    {id:"hours",label:ar?"رصيد الساعات":"Hours balance",show:user.canBookings},
     { id: "availability", label: ar ? "المواعيد" : "Availability", show: user.canBookings },
     { id: "waitlist", label: ar ? "قائمة الانتظار" : "Waitlist", show: user.canBookings },
     { id: "sets", label: ar ? "السيتات والصور" : "Sets & photos", show: user.canSets },
@@ -190,6 +192,7 @@ export default function AdminDashboard({
       </p>}
 
       {tab === "bookings" && <BookingsTab bookings={initialBookings} sets={initialSets} categories={initialCategories} />}
+      {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
       {tab === "sets" && <SetsTab sets={initialSets} />}
@@ -1471,7 +1474,7 @@ function ManualBookingForm({
           {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
         <select value={tierHours} onChange={(e) => setTierHours(Number(e.target.value))} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100">
-          {activeCategory?.tiers.filter(t=>t.hours<=24).map((t) => (
+          {activeCategory?.tiers.filter(t=>t.hours<=24&&!(activeCategory.key==="location"&&t.hours>=20)).map((t) => (
             <option key={t.id} value={t.hours}>{t.hours} {hoursLabel(t.hours)} — {formatEGP(t.price)}</option>
           ))}
         </select>

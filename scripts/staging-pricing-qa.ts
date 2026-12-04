@@ -51,7 +51,7 @@ export async function runStagingPricingQA() {
   for(const tier of tiers){
    assert.equal(depositFor(tier.price,tier.category.key),expectedDeposit(tier.price,tier.category.key));
    const r=await attempt(tier);
-   if(tier.hours>24){assert(r.error && !r.row);unsupported++;continue;}
+   if(tier.hours>24||(tier.category.key==="location"&&tier.hours>=20)){assert(r.error && !r.row);unsupported++;continue;}
    assert(r.row);assert.equal(r.row.price,tier.price);assert.equal(r.row.depositAmount,expectedDeposit(tier.price,tier.category.key));assert.equal(r.row.discountAmount,0);valid++;
   }
   report.catalog={tiers:tiers.length,booked:valid,unsupported,depositChecks:tiers.length};

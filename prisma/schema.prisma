@@ -281,3 +281,31 @@ model PublicRateLimit {
  expiresAt DateTime
  @@index([expiresAt])
 }
+
+model HoursWallet {
+ id String @id @default(cuid())
+ customerName String
+ customerPhone String
+ customerEmail String
+ totalHours Int
+ remainingHours Int
+ paidAmount Float
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ createdBy String
+ entries HoursEntry[]
+ @@index([customerPhone])
+ @@index([expiresAt])
+}
+model HoursEntry {
+ id String @id @default(cuid())
+ walletId String
+ bookingId String?
+ kind String
+ hours Int
+ actorId String
+ createdAt DateTime @default(now())
+ wallet HoursWallet @relation(fields:[walletId],references:[id])
+ @@unique([bookingId,kind])
+ @@index([walletId,createdAt])
+}
