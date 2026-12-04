@@ -32,7 +32,7 @@ export async function checkProductionReadiness(){
    (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND pg_has_role(current_user,c.relowner,'MEMBER')) AS owned_tables,
    (has_table_privilege(current_user,'public."BookingPayment"','UPDATE,DELETE') OR has_table_privilege(current_user,'public."HoursEntry"','UPDATE,DELETE')) AS ledger_write
   `;
-  if(!guard||!guard.constraint_ok||!guard.trigger_ok||guard.guard_write||guard.owned_tables!==0n||guard.ledger_write)throw Error("Production booking capacity or ledger permissions failed");
+  if(!guard||!guard.constraint_ok||!guard.trigger_ok||guard.guard_write||Number(guard.owned_tables)!==0||guard.ledger_write)throw Error("Production booking capacity or ledger permissions failed");
   const [policy,portfolio]=await Promise.all([db.depositPolicy.findUnique({where:{id:"main"},select:{id:true}}),db.portfolioProject.count({where:{publishedAt:{not:null}}})]);
   if(!policy||portfolio===0)throw Error("Production policy or published portfolio is not initialized");
   console.log("Production read-only readiness checks passed.");
