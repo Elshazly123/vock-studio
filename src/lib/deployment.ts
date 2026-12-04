@@ -46,9 +46,10 @@ export function verifyPreviewEnvironment(env: Record<string, string | undefined>
 export function verifyProductionEnvironment(env: Record<string, string | undefined> = process.env) {
   if (env.VERCEL_ENV !== "production") return;
   if (env.VERCEL_GIT_COMMIT_REF !== "main") throw new Error("Production release requires the reviewed main branch.");
-  if (!env.PRODUCTION_DATABASE_HOST || !env.PRODUCTION_DATABASE_NAME || !env.PRODUCTION_DATABASE_USER) {
+  if (!env.PRODUCTION_DATABASE_HOST || !env.PRODUCTION_DATABASE_NAME || !env.PRODUCTION_DATABASE_USER || !env.PRODUCTION_DATABASE_BRANCH_ID) {
     throw new Error("Production requires independently verified database identity.");
   }
+  if (!/^br-[a-z0-9-]+$/.test(env.PRODUCTION_DATABASE_BRANCH_ID) || ["br-super-snow-beoo3eg7","br-steep-fire-bea6gw8f","br-soft-pond-bejcfjkc","br-winter-boat-axjsgwru","br-quiet-glitter-ax0kxyhe"].includes(env.PRODUCTION_DATABASE_BRANCH_ID)) throw new Error("Production branch identity is not a live database.");
   const host = env.PRODUCTION_DATABASE_HOST.toLowerCase();
   if (host === stagingHost || host.replace("-pooler.", ".") === stagingHost ||
       host === env.STAGING_DATABASE_HOST || env.PRODUCTION_DATABASE_NAME === "vock_staging" ||
