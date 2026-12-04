@@ -7,7 +7,7 @@ import PortfolioUploadPanel from "./PortfolioUploadPanel";
 import QuickPortfolioUpload from "./QuickPortfolioUpload";
 import {
   deletePortfolioCategory, deletePortfolioProject, loadPortfolioManager, publishPortfolioProject, reorderPortfolioProjects,
-  savePortfolioCategory, savePortfolioProject, setPortfolioShowreel,
+  savePortfolioCategory, savePortfolioProject, setPortfolioShowreel, setPortfolioHomepage,
 } from "@/lib/portfolio-actions";
 
 type Data = Awaited<ReturnType<typeof loadPortfolioManager>>;
@@ -145,7 +145,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
             <label htmlFor="portfolio-showreel">{s.showreel}</label>
             <select id="portfolio-showreel" name="showreel" defaultValue={data.showreelId} className={field}>
               <option value="">{s.none}</option>
-              {data.projects.filter((entry) => entry.publishedAt && (entry.videoUrl||entry.assets.some(a=>a.kind==="video"&&a.readyAt))).map((entry) => <option key={entry.id} value={entry.id}>{title(entry)}</option>)}
+              {data.projects.filter((entry) => entry.publishedAt && !entry.hiddenFromHome && (entry.videoUrl||entry.assets.some(a=>a.kind==="video"&&a.readyAt))).map((entry) => <option key={entry.id} value={entry.id}>{title(entry)}</option>)}
             </select>
           </div>
           <button className={small}>{s.saveReel}</button>
@@ -163,6 +163,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
         </div>}
         {mediaId&&data.projects.some(p=>p.id===mediaId)&&<PortfolioUploadPanel key={mediaId} projectId={mediaId} assets={data.projects.find(p=>p.id===mediaId)!.assets} published={!!data.projects.find(p=>p.id===mediaId)!.publishedAt} locale={locale} onClose={()=>setMediaId(null)} onRefresh={async()=>{setData(await loadPortfolioManager());}}/>}
         {data.projects.length === 0 && <p className="text-sm text-neutral-400">{s.empty}</p>}
+        <p className="text-xs text-neutral-400">{locale==="ar"?"الرئيسية تعرض أحدث 6 أعمال منشورة، والأعمال المثبتة أولًا حسب ترتيبها. اسحب الأعمال المثبتة لترتيبها. الإخفاء من الرئيسية لا يلغي النشر.":"The homepage shows up to six published works, pinned first in manual order. Drag pinned works to reorder. Hiding from home does not unpublish."}</p>
         <fieldset disabled={quickBusy}><ol className="space-y-2">
           {data.projects.map((entry, index) => <li key={entry.id}
             onDragOver={(event) => { if (drag.current) event.preventDefault(); }}
@@ -180,7 +181,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
               <div className="min-w-0">
                 <p className="break-words font-medium">{title(entry)}</p>
                 <p className="text-xs text-neutral-400">
-                  {entry.publishedAt ? s.live : s.draft}{entry.featured ? ` · ${s.feature}` : ""}
+                  {entry.publishedAt ? s.live : s.draft} · {entry.hiddenFromHome?(locale==="ar"?"مخفي من الرئيسية":"Hidden from home"):entry.featured?(locale==="ar"?"مثبّت في الرئيسية":"Pinned on home"):(locale==="ar"?"عرض تلقائي":"Automatic home display")}
                 </p>
               </div>
             </div>
@@ -189,6 +190,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
                 onClick={() => reorder(entry.id, data.projects[index - 1].id)}>↑</button>
               <button className={small} aria-label={`${s.moveDown} — ${title(entry)}`} disabled={index === data.projects.length - 1}
                 onClick={() => reorder(entry.id, data.projects[index + 1].id)}>↓</button>
+              <select className={small+" bg-neutral-950"} aria-label={(locale==="ar"?"عرض العمل في الرئيسية":"Homepage visibility")+" — "+title(entry)} value={entry.hiddenFromHome?"hidden":entry.featured?"pinned":"auto"} onChange={e=>{const mode=e.target.value as "auto"|"pinned"|"hidden";void manage(()=>setPortfolioHomepage(entry.id,mode));}}><option value="auto">{locale==="ar"?"عرض تلقائي":"Auto"}</option><option value="pinned">{locale==="ar"?"تثبيت في الرئيسية":"Pin on home"}</option><option value="hidden">{locale==="ar"?"إخفاء من الرئيسية":"Hide from home"}</option></select>
               <button className={small} onClick={() => {setProject(null);setMediaId(entry.id)}}>{locale==="ar"?"رفع وإدارة الملفات":"Upload & manage files"} ({entry.assets.length})</button>
               <button className={small} onClick={() => {setMediaId(null);setProject(entry)}}>{s.edit}</button>
               <Link className={small} href={`/portfolio/${entry.slug}?preview=1`} prefetch={false} target="_blank" rel="noreferrer">{s.preview}</Link>

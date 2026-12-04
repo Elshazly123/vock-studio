@@ -193,6 +193,7 @@ model PortfolioProject {
   cover        Bytes?
   coverVersion Int               @default(0)
   featured     Boolean           @default(false)
+  hiddenFromHome Boolean @default(false)
   publishedAt  DateTime?
   position     Int               @default(0)
   createdAt    DateTime          @default(now())

@@ -172,8 +172,8 @@ export async function setPortfolioShowreel(id: string): Promise<ActionResult> {
   return mutation(async () => {
     if (id !== "" && !recordId.safeParse(id).success) return { error: "Invalid project." };
     return serializable(async (tx) => {
-      const project = id ? await tx.portfolioProject.findUnique({ where: { id }, select: { videoUrl: true, publishedAt: true,assets:{where:{readyAt:{not:null}},select:{id:true,kind:true}} } }) : null;
-      if (id && (!project?.publishedAt || !projectVideo(project))) {
+      const project = id ? await tx.portfolioProject.findUnique({ where: { id }, select: { videoUrl: true, publishedAt: true,hiddenFromHome:true,assets:{where:{readyAt:{not:null}},select:{id:true,kind:true}} } }) : null;
+      if (id && (!project?.publishedAt || project.hiddenFromHome || !projectVideo(project))) {
         return { error: "Choose a published project with a valid video." };
       }
       const data = { showreelId: id || null };
@@ -181,4 +181,15 @@ export async function setPortfolioShowreel(id: string): Promise<ActionResult> {
       return ok;
     });
   });
+}
+
+export async function setPortfolioHomepage(id:string,mode:"auto"|"pinned"|"hidden"):Promise<ActionResult>{
+ return mutation(async()=>{
+  if(!recordId.safeParse(id).success||!["auto","pinned","hidden"].includes(mode))return {error:"Invalid project."};
+  return serializable(async tx=>{
+   await tx.portfolioProject.update({where:{id},data:{featured:mode==="pinned",hiddenFromHome:mode==="hidden"},select:{id:true}});
+   if(mode==="hidden")await tx.portfolioSettings.updateMany({where:{showreelId:id},data:{showreelId:null}});
+   return ok;
+  });
+ });
 }
