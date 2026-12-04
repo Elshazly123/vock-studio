@@ -3,7 +3,7 @@ import {z} from "zod";
 import {fromZonedTime} from "date-fns-tz";
 import {recordId,day,time,dateRange,bookingConflict,isFutureBookingSlot} from "./booking-rules";
 import {restoreHours} from "./hours-wallet";
-import {moneyCents,repricedAmount} from "./booking-finance";
+import {moneyCents,repricedAmount,paymentTotals,settlementBalance} from "./booking-finance";
 import {withinCancellationPolicy} from "./cancellation-policy";
 const version=z.string().datetime();
 export const editBookingInput=z.object({id:recordId,version,setId:recordId,date:day,startTime:time,hours:z.number().int().min(1).max(24),reason:z.string().trim().min(2).max(500),override:z.boolean().default(false),expectedPriceCents:moneyCents.optional()});
@@ -27,6 +27,7 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
  const entry=await tx.hoursEntry.findFirst({where:{bookingId:b.id,kind:"redeem"},select:{walletId:true}});
  const delta=v.hours-b.tierHours;
  let financial:{price:number;discountAmount:number}|undefined;
+ let settlement:{dueCents:number;overpaidCents:number}|undefined;
  if(!entry&&delta!==0){
   if(!actor.isOwner||b.status!=="confirmed")return {error:"تغيير مدة الحجز النقدي المؤكد متاح لصاحب الحساب فقط"};
   const tier=await tx.pricingTier.findUnique({where:{categoryId_hours:{categoryId:b.categoryId,hours:v.hours}},select:{price:true,category:{select:{key:true,isActive:true}}}});
@@ -34,6 +35,7 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
   const quoted=repricedAmount(tier.price,b.discountAmount);
   if(v.expectedPriceCents!==quoted.priceCents)return {error:"السعر اتغير أو لم يتم تأكيده. راجع السعر الجديد"};
   financial={price:quoted.priceCents/100,discountAmount:quoted.discountCents/100};
+  settlement=settlementBalance(quoted.priceCents,(await paymentTotals(tx,b.id)).net);
  }
  if(entry&&v.hours>12)return {error:"جلسة الرصيد حدها 12 ساعة"};
  const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours,b.id);if(conflict)return {error:conflict};
@@ -47,8 +49,8 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
    await tx.hoursEntry.create({data:{walletId:w.id,bookingId:b.id,kind:delta>0?"adjust_debit":"adjust_credit",hours:Math.abs(delta),actorId:actor.id}});
   }
  }
- await tx.booking.update({where:{id:b.id},data:{setId:v.setId,date:dateRange(v.date).gte,startTime:v.startTime,tierHours:v.hours,...financial}});
- await tx.bookingAudit.create({data:{bookingId:b.id,actorId:actor.id,event:"booking.rescheduled",previousStatus:b.status,details:{reason:v.reason,override:v.override,cutoffHours:cutoff,before:{setId:b.setId,date:isoDay(b.date),time:b.startTime,hours:b.tierHours},after:{setId:v.setId,date:v.date,time:v.startTime,hours:v.hours},hoursDelta:delta,oldPrice:b.price,newPrice:financial?.price??b.price,originalDepositRequirement:b.depositAmount}}});
+ await tx.booking.update({where:{id:b.id},data:{setId:v.setId,date:dateRange(v.date).gte,startTime:v.startTime,tierHours:v.hours,...financial,updatedAt:new Date(Math.max(Date.now(),b.updatedAt.getTime()+1))}});
+ await tx.bookingAudit.create({data:{bookingId:b.id,actorId:actor.id,event:"booking.rescheduled",previousStatus:b.status,details:{reason:v.reason,override:v.override,cutoffHours:cutoff,before:{setId:b.setId,date:isoDay(b.date),time:b.startTime,hours:b.tierHours},after:{setId:v.setId,date:v.date,time:v.startTime,hours:v.hours},hoursDelta:delta,oldPrice:b.price,newPrice:financial?.price??b.price,originalDepositRequirement:b.depositAmount,...(settlement?{settlement}: {})}}});
  return {ok:true,delta};
 }
 export async function cancelBookingInTransaction(tx:Prisma.TransactionClient,v:CancelInput,actor:Actor,now=new Date()):Promise<{ok:true;restoredHours:number}|{error:string}>{
@@ -60,7 +62,7 @@ export async function cancelBookingInTransaction(tx:Prisma.TransactionClient,v:C
  const cutoff=b.cancellationHours;
  const refundEligible=withinCancellationPolicy(slotStart(isoDay(b.date),b.startTime),now,cutoff);
  const restored=await restoreHours(tx,b,actor.id,now,cutoff,v.mode);
- await tx.booking.update({where:{id:b.id},data:{status:"cancelled"}});
+ await tx.booking.update({where:{id:b.id},data:{status:"cancelled",updatedAt:new Date(Math.max(Date.now(),b.updatedAt.getTime()+1))}});
  await tx.bookingAudit.create({data:{bookingId:b.id,actorId:actor.id,event:"booking.cancelled",previousStatus:b.status,details:{reason:v.reason,mode:v.mode,cutoffHours:cutoff,refundEligible,restoredHours:restored?b.tierHours:0}}});
  return {ok:true,restoredHours:restored?b.tierHours:0};
 }
