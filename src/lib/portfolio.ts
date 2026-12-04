@@ -9,6 +9,7 @@ export const projectSelect = {
   id: true, slug: true, titleEn: true, titleAr: true, client: true, descriptionEn: true, descriptionAr: true,
   serviceEn: true, serviceAr: true, orientation: true, videoUrl: true, coverVersion: true, featured: true,
   publishedAt: true, position: true, categoryId: true, category: { select: portfolioCategorySelect },
+  assets:{where:{readyAt:{not:null}},orderBy:{createdAt:"asc" as const},select:{id:true,kind:true}},
 } as const;
 export const projectOrder = [{ position: "asc" }, { id: "asc" }] as const;
 
@@ -30,9 +31,15 @@ export async function getHomepagePortfolio(tx:Prisma.TransactionClient=prisma) {
     tx.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreel: { select: projectSelect } } }),
   ]);
   const reel = settings?.showreel;
-  return { featured, showreel: reel?.publishedAt && reel.videoUrl && portfolioVideo(reel.videoUrl) ? reel : null };
+  return { featured, showreel: reel?.publishedAt && projectVideo(reel) ? reel : null };
 }
 
 export function coverPath(project: { id: string; coverVersion: number }) {
   return `/portfolio/cover/${project.id}?v=${project.coverVersion}`;
+}
+
+export function mediaPath(id:string){return "/portfolio/media/"+id;}
+export function projectVideo(project:{assets:{id:string;kind:string}[];videoUrl:string|null}){
+ const file=project.assets.find(a=>a.kind==="video");
+ return file?{provider:"hosted" as const,url:mediaPath(file.id)}:project.videoUrl?portfolioVideo(project.videoUrl):null;
 }

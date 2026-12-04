@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectCover, ProjectPlay, portfolioCopy, projectText } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
-import { canManagePortfolio, coverPath, portfolioVideo, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
+import { canManagePortfolio, coverPath, projectVideo, projectSelect, publicPortfolioWhere,mediaPath } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> };
@@ -41,14 +41,14 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   if (!project) notFound();
   const strings = portfolioCopy[locale];
   const text = projectText(project, locale);
-  const source = project.videoUrl && portfolioVideo(project.videoUrl);
+  const source = projectVideo(project);
   const site = isPreview() ? null : siteOrigin();
   const structured = !preview && site && source && project.coverVersion && project.publishedAt && {
     "@context": "https://schema.org", "@type": "VideoObject",
     name: text.title, description: text.description || text.category,
     thumbnailUrl: new URL(coverPath(project), site).href,
     uploadDate: project.publishedAt.toISOString(),
-    ...(source.provider === "hosted" ? { contentUrl: source.url } : { embedUrl: source.url }),
+    ...(source.provider === "hosted" ? { contentUrl: new URL(source.url,site).href } : { embedUrl: source.url }),
   };
   return (
     <article className="portfolio-shell py-10 sm:py-16">
@@ -68,6 +68,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           <Link className="btn-primary" href="/sets">{strings.booking}</Link>
         </div>
       </div>
+      {project.assets.some(a=>a.kind==="image")&&<section className="mt-12 grid gap-4 sm:grid-cols-2">{project.assets.filter(a=>a.kind==="image").map(a=><img key={a.id} src={mediaPath(a.id)} alt={text.title} loading="lazy" decoding="async" className="h-auto w-full rounded-sm object-contain"/>)}</section>}
     </article>
   );
 }

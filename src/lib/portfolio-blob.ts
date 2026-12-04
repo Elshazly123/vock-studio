@@ -1,0 +1,29 @@
+import {issueSignedToken,presignUrl,head,del} from "@vercel/blob";
+import {type MediaMime,matchesMediaHeader} from "./portfolio-upload-rules";
+const stagingStore="store_KjiI4asl4cCsKN3P";
+export function storageReady(env=process.env){
+ const id=env.BLOB_STORE_ID;
+ // Never use the same storage for a staging and production build.
+ return Boolean(id&&env.VOCK_PORTFOLIO_STORE_ID===id&&(env.VERCEL_ENV==="preview"?id===stagingStore&&env.VERCEL_GIT_COMMIT_REF==="vock-portfolio-v2":env.VERCEL_ENV==="production"&&id!==stagingStore));
+}
+function requireStorage(){if(!storageReady())throw Error("Portfolio storage is not connected to this environment");}
+export async function makeUploadUrl(pathname:string,mime:MediaMime,bytes:number,validUntil:number){
+ requireStorage();const token=await issueSignedToken({operations:["put"]});
+ const {presignedUrl}=await presignUrl(token,{pathname,operation:"put",validUntil,allowedContentTypes:[mime],maximumSizeInBytes:bytes,allowOverwrite:false});
+ return presignedUrl;
+}
+export async function makeReadUrl(pathname:string,minutes=10){
+ requireStorage();const token=await issueSignedToken({operations:["get"]});
+ const {presignedUrl}=await presignUrl(token,{pathname,operation:"get",validUntil:Date.now()+minutes*60000});
+ return presignedUrl;
+}
+export async function verifyAsset(pathname:string,mime:MediaMime,expectedBytes:number){
+ requireStorage();const meta=await head(pathname);
+ if(meta.size!==expectedBytes||meta.contentType!==mime||meta.pathname!==pathname)return false;
+ const r=await fetch(await makeReadUrl(pathname,1),{headers:{Range:"bytes=0-31"},cache:"no-store",redirect:"error"});
+ if(!r.ok||!r.body)return false;
+ const reader=r.body.getReader();let bytes=new Uint8Array(0);
+ try{while(bytes.length<32){const {done,value}=await reader.read();if(done)break;if(value){const next=new Uint8Array(Math.min(32,bytes.length+value.length));next.set(bytes);next.set(value.slice(0,next.length-bytes.length),bytes.length);bytes=next;}}}finally{await reader.cancel();}
+ return matchesMediaHeader(mime,bytes);
+}
+export async function removeAssetFile(pathname:string){requireStorage();await del(pathname);}

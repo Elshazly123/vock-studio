@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import type { Locale } from "@/lib/i18n";
-import { coverPath, portfolioVideo, type projectSelect } from "@/lib/portfolio";
+import { coverPath, projectVideo, type projectSelect } from "@/lib/portfolio";
 import PortfolioPlayer from "./PortfolioPlayer";
 
 export type Project = Prisma.PortfolioProjectGetPayload<{ select: typeof projectSelect }>;
@@ -37,7 +37,7 @@ export function ProjectCover({ project, className = "" }: { project: Project; cl
 }
 
 export function ProjectPlay({ project, locale, overlay = true }: { project: Project; locale: Locale; overlay?: boolean }) {
-  const source = project.videoUrl && portfolioVideo(project.videoUrl);
+  const source = projectVideo(project);
   const strings = portfolioCopy[locale];
   return source ? <PortfolioPlayer media={source} title={projectText(project, locale).title}
     portrait={project.orientation === "portrait"} label={strings.play} closeLabel={strings.close} fallbackLabel={strings.source}

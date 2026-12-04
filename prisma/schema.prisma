@@ -200,6 +200,7 @@ model PortfolioProject {
   categoryId   String
   category     PortfolioCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   showreels    PortfolioSettings[]
+  assets       PortfolioAsset[]
 
   @@index([position, id])
   @@index([categoryId])
@@ -327,4 +328,19 @@ model BookingPayment {
  createdAt DateTime @default(now())
  booking Booking @relation(fields:[bookingId],references:[id],onDelete:Restrict)
  @@index([bookingId,createdAt])
+}
+
+model PortfolioAsset {
+ id String @id
+ projectId String
+ pathname String @unique
+ kind String
+ mime String
+ expectedBytes Int
+ readyAt DateTime?
+ uploadExpiresAt DateTime
+ createdAt DateTime @default(now())
+ createdBy String
+ project PortfolioProject @relation(fields:[projectId],references:[id],onDelete:Restrict)
+ @@index([projectId,createdAt])
 }

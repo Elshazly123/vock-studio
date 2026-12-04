@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import sharp from "sharp";
 import { z } from "zod";
 import { recordId, serializable } from "./booking-rules";
-import { canManagePortfolio, portfolioCategorySelect, portfolioVideo, projectOrder, projectSelect } from "./portfolio";
+import { canManagePortfolio, portfolioCategorySelect, portfolioVideo, projectOrder, projectSelect, projectVideo } from "./portfolio";
 import { prisma } from "./prisma";
 
 const slug = z.string().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -44,7 +44,7 @@ async function mutation(write: () => Promise<ActionResult>): Promise<ActionResul
 export async function loadPortfolioManager() {
   await authorize();
   const [projects, categories, settings] = await Promise.all([
-    prisma.portfolioProject.findMany({ select: projectSelect, orderBy: [...projectOrder] }),
+    prisma.portfolioProject.findMany({ select: {...projectSelect,assets:{select:{id:true,kind:true,mime:true,readyAt:true,expectedBytes:true,uploadExpiresAt:true},orderBy:{createdAt:"asc"}}}, orderBy: [...projectOrder] }),
     prisma.portfolioCategory.findMany({ select: portfolioCategorySelect, orderBy: [{ position: "asc" }, { id: "asc" }] }),
     prisma.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreelId: true } }),
   ]);
@@ -122,9 +122,9 @@ export async function publishPortfolioProject(id: string, publish: boolean): Pro
   return mutation(async () => {
     if (!recordId.safeParse(id).success || typeof publish !== "boolean") return { error: "Invalid project." };
     return serializable(async (tx) => {
-      const project = await tx.portfolioProject.findUnique({ where: { id }, select: { coverVersion: true, publishedAt: true, videoUrl: true } });
+      const project = await tx.portfolioProject.findUnique({ where: { id }, select: { coverVersion: true, publishedAt: true, videoUrl: true,assets:{select:{id:true,readyAt:true}} } });
       if (!project) return { error: "Project not found." };
-      if (publish && (!project.coverVersion || (project.videoUrl && !portfolioVideo(project.videoUrl)))) {
+      if (publish && (!project.coverVersion || (project.videoUrl && !portfolioVideo(project.videoUrl)) || project.assets.some(a=>!a.readyAt) || (!project.assets.length && !project.videoUrl))) {
         return { error: "Add a cover and check the video URL before publishing." };
       }
       await tx.portfolioProject.update({
@@ -139,8 +139,10 @@ export async function publishPortfolioProject(id: string, publish: boolean): Pro
 export async function deletePortfolioProject(id: string): Promise<ActionResult> {
   return mutation(async () => {
     if (!recordId.safeParse(id).success) return { error: "Invalid project." };
-    await prisma.portfolioProject.delete({ where: { id }, select: { id: true } });
-    return ok;
+    return serializable(async tx=>{
+      if(await tx.portfolioAsset.count({where:{projectId:id}}))return {error:"Remove uploaded media before deleting the project."};
+      await tx.portfolioProject.delete({where:{id},select:{id:true}});return ok;
+    });
   });
 }
 
@@ -166,8 +168,8 @@ export async function setPortfolioShowreel(id: string): Promise<ActionResult> {
   return mutation(async () => {
     if (id !== "" && !recordId.safeParse(id).success) return { error: "Invalid project." };
     return serializable(async (tx) => {
-      const project = id ? await tx.portfolioProject.findUnique({ where: { id }, select: { videoUrl: true, publishedAt: true } }) : null;
-      if (id && (!project?.publishedAt || !project.videoUrl || !portfolioVideo(project.videoUrl))) {
+      const project = id ? await tx.portfolioProject.findUnique({ where: { id }, select: { videoUrl: true, publishedAt: true,assets:{where:{readyAt:{not:null}},select:{id:true,kind:true}} } }) : null;
+      if (id && (!project?.publishedAt || !projectVideo(project))) {
         return { error: "Choose a published project with a valid video." };
       }
       const data = { showreelId: id || null };
