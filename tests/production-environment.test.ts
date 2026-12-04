@@ -6,7 +6,7 @@ const host="production-db.example.com";
 const origin="https://vockstudio.com";
 const env={
  VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",
- PRODUCTION_DATABASE_HOST:host,PRODUCTION_DATABASE_NAME:"neondb",PRODUCTION_DATABASE_USER:"vock_production_runtime",
+ PRODUCTION_DATABASE_BRANCH_ID:"br-example-live",PRODUCTION_DATABASE_HOST:host,PRODUCTION_DATABASE_NAME:"neondb",PRODUCTION_DATABASE_USER:"vock_production_runtime",
  DATABASE_URL:"postgresql://vock_production_runtime:example-password@"+host+"/neondb?sslmode=require&sslaccept=strict",
  SESSION_SECRET:"a".repeat(64),ACCOUNT_EMAIL_MODE:"live",ACCOUNT_RECOVERY_ORIGIN:origin,
  ACCOUNT_EMAIL_FROM:"VOCK <account@example.com>",ACCOUNT_EMAIL_API_KEY:"example",VOCK_PORTFOLIO_STORE_ID:"store_example_production"
@@ -21,6 +21,8 @@ test("production rejects unsafe branch, DB identity, TLS, email and storage sett
  for(const invalid of [
   {VERCEL_GIT_COMMIT_REF:"vock-portfolio-v2"},
   {PRODUCTION_DATABASE_NAME:undefined},
+  {PRODUCTION_DATABASE_BRANCH_ID:undefined},
+  {PRODUCTION_DATABASE_BRANCH_ID:"br-winter-boat-axjsgwru"},
   {PRODUCTION_DATABASE_NAME:"vock_staging"},
   {PRODUCTION_DATABASE_NAME:"vock_recovery"},
   {PRODUCTION_DATABASE_USER:"neondb_owner"},
