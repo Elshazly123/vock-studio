@@ -155,12 +155,12 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
       data: { status: "pending_verification", paymentProofUrl: "data:image/jpeg;base64," + proof.toString("base64") },
     });
     return { ok: true };
-  }).then(result=>{operationalEvent("booking.proof",result.ok?"ok":"rejected",started);return result;}).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));throw error;});
+  }).then(result=>{operationalEvent("booking.proof","ok" in result&&result.ok?"ok":"rejected",started);return result;}).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));throw error;});
 }
 
 const waitlistInput = z.object({ setId: recordId, date: day, customerName: z.string().trim().min(1).max(150), customerPhone: phone });
 
-export async function joinWaitlist(input: z.input<typeof waitlistInput>) {
+export async function joinWaitlist(input: z.input<typeof waitlistInput>): Promise<{ok?:boolean;error?:string}> {
   const parsed = waitlistInput.safeParse(input);
   if (!parsed.success || parsed.data.date < studioToday()) return { error: "بيانات غير صحيحة" };
   const { date, ...details } = parsed.data;
