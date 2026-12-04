@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { hashPassword, verifyPassword, signAccess, privateCookie, SESSION_COOKIE_NAME, SESSION_TTL } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
-import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable } from "@/lib/booking-rules";
+import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict } from "@/lib/booking-rules";
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
 import { depositFor, type DepositPolicyData } from "@/lib/types";
@@ -92,7 +92,7 @@ export async function confirmBooking(bookingId: string) {
     }
     await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" } });
     return { ok: true };
-  });
+  }).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};throw error;});
 }
 
 export async function deleteBooking(bookingId: string) {
@@ -111,7 +111,7 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
     const tier = await tx.pricingTier.findUnique({
       where: { categoryId_hours: { categoryId: data.categoryId, hours: data.tierHours } }, select: { price: true, category: { select: { key: true, isActive:true } } },
     });
-    if (!tier?.category.isActive) throw new Error("الباقة غير متاحة");
+    if (!tier?.category.isActive || !await tx.set.findFirst({where:{id:data.setId,isActive:true},select:{id:true}})) throw new Error("الباقة أو اللوكيشن غير متاح");
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
     if (conflict) throw new Error(conflict);
     await tx.booking.create({
@@ -135,12 +135,20 @@ export async function issueBookingRecovery(bookingId: string) {
 
 export async function addBlockedSlot(input: { date: string; setId: string | null; reason?: string }) {
   await requirePermission("canBookings");
-  await prisma.blockedSlot.create({
-    data: {
-      date: dateRange(day.parse(input.date)).gte,
-      setId: recordId.nullable().parse(input.setId),
-      reason: z.string().max(500).optional().parse(input.reason),
-    },
+  const {gte,lt}=dateRange(day.parse(input.date));
+  const setId=recordId.nullable().parse(input.setId);
+  const reason=z.string().max(500).optional().parse(input.reason);
+  return serializable(async tx=>{
+    if(setId&&!await tx.set.findUnique({where:{id:setId},select:{id:true}}))return {error:"اللوكيشن غير موجود"};
+    const rows=await tx.booking.findMany({where:{
+      date:{gte:new Date(gte.getTime()-86400000),lt},
+      ...(setId?{setId}:{}),
+      OR:[{status:{in:["confirmed","pending_verification"]}},{status:"pending_deposit",createdAt:{gte:new Date(Date.now()-7200000)}}]
+    },select:{date:true,startTime:true,tierHours:true}});
+    if(rows.some(row=>overlaps("00:00",24,{startTime:row.startTime,tierHours:row.tierHours,dayOffset:Math.floor((row.date.getTime()-gte.getTime())/86400000)})))return {error:"اليوم فيه حجز قائم. راجع الحجز قبل قفل اليوم."};
+    if(await tx.blockedSlot.findFirst({where:{date:{gte,lt},setId},select:{id:true}}))return {error:"اليوم مقفول بالفعل"};
+    await tx.blockedSlot.create({data:{date:gte,setId,reason}});
+    return {ok:true};
   });
 }
 
@@ -504,7 +512,10 @@ export async function updateDepositPolicy(input: DepositPolicyData): Promise<{ok
   const parsed=depositPolicySchema.safeParse(input);
   if(!parsed.success) return {error:"راجع النسب والحدود: النسب من 1 إلى 100، ونسبة اللوكيشن لا تقل عن العامة، والمبالغ غير سالبة."};
   const data=parsed.data;
-  await prisma.depositPolicy.upsert({where:{id:"main"},create:{id:"main",...data},update:data});
+  await serializable(async tx=>{
+    await tx.depositPolicy.upsert({where:{id:"main"},create:{id:"main",...data},update:data});
+    await tx.accountAudit.create({data:{event:"pricing.deposit_policy_updated",actorId:user.id},select:{id:true}});
+  });
   revalidatePath("/pricing"); revalidatePath("/sets/[slug]","page"); revalidatePath("/book/[setSlug]","page"); revalidatePath("/admin");
   return {ok:true,policy:data};
 }

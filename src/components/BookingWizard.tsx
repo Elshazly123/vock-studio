@@ -87,6 +87,7 @@ export default function BookingWizard({
       .then((slots) => {
         if (!cancelled) setAvailableSlots(slots);
       })
+      .catch(() => {if(!cancelled){setAvailableSlots([]);setError(locale==="ar"?"تعذر تحميل المواعيد. حاول مرة أخرى.":"Unable to load availability. Try again.");}})
       .finally(() => {
         if (!cancelled) setLoadingSlots(false);
       });
@@ -99,6 +100,7 @@ export default function BookingWizard({
     if (!couponInput.trim() || !pkg) return;
     setCouponChecking(true);
     setCouponError(null);
+    try {
     const res = await validateBookingCoupon(couponInput.trim(), pkg.categoryId,pkg.hours);
     if ("error" in res) {
       setCouponError(res.error);
@@ -106,7 +108,10 @@ export default function BookingWizard({
     } else {
       setCouponApplied({ code: couponInput.trim().toUpperCase(), discount: res.discount, finalPrice: res.finalPrice, depositAmount: res.depositAmount });
     }
-    setCouponChecking(false);
+    } catch {
+      setCouponApplied(null);
+      setCouponError(locale==="ar"?"تعذر مراجعة الكوبون. حاول مرة أخرى.":"Unable to verify coupon. Try again.");
+    } finally {setCouponChecking(false);}
   }
 
   async function handleJoinWaitlist() {
@@ -126,6 +131,7 @@ export default function BookingWizard({
     setSubmitting(true);
     setError(null);
 
+    try {
     const res = await createBooking({
       setId,
       categoryId: pkg.categoryId,
@@ -145,6 +151,9 @@ export default function BookingWizard({
     }
 
     router.push(`/book/confirm/${res.bookingId}`);
+    } catch {
+      setError(locale==="ar"?"تعذر إتمام الحجز. راجع المواعيد قبل إعادة المحاولة.":"Unable to complete booking. Check availability before trying again.");
+    } finally {setSubmitting(false);}
   }
 
   return (

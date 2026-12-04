@@ -32,6 +32,16 @@ export const customerBooking = bookingFields.extend({
 });
 
 export const studioToday = () => formatInTimeZone(new Date(), "Africa/Cairo", "yyyy-MM-dd");
+
+export function isFutureBookingSlot(value: string, startTime: string, now = new Date()) {
+  return value+"T"+startTime > formatInTimeZone(now,"Africa/Cairo","yyyy-MM-dd'T'HH:mm");
+}
+
+export function isCapacityConflict(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  const details = error instanceof Prisma.PrismaClientKnownRequestError ? String(error.meta?.code ?? "") : "";
+  return details === "23P01" || /BookingCapacityGuard_no_overlap/.test(error.message);
+}
 const pendingLifetime = 2 * 60 * 60 * 1000;
 
 export function dateRange(value: string) {

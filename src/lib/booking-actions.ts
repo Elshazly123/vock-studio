@@ -10,7 +10,7 @@ import { assertSigningSecret, verifyAccess } from "@/lib/auth";
 import { normalizeReceipt } from "@/lib/receipt";
 import {
   activeBookings, blockedDays, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, overlapsBlockedDay, phone,
-  recordId, serializable, studioToday,
+  recordId, serializable, studioToday, isFutureBookingSlot, isCapacityConflict,
 } from "@/lib/booking-rules";
 
 export type BookingInput = z.input<typeof customerBooking>;
@@ -23,10 +23,10 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
     blockedDays(prisma, setId, date),
     activeBookings(prisma, date),
   ]);
-  const today = studioToday();
+  const now = new Date();
   return DAILY_SLOTS.map((time) => ({
     time,
-    available: !overlapsBlockedDay(time, hours, blocked) && date >= today &&
+    available: !overlapsBlockedDay(time, hours, blocked) && isFutureBookingSlot(date,time,now) &&
       !existing.some((other) => overlaps(time, hours, other)),
   }));
 }
@@ -50,7 +50,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
   const parsed = customerBooking.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة" };
   const { date, couponCode: code, expectedPrice, expectedDeposit, ...data } = parsed.data;
-  if (date < studioToday()) return { error: "اختار يوم متاح للحجز" };
+  if (!isFutureBookingSlot(date,data.startTime)) return { error: "اختار ميعاد لسه ماعداش" };
 
   assertSigningSecret();
   const result = await serializable(async (tx) => {
@@ -62,6 +62,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
       }),
     ]);
     if (!set || !tier) return { error: "الباقة غير متاحة" };
+    if (!isFutureBookingSlot(date,data.startTime)) return {error:"اختار ميعاد لسه ماعداش"};
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
     if (conflict) return { error: conflict };
 
@@ -84,7 +85,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
       select: { id: true },
     });
     return { bookingId: booking.id };
-  });
+  }).catch(error=>{if(isCapacityConflict(error))return {error:"الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني"};throw error;});
   if ("bookingId" in result && result.bookingId) await grantBookingAccess(result.bookingId);
   return result as { error: string } | { bookingId: string };
 }
@@ -118,7 +119,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
       data: { status: "pending_verification", paymentProofUrl: "data:image/jpeg;base64," + proof.toString("base64") },
     });
     return { ok: true };
-  });
+  }).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};throw error;});
 }
 
 const waitlistInput = z.object({ setId: recordId, date: day, customerName: z.string().trim().min(1).max(150), customerPhone: phone });

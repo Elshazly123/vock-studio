@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
 import { signAccess, verifyAccess } from "../src/lib/auth";
-import { activeBookings, bookingConflict, day, overlaps, overlapsBlockedDay } from "../src/lib/booking-rules";
+import { activeBookings, bookingConflict, day, overlaps, overlapsBlockedDay, isFutureBookingSlot } from "../src/lib/booking-rules";
 import type { Prisma } from "@prisma/client";
 import { csvCell } from "../src/lib/csv";
 import { normalizeReceipt } from "../src/lib/receipt";
@@ -74,4 +74,12 @@ test("studio-wide availability and conflict checks include other sets and preser
   assert.equal(await bookingConflict(tx, "green", "2027-01-02", "14:00", 1), null);
   assert.equal(await bookingConflict(tx, "white", "2027-01-02", "12:00", 2, existing.id), null);
   for (const where of queries) assert(!Object.prototype.hasOwnProperty.call(where, "setId"));
+});
+
+test("customer slots must start in the future in Cairo",()=>{
+ const now=new Date("2026-12-04T10:30:00Z");
+ assert(!isFutureBookingSlot("2026-12-04","12:00",now));
+ assert(isFutureBookingSlot("2026-12-04","13:00",now));
+ assert(!isFutureBookingSlot("2026-12-03","22:00",now));
+ assert(isFutureBookingSlot("2026-12-05","10:00",now));
 });

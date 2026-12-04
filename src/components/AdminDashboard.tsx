@@ -103,6 +103,7 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   pending_deposit: { label: "مستني تحويل", cls: "text-neutral-500" },
   pending_verification: { label: "بانتظار المراجعة", cls: "text-orange-400" },
   confirmed: { label: "مؤكد", cls: "text-orange-500" },
+  cancelled: {label:"ملغي",cls:"text-red-400"},
 };
 
 export default function AdminDashboard({
@@ -208,9 +209,10 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
   const [showManualForm, setShowManualForm] = useState(false);
 
   async function confirm(id: string) {
-    const result = await confirmBooking(id);
-    if (result.error) window.alert(result.error);
-    router.refresh();
+    try { const result = await confirmBooking(id);
+      if (result.error) window.alert(result.error);
+      router.refresh();
+    } catch {window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
   }
 
   async function handleDelete(id: string, customerName: string) {
@@ -333,7 +335,7 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
                   <td className={"py-2 pr-2 " + st.cls}>{st.label}</td>
                   <td className="py-2 pr-2">
                     <div className="flex gap-2">
-                      {b.status !== "confirmed" && (
+                      {["pending_deposit","pending_verification"].includes(b.status) && (
                         <button onClick={() => confirm(b.id)} className="rounded-sm border border-orange-500 px-2.5 py-1 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
                           تأكيد
                         </button>
@@ -391,11 +393,12 @@ function AvailabilityTab({ blockedSlots, sets }: { blockedSlots: BlockedSlotRow[
   async function handleAdd() {
     if (!date) return;
     setSaving(true);
-    await addBlockedSlot({ date, setId: setId || null, reason: reason || undefined });
-    setDate("");
-    setReason("");
-    setSaving(false);
-    router.refresh();
+    try {
+      const result=await addBlockedSlot({date,setId:setId||null,reason:reason||undefined});
+      if(result.error){window.alert(result.error);return;}
+      setDate("");setReason("");router.refresh();
+    }catch{window.alert("تعذر قفل اليوم. حاول مرة أخرى.");}
+    finally{setSaving(false);}
   }
 
   async function handleRemove(id: string) {

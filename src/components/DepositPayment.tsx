@@ -96,6 +96,8 @@ export default function DepositPayment({
       return;
     }
     setLoading(true);
+    setError(null);
+    try {
     const res = await markTransferSent(bookingId, proofPreview);
     if (res.error) {
       setError(res.error);
@@ -103,8 +105,11 @@ export default function DepositPayment({
       return;
     }
     setStatus("pending_verification");
-    setLoading(false);
+    } catch {setError(locale==="ar"?"تعذر إرسال الإثبات. راجع حالة الحجز وحاول مرة أخرى.":"Unable to submit proof. Check booking status before retrying.");}
+    finally {setLoading(false);}
   }
+
+  if(status==="cancelled") return <div className="text-center"><h1 className="text-2xl font-black text-neutral-50">{locale==="ar"?"الحجز ملغي":"Booking cancelled"}</h1><p className="mt-3 text-sm text-neutral-400">{locale==="ar"?"لا تحول أي مبلغ لهذا الحجز.":"Do not transfer money for this booking."}</p><Link href="/sets" className="btn-primary mt-5 inline-flex">{locale==="ar"?"احجز موعدًا جديدًا":"Book a new session"}</Link></div>;
 
   if (status === "confirmed") {
     return (
