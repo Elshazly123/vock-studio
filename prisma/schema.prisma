@@ -247,3 +247,13 @@ model AccountAudit {
   @@index([createdAt])
   @@index([memberId, createdAt])
 }
+
+// Singleton financial policy. Apply the reviewed SQL migration, not db push/reset.
+model DepositPolicy {
+  id String @id @default("main")
+  standardPercent Int @default(20)
+  lowLocationPercent Int @default(50)
+  locationThreshold Float @default(1000)
+  minimumAmount Float @default(0)
+  updatedAt DateTime @updatedAt
+}

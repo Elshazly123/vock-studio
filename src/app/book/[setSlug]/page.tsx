@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getDepositPolicy } from "@/lib/deposit-policy";
 import { parseCategory, parseSet, localizeSet } from "@/lib/types";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
@@ -36,7 +37,7 @@ export default async function BookPage({
     <section className="mx-auto max-w-xl px-5 py-12">
       <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-orange-500">{s.book_session}</p>
       <h1 className="mb-8 font-black tracking-tight text-2xl text-neutral-50">{l.name}</h1>
-      <BookingWizard setId={set.id} setName={l.name} categories={categories} preselected={preselected} locale={locale} />
+      <BookingWizard setId={set.id} setName={l.name} categories={categories} depositPolicy={await getDepositPolicy()} preselected={preselected} locale={locale} />
     </section>
   );
 }

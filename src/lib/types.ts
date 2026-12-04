@@ -70,13 +70,14 @@ export function formatEGP(amount: number, locale: Locale = "ar"): string {
 }
 
 export const DEPOSIT_PERCENT = 0.2;
+export type DepositPolicyData = { standardPercent: number; lowLocationPercent: number; locationThreshold: number; minimumAmount: number };
+export const DEFAULT_DEPOSIT_POLICY: DepositPolicyData = {standardPercent:20,lowLocationPercent:50,locationThreshold:1000,minimumAmount:0};
 
-// Charge at least the policy percentage, rounded upward to the nearest piastre.
-export function depositFor(price: number, categoryKey: string = ""): number {
+export function depositFor(price: number, categoryKey: string = "", policy: DepositPolicyData = DEFAULT_DEPOSIT_POLICY): number {
   if (!Number.isFinite(price) || price <= 0) return 0;
   const cents = Math.round(price * 100);
-  const percent = categoryKey === "location" && price < 1000 ? 50 : 20;
-  return Math.min(price, Math.ceil(cents * percent / 100) / 100);
+  const percent = categoryKey === "location" && price < policy.locationThreshold ? policy.lowLocationPercent : policy.standardPercent;
+  return Math.min(price, Math.max(Math.round(policy.minimumAmount * 100), Math.ceil(cents * percent / 100)) / 100);
 }
 
 // صيغة الجمع الصحيحة للساعات: عربي (1=ساعة، 2=ساعتين، 3-10=ساعات، 11+=ساعة تمييز) أو إنجليزي بسيط

@@ -5,7 +5,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
 import { createBooking, getAvailableSlots, joinWaitlist, validateBookingCoupon, type SlotStatus } from "@/lib/booking-actions";
-import { cancellationPolicy, hoursLabel, formatEGP, depositFor, type PricingCategoryData } from "@/lib/types";
+import { cancellationPolicy, hoursLabel, formatEGP, depositFor, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
 type Step = 1 | 2 | 3;
@@ -18,12 +18,14 @@ export default function BookingWizard({
   setId,
   setName,
   categories,
+  depositPolicy,
   preselected,
   locale,
 }: {
   setId: string;
   setName: string;
   categories: PricingCategoryData[];
+  depositPolicy: DepositPolicyData;
   preselected?: { categoryId: string; hours: number };
   locale: Locale;
 }) {
@@ -42,7 +44,7 @@ export default function BookingWizard({
       hours: tier.hours,
       price: tier.price,
       original: tier.original,
-      deposit: depositFor(tier.price,cat.key),
+      deposit: depositFor(tier.price,cat.key,depositPolicy),
       name: cat.label + " · " + tier.hours + " " + hoursLabel(tier.hours, locale),
     };
   })();
@@ -176,6 +178,7 @@ export default function BookingWizard({
         <div>
           <PackagePicker
             categories={categories}
+             depositPolicy={depositPolicy}
             selectedId={pkg ? pkg.categoryId + "-" + pkg.hours : null}
             onSelect={setPkg}
             locale={locale}

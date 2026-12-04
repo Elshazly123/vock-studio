@@ -4,6 +4,7 @@ import { teamSelect } from "@/lib/auth";
 import { getAccountSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
+import { getDepositPolicy } from "@/lib/deposit-policy";
 import AdminDashboard from "@/components/AdminDashboard";
 
 export default async function AdminPage() {
@@ -46,6 +47,7 @@ export default async function AdminPage() {
       }))}
       initialSets={sets}
       initialCategories={categories}
+      initialDepositPolicy={await getDepositPolicy()}
       initialTeam={team}
       initialBlockedSlots={blockedSlots.map((slot) => ({ ...slot, date: slot.date.toISOString() }))}
       initialSettings={

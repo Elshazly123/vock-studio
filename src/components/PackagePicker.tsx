@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatEGP, depositFor, hoursLabel, localizeCategory, type PricingCategoryData, type PricingTierData } from "@/lib/types";
+import { formatEGP, depositFor, hoursLabel, localizeCategory, type PricingCategoryData, type PricingTierData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
 export type SelectedPackage = {
@@ -17,11 +17,13 @@ export type SelectedPackage = {
 
 export default function PackagePicker({
   categories,
+  depositPolicy,
   selectedId,
   onSelect,
   locale,
 }: {
   categories: PricingCategoryData[];
+  depositPolicy: DepositPolicyData;
   selectedId?: string | null;
   onSelect: (pkg: SelectedPackage) => void;
   locale: Locale;
@@ -70,7 +72,7 @@ export default function PackagePicker({
         )}
         {category.tiers.map((tier: PricingTierData) => {
           const id = category.id + "-" + tier.hours;
-          const deposit = depositFor(tier.price,category.key);
+          const deposit = depositFor(tier.price,category.key,depositPolicy);
           const isSelected = selectedId === id;
           return (
             <div

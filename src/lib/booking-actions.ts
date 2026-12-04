@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { DAILY_SLOTS, depositFor } from "@/lib/types";
+import { getDepositPolicy } from "@/lib/deposit-policy";
 import { quoteCoupon, reserveCoupon, couponHoldExpired } from "@/lib/coupon-usage";
 import { canAccessBooking, grantBookingAccess } from "@/lib/booking-access";
 import { assertSigningSecret, verifyAccess } from "@/lib/auth";
@@ -42,7 +43,7 @@ export async function validateBookingCoupon(code: string, categoryId: string, ho
   if (!tier) return {error:"الباقة غير متاحة"} as const;
   const quote = await validateCoupon(code,tier.price);
   if ("error" in quote) return quote;
-  return {...quote,depositAmount:depositFor(quote.finalPrice,tier.category.key)};
+  return {...quote,depositAmount:depositFor(quote.finalPrice,tier.category.key,await getDepositPolicy())};
 }
 
 export async function createBooking(input: BookingInput): Promise<{ error: string } | { bookingId: string }> {
@@ -66,7 +67,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
 
     const quote = code ? await quoteCoupon(tx, code, tier.price) : { discount: 0, finalPrice: tier.price };
     if ("error" in quote) return { error: quote.error };
-    const deposit = depositFor(quote.finalPrice, tier.category.key);
+    const deposit = depositFor(quote.finalPrice, tier.category.key,await getDepositPolicy(tx));
     if ((expectedPrice !== undefined && expectedPrice !== quote.finalPrice) || (expectedDeposit !== undefined && expectedDeposit !== deposit))
       return { error: "السعر أو العربون اتغير، راجع الباقة والكوبون قبل تأكيد الحجز" };
     if (code) {

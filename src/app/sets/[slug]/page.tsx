@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getDepositPolicy } from "@/lib/deposit-policy";
 import { parseSet, parseCategory, localizeSet } from "@/lib/types";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
@@ -52,7 +53,7 @@ export default async function SetDetailPage({ params }: { params: Promise<{ slug
       </div>
 
       <h2 className="mb-5 mt-12 font-black tracking-tight text-xl text-neutral-50">{s.packages_title}</h2>
-      <BookFromSetPackages setSlug={set.slug} categories={categories} locale={locale} />
+      <BookFromSetPackages setSlug={set.slug} categories={categories} depositPolicy={await getDepositPolicy()} locale={locale} />
     </section>
   );
 }

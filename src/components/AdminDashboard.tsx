@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import DepositPolicyPanel from "./DepositPolicyPanel";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { csvCell } from "@/lib/csv";
 import { useRouter } from "next/navigation";
 import type { SessionPayload } from "@/lib/auth";
-import { formatEGP, depositFor, hoursLabel, toWhatsappLink } from "@/lib/types";
+import { formatEGP, depositFor, hoursLabel, toWhatsappLink, type DepositPolicyData } from "@/lib/types";
 import {
   logout,
   confirmBooking,
@@ -109,6 +110,7 @@ export default function AdminDashboard({
   initialBookings,
   initialSets,
   initialCategories,
+  initialDepositPolicy,
   initialTeam,
   initialBlockedSlots,
   initialSettings,
@@ -118,6 +120,7 @@ export default function AdminDashboard({
   initialBookings: BookingRow[];
   initialSets: SetRow[];
   initialCategories: CategoryRow[];
+  initialDepositPolicy: DepositPolicyData;
   initialTeam: TeamRow[];
   initialBlockedSlots: BlockedSlotRow[];
   initialSettings: SettingsRow;
@@ -131,6 +134,7 @@ export default function AdminDashboard({
     { id: "waitlist", label: ar ? "قائمة الانتظار" : "Waitlist", show: user.canBookings },
     { id: "sets", label: ar ? "السيتات والصور" : "Sets & photos", show: user.canSets },
     { id: "pricing", label: ar ? "الأسعار" : "Pricing", show: user.canPricing },
+    { id: "deposit", label: ar ? "إعدادات العربون" : "Deposit settings", show: user.isOwner || user.canPricing },
     { id: "coupons", label: ar ? "الكوبونات" : "Coupons", show: user.canPricing },
     { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & permissions", show: user.canTeam },
     { id: "portfolio", label: ar ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
@@ -188,7 +192,8 @@ export default function AdminDashboard({
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
       {tab === "sets" && <SetsTab sets={initialSets} />}
-      {tab === "pricing" && <PricingTab categories={initialCategories} />}
+      {tab === "pricing" && <PricingTab categories={initialCategories} depositPolicy={initialDepositPolicy} />}
+      {tab === "deposit" && (user.isOwner || user.canPricing) && <DepositPolicyPanel policy={initialDepositPolicy} locale={locale} />}
       {tab === "coupons" && <CouponsTab />}
       {tab === "team" && <TeamTab team={initialTeam} />}
       {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
@@ -607,7 +612,7 @@ function EditableField({
   );
 }
 
-function PricingTab({ categories }: { categories: CategoryRow[] }) {
+function PricingTab({ categories, depositPolicy }: { categories: CategoryRow[]; depositPolicy: DepositPolicyData }) {
   const router = useRouter();
   const [newLabel, setNewLabel] = useState("");
   const [newIncludes, setNewIncludes] = useState("");
@@ -674,7 +679,7 @@ function PricingTab({ categories }: { categories: CategoryRow[] }) {
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {cat.tiers.map((tier) => (
-                <TierEditor key={tier.id} categoryKey={cat.key} tier={tier} onSave={handleUpdate} onDelete={handleDeleteTier} />
+                <TierEditor key={tier.id} categoryKey={cat.key} depositPolicy={depositPolicy} tier={tier} onSave={handleUpdate} onDelete={handleDeleteTier} />
               ))}
               <AddTierForm categoryId={cat.id} />
             </div>
@@ -772,11 +777,13 @@ function AddTierForm({ categoryId }: { categoryId: string }) {
 function TierEditor({
   tier,
   categoryKey,
+  depositPolicy,
   onSave,
   onDelete,
 }: {
   tier: TierRow;
   categoryKey: string;
+  depositPolicy: DepositPolicyData;
   onSave: (id: string, price: number, original: number) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
 }) {
@@ -822,7 +829,7 @@ function TierEditor({
         onBlur={() => onSave(tier.id, price, original)}
         className="w-full rounded-sm border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm text-neutral-100"
       />
-      <p className="mt-2 font-mono text-[11px] text-orange-500">ديبوزيت متوقع: {formatEGP(depositFor(price,categoryKey))}</p>
+      <p className="mt-2 font-mono text-[11px] text-orange-500">ديبوزيت متوقع: {formatEGP(depositFor(price,categoryKey,depositPolicy))}</p>
     </div>
   );
 }

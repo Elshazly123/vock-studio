@@ -9,7 +9,9 @@ import { getCurrentUser } from "@/lib/session";
 import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable } from "@/lib/booking-rules";
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
-import { depositFor } from "@/lib/types";
+import { depositFor, type DepositPolicyData } from "@/lib/types";
+import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
+import { revalidatePath } from "next/cache";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
 
 const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"]);
@@ -115,7 +117,7 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
     await tx.booking.create({
       data: {
         ...data, date: dateRange(date).gte, price: tier.price,
-        depositAmount: depositFor(tier.price,tier.category.key), status: "confirmed",
+        depositAmount: depositFor(tier.price,tier.category.key,await getDepositPolicy(tx)), status: "confirmed",
       },
     });
   });
@@ -494,4 +496,15 @@ export async function toggleTeamPermission(
     throw new Error("مش مسموحلك تعدل الحساب ده");
   }
   await prisma.teamMember.update({ where: { id: member.id }, data: { [field]: allowed } });
+}
+
+export async function updateDepositPolicy(input: DepositPolicyData): Promise<{ok:true;policy:DepositPolicyData}|{error:string}> {
+  const user=await getCurrentUser();
+  if (!user || !(user.isOwner || user.canPricing)) return {error:"مش مسموحلك تعدل سياسة العربون"};
+  const parsed=depositPolicySchema.safeParse(input);
+  if(!parsed.success) return {error:"راجع النسب والحدود: النسب من 1 إلى 100، ونسبة اللوكيشن لا تقل عن العامة، والمبالغ غير سالبة."};
+  const data=parsed.data;
+  await prisma.depositPolicy.upsert({where:{id:"main"},create:{id:"main",...data},update:data});
+  revalidatePath("/pricing"); revalidatePath("/sets/[slug]","page"); revalidatePath("/book/[setSlug]","page"); revalidatePath("/admin");
+  return {ok:true,policy:data};
 }
