@@ -9,7 +9,7 @@ import { quoteCoupon, reserveCoupon, couponHoldExpired } from "@/lib/coupon-usag
 import { canAccessBooking, grantBookingAccess } from "@/lib/booking-access";
 import { assertSigningSecret, verifyAccess } from "@/lib/auth";
 import { normalizeReceipt } from "@/lib/receipt";
-import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit } from "@/lib/public-limits";
+import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit, takeBookingLimits } from "@/lib/public-limits";
 import { operationalEvent, safeFailureCode } from "@/lib/observability";
 import {
   availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, overlapsBlockedDay, phone,
@@ -71,8 +71,19 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
   const started=Date.now();
   const existing=await replay(prisma);
   if(existing){if("bookingId" in existing)await grantBookingAccess(existing.bookingId);return existing;}
-  if(!await limitIp("booking-ip",PUBLIC_LIMITS.bookingIp)||!await takePublicLimit("booking-phone",data.customerPhone,PUBLIC_LIMITS.bookingPhone)||!await takePublicLimit("booking-email",data.customerEmail.toLowerCase(),PUBLIC_LIMITS.bookingEmail)){
+  if(!await takeBookingLimits(data.customerPhone,data.customerEmail)){
     operationalEvent("booking.create","rejected",started,"rate_limit");return {error:"محاولات حجز كتير، حاول بعد شوية أو تواصل مع الإدارة"};
+  }
+  // A cheap read rejects already occupied periods without entering the write transaction.
+  // The transaction and exclusion constraint are still the authoritative checks.
+  if(!isFutureBookingSlot(date,data.startTime))return {error:"اختار ميعاد لسه ماعداش"};
+  const snapshot=await availabilitySnapshot(data.setId,date);
+  if(!snapshot.active)return {error:"اللوكيشن غير متاح"};
+  if(overlapsBlockedDay(data.startTime,data.tierHours,snapshot.blocked)||snapshot.existing.some(other=>overlaps(data.startTime,data.tierHours,other))){
+    const previous=await replay(prisma);
+    if(previous){if("bookingId" in previous)await grantBookingAccess(previous.bookingId);return previous;}
+    operationalEvent("booking.create","rejected",started,"occupied");
+    return {error:"الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني"};
   }
   const result = await serializable(async (tx) => {
     const previous=await replay(tx);
