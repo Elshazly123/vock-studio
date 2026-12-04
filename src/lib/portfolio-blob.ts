@@ -8,12 +8,12 @@ export function storageReady(env=process.env){
 }
 function requireStorage(){if(!storageReady())throw Error("Portfolio storage is not connected to this environment");}
 export async function makeUploadUrl(pathname:string,mime:MediaMime,bytes:number,validUntil:number){
- requireStorage();const token=await issueSignedToken({operations:["put"]});
+ requireStorage();const token=await issueSignedToken({pathname,operations:["put"]});
  const {presignedUrl}=await presignUrl(token,{pathname,operation:"put",validUntil,allowedContentTypes:[mime],maximumSizeInBytes:bytes,allowOverwrite:false});
  return presignedUrl;
 }
 export async function makeReadUrl(pathname:string,minutes=10){
- requireStorage();const token=await issueSignedToken({operations:["get"]});
+ requireStorage();const token=await issueSignedToken({pathname,operations:["get"]});
  const {presignedUrl}=await presignUrl(token,{pathname,operation:"get",validUntil:Date.now()+minutes*60000});
  return presignedUrl;
 }

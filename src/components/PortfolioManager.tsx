@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import PortfolioUploadPanel from "./PortfolioUploadPanel";
+import QuickPortfolioUpload from "./QuickPortfolioUpload";
 import {
   deletePortfolioCategory, deletePortfolioProject, loadPortfolioManager, publishPortfolioProject, reorderPortfolioProjects,
   savePortfolioCategory, savePortfolioProject, setPortfolioShowreel,
@@ -16,7 +17,7 @@ type Mutation = Promise<{ ok: true } | { error: string }>;
 
 const copy = {
   en: {
-    heading: "Portfolio manager", projects: "Projects", categories: "Categories", newProject: "New project",
+    heading: "Portfolio manager", projects: "Projects", categories: "Categories", newProject: "Upload new work",
     newCategory: "New category", showreel: "Homepage showreel", none: "No showreel", saveReel: "Save showreel",
     edit: "Edit", remove: "Delete", draft: "Draft", live: "Published", feature: "Featured", preview: "Preview",
     publish: "Publish", unpublish: "Unpublish", save: "Save project", saveCategory: "Save category", cancel: "Cancel",
@@ -31,7 +32,7 @@ const copy = {
     moveDown: "Move down", drag: "Drag to reorder", select: "Select a category",
   },
   ar: {
-    heading: "إدارة معرض الأعمال", projects: "المشاريع", categories: "التصنيفات", newProject: "مشروع جديد",
+    heading: "إدارة معرض الأعمال", projects: "المشاريع", categories: "التصنيفات", newProject: "رفع عمل جديد",
     newCategory: "تصنيف جديد", showreel: "عرض الصفحة الرئيسية", none: "بدون عرض", saveReel: "حفظ العرض",
     edit: "تعديل", remove: "حذف", draft: "مسودة", live: "منشور", feature: "مميّز", preview: "معاينة",
     publish: "نشر", unpublish: "إلغاء النشر", save: "حفظ المشروع", saveCategory: "حفظ التصنيف", cancel: "إلغاء",
@@ -77,6 +78,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [quickBusy,setQuickBusy]=useState(false);
   const drag = useRef<string | null>(null);
   const editor = useRef<HTMLDivElement>(null);
 
@@ -112,7 +114,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
   }
 
   function reorder(source: string, target: string) {
-    if (!data || source === target || busy) return;
+    if (!data || source === target || busy || quickBusy) return;
     const ids = data.projects.map(({ id }) => id);
     const from = ids.indexOf(source);
     const to = ids.indexOf(target);
@@ -148,16 +150,17 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-xl font-semibold">{s.projects}</h3>
-          <button className="btn-primary" disabled={!data.categories.length} onClick={() => {setMediaId(null);setProject("new")}}>{s.newProject}</button>
+          <button className="btn-primary" disabled={quickBusy||!data.categories.length} onClick={() => {setMediaId(null);setProject("new")}}>{s.newProject}</button>
         </div>
-        {project && <div ref={editor} tabIndex={-1}>
-          <ProjectForm key={project === "new" ? "new" : project.id} project={project === "new" ? null : project} s={s}
+        {project==="new"&&<div ref={editor} tabIndex={-1}><QuickPortfolioUpload categories={data.categories} locale={locale} onBusy={setQuickBusy} onCancel={()=>setProject(null)} onDone={async(id,published)=>{setData(await loadPortfolioManager());setProject(null);setMediaId(id??null);setFailed(!!id);setMessage(id?(locale==="ar"?"المشروع محفوظ كمسودة. أكمل الرفع من إدارة الملفات.":"Draft saved. Complete the upload in media manager."):(locale==="ar"?(published?"تم رفع العمل ونشره":"تم رفع العمل وحفظه كمسودة"):(published?"Work uploaded and published":"Work uploaded as draft")));}}/></div>}
+        {project && project!=="new" && <div ref={editor} tabIndex={-1}>
+          <ProjectForm key={project.id} project={project} s={s}
             categories={data.categories} categoryName={categoryName} cancel={() => setProject(null)}
             save={(form) => void manage(() => savePortfolioProject(form), () => setProject(null))} />
         </div>}
         {mediaId&&data.projects.some(p=>p.id===mediaId)&&<PortfolioUploadPanel key={mediaId} projectId={mediaId} assets={data.projects.find(p=>p.id===mediaId)!.assets} published={!!data.projects.find(p=>p.id===mediaId)!.publishedAt} locale={locale} onClose={()=>setMediaId(null)} onRefresh={async()=>{setData(await loadPortfolioManager());}}/>}
         {data.projects.length === 0 && <p className="text-sm text-neutral-400">{s.empty}</p>}
-        <ol className="space-y-2">
+        <fieldset disabled={quickBusy}><ol className="space-y-2">
           {data.projects.map((entry, index) => <li key={entry.id}
             onDragOver={(event) => { if (drag.current) event.preventDefault(); }}
             onDrop={(event) => {
@@ -194,9 +197,9 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
               }}>{s.remove}</button>
             </div>
           </li>)}
-        </ol>
+        </ol></fieldset>
       </fieldset>
-      <fieldset disabled={busy} className="space-y-4 border-t border-neutral-800 pt-6">
+      <fieldset disabled={busy||quickBusy} className="space-y-4 border-t border-neutral-800 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-xl font-semibold">{s.categories}</h3>
           <button className="btn-secondary" onClick={() => setCategory("new")}>{s.newCategory}</button>

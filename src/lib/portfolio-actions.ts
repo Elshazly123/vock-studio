@@ -19,7 +19,7 @@ const projectInput = z.object({
   featured: z.boolean(),
 });
 const maxCoverBytes = 650 * 1024;
-type ActionResult = { ok: true } | { error: string };
+type ActionResult = { ok: true; projectId?:string } | { error: string };
 const ok = { ok: true } as const;
 
 async function authorize() {
@@ -101,20 +101,19 @@ export async function savePortfolioProject(form: FormData): Promise<ActionResult
       }
     } else if (file && !(file instanceof File)) return { error: "Invalid cover." };
 
-    await serializable(async (tx) => {
+    const project = await serializable(async (tx) => {
       const values = { ...data, videoUrl: media?.url ?? null };
       if (id) {
-        await tx.portfolioProject.update({ where: { id }, data: {
+        return tx.portfolioProject.update({ where: { id }, data: {
           ...values, ...(cover ? { cover, coverVersion: { increment: 1 } } : {}),
         }, select: { id: true } });
-      } else {
-        const { _max } = await tx.portfolioProject.aggregate({ _max: { position: true } });
-        await tx.portfolioProject.create({ data: {
-          ...values, cover, coverVersion: cover ? 1 : 0, position: (_max.position ?? -1) + 1,
-        }, select: { id: true } });
       }
+      const { _max } = await tx.portfolioProject.aggregate({ _max: { position: true } });
+      return tx.portfolioProject.create({ data: {
+        ...values, cover, coverVersion: cover ? 1 : 0, position: (_max.position ?? -1) + 1,
+      }, select: { id: true } });
     });
-    return ok;
+    return {ok:true,projectId:project.id};
   });
 }
 

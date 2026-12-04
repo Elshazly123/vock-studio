@@ -17,7 +17,7 @@ const errors:Record<string,string>={
 "Unpublish the project first.":"ألغِ نشر المشروع أولًا.",
 "Unable to remove the file. Retry from the media list.":"تعذر حذف الملف. حاول مرة أخرى."
 };
-function putFile(url:string,file:File,onProgress:(p:number)=>void){
+export function putFile(url:string,file:File,onProgress:(p:number)=>void){
  return new Promise<void>((resolve,reject)=>{
   const xhr=new XMLHttpRequest();xhr.open("PUT",url);xhr.setRequestHeader("Content-Type",file.type);xhr.timeout=30*60*1000;
   xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.round(e.loaded/e.total*100));};
