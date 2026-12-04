@@ -39,6 +39,7 @@ import {
   getWaitlist,
   removeWaitlistEntry,
   getStats,
+  loadBookingPage,
   updateInstagramPosts,
   updateHeroImages,
   updateHeroVideo,
@@ -110,6 +111,7 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
 export default function AdminDashboard({
   user,
   initialBookings,
+  initialBookingTotal,
   initialSets,
   initialCategories,
   initialDepositPolicy,
@@ -120,6 +122,7 @@ export default function AdminDashboard({
 }: {
   user: SessionPayload;
   initialBookings: BookingRow[];
+  initialBookingTotal:number;
   initialSets: SetRow[];
   initialCategories: CategoryRow[];
   initialDepositPolicy: DepositPolicyData;
@@ -191,7 +194,7 @@ export default function AdminDashboard({
         {ar ? "لا توجد أقسام عمل متاحة لحسابك حاليًا. يمكنك إدارة كلمة السر وطرق الاستعادة من أمان الحساب." : "No work sections are currently assigned to your account. You can manage your password and recovery methods in Account security."}
       </p>}
 
-      {tab === "bookings" && <BookingsTab bookings={initialBookings} sets={initialSets} categories={initialCategories} />}
+      {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} />}
       {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
@@ -206,21 +209,27 @@ export default function AdminDashboard({
   );
 }
 
-function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; sets: SetRow[]; categories: CategoryRow[] }) {
+function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[] }) {
   const router = useRouter();
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [showManualForm, setShowManualForm] = useState(false);
+  const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
+  async function load(p=page,q=query,st=status){
+    setLoading(true);
+    try{const r=await loadBookingPage(p,q,st);setBookings(r.rows);setTotal(r.total);setPage(r.page);setQuery(q);setStatus(st);}
+    catch{window.alert("تعذر تحميل الحجوزات");}finally{setLoading(false);}
+  }
 
   async function confirm(id: string) {
     try { const result = await confirmBooking(id);
       if (result.error) window.alert(result.error);
-      router.refresh();
+      await load();router.refresh();
     } catch {window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
   }
 
   async function handleDelete(id: string, customerName: string) {
     if (!window.confirm(`إلغاء حجز "${customerName}" وتحرير الموعد؟ السجل هيفضل محفوظ. راجع أي مبالغ مدفوعة قبل الإلغاء.`)) return;
-    try {const res=await deleteBooking(id);if(res.error)window.alert(res.error);router.refresh();}catch{window.alert("تعذر إلغاء الحجز.");}
+    try {const res=await deleteBooking(id);if(res.error)window.alert(res.error);await load();router.refresh();}catch{window.alert("تعذر إلغاء الحجز.");}
   }
 
   async function copyRecovery(id: string) {
@@ -267,13 +276,13 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="font-black tracking-tight text-2xl text-neutral-50">كل الحجوزات ({bookings.length})</h1>
+        <h1 className="font-black tracking-tight text-2xl text-neutral-50">الحجوزات ({total})</h1>
         <div className="flex gap-2">
           <button onClick={() => setShowManualForm((v) => !v)} className="rounded-sm border border-orange-500 px-3 py-1.5 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
             {showManualForm ? "إلغاء" : "+ حجز يدوي"}
           </button>
           <button onClick={exportCsv} className="rounded-sm border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:border-orange-500 hover:text-orange-400">
-            تصدير Excel
+            تصدير الصفحة CSV
           </button>
         </div>
       </div>
@@ -284,11 +293,12 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
           categories={categories}
           onDone={() => {
             setShowManualForm(false);
-            router.refresh();
+            void load(1);router.refresh();
           }}
         />
       )}
       <StatsSummary />
+      <form className="mt-5 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void load(1,search,status);}}><input className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث بالاسم أو الموبايل"/><select className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={status} onChange={e=>{void load(1,search,e.target.value);}} disabled={loading}><option value="">كل الحالات</option><option value="confirmed">مؤكد</option><option value="pending_deposit">انتظار العربون</option><option value="pending_verification">انتظار المراجعة</option><option value="cancelled">ملغي</option></select><button className="btn-secondary" disabled={loading}>بحث</button><a href="/admin/bookings/export" className="btn-secondary">تصدير الكل CSV</a></form>
       {stalePending.length > 0 && (
         <div className="mt-4 rounded-sm border border-orange-500/50 bg-orange-500/10 p-3 text-sm text-orange-300">
           ⚠️ فيه {stalePending.length} حجز مستني مراجعتك من أكتر من ساعتين. راجعهم بأسرع وقت.
@@ -370,6 +380,7 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
         </table>
       </div>
 
+      <div className="mt-4 flex justify-between items-center text-sm"><button className="btn-secondary" disabled={loading||page<=1} onClick={()=>void load(page-1)}>السابق</button><span>{page} / {Math.max(1,Math.ceil(total/50))}</span><button className="btn-secondary" disabled={loading||page*50>=total} onClick={()=>void load(page+1)}>التالي</button></div>
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}

@@ -5,6 +5,7 @@ import { getAccountSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { getDepositPolicy } from "@/lib/deposit-policy";
+import {queryBookingPage,PAGE_SIZE} from "@/lib/booking-list";
 import AdminDashboard from "@/components/AdminDashboard";
 
 export default async function AdminPage() {
@@ -13,13 +14,7 @@ export default async function AdminPage() {
   if (session.mustChangePassword) return redirect("/admin/account");
   const { sessionVersion, mustChangePassword, ...user } = session;
 
-  const bookings = user.canBookings
-    ? await prisma.booking.findMany({ orderBy: { date: "asc" }, select: {
-      id: true, customerName: true, customerPhone: true, date: true, startTime: true,
-      depositAmount: true, status: true, tierHours: true, paymentProofUrl: true, createdAt: true,
-      set: { select: { name: true } }, category: { select: { label: true } },
-    } })
-    : [];
+  const bookings = user.canBookings ? await queryBookingPage(1,"","") : {rows:[],total:0,page:1,pageSize:PAGE_SIZE};
 
   const sets = user.canSets || user.canBookings
     ? await prisma.set.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, tag: true, description: true, images: true, isActive: true } })
@@ -41,10 +36,8 @@ export default async function AdminPage() {
     <AdminDashboard
       user={user}
       locale={await getLocale()}
-      initialBookings={bookings.map((booking) => ({
-        ...booking, date: booking.date.toISOString(), createdAt: booking.createdAt.toISOString(),
-        paymentProofUrl: booking.paymentProofUrl ? `/admin/receipts/${booking.id}` : null,
-      }))}
+      initialBookings={bookings.rows}
+      initialBookingTotal={bookings.total}
       initialSets={sets}
       initialCategories={categories}
       initialDepositPolicy={await getDepositPolicy()}

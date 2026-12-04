@@ -12,6 +12,7 @@ import { normalizeReceipt } from "@/lib/receipt";
 import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath } from "next/cache";
+import {queryBookingPage} from "./booking-list";
 import { consumeHours,restoreHours } from "./hours-wallet";
 import { fromZonedTime } from "date-fns-tz";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
@@ -554,4 +555,10 @@ export async function redeemHoursWallet(input:{walletId:string;setId:string;date
   await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.hours_redeemed"}});
   return {ok:true};
  });}catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};return {error:"تعذر استخدام الرصيد. راجع الرصيد والصلاحية والموعد."};}
+}
+
+export async function loadBookingPage(page:number,search:string,status:string){
+ await requirePermission("canBookings");
+ const parsed=z.object({page:z.number().int().min(1).max(10000),search:z.string().trim().max(100),status:z.enum(["","confirmed","pending_deposit","pending_verification","cancelled"])}).parse({page,search,status});
+ return queryBookingPage(parsed.page,parsed.search,parsed.status);
 }
