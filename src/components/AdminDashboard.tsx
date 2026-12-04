@@ -1195,6 +1195,8 @@ function SettingsTab({ settings }: { settings: SettingsRow }) {
 function StatsSummary() {
   const [stats, setStats] = useState<{
     totalRevenue: number;
+    walletSales:number;
+    confirmedDiscounts:number;
     totalBookings: number;
     topSetName: string;
     topSetCount: number;
@@ -1211,11 +1213,13 @@ function StatsSummary() {
   return (
     <div className="mt-4 grid gap-3 sm:grid-cols-4">
       <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">إجمالي الإيرادات (المؤكدة)</p>
+        <p className="font-mono text-[11px] text-neutral-500">قيمة الحجوزات المؤكدة (ليست التحصيل)</p>
         <p className="mt-1 font-black text-lg text-orange-500">{formatEGP(stats.totalRevenue)}</p>
       </div>
+      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3"><p className="text-xs text-neutral-500">مبيعات رصيد الساعات المسجلة</p><p className="mt-1 font-black text-lg text-orange-500">{formatEGP(stats.walletSales)}</p></div>
+      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3"><p className="text-xs text-neutral-500">خصومات الحجوزات المؤكدة</p><p className="mt-1 font-black text-lg">{formatEGP(stats.confirmedDiscounts)}</p></div>
       <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">عدد الحجوزات</p>
+        <p className="font-mono text-[11px] text-neutral-500">عدد الحجوزات المؤكدة</p>
         <p className="mt-1 font-black text-lg text-neutral-50">{stats.totalBookings}</p>
       </div>
       <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">

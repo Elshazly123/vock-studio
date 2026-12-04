@@ -36,7 +36,7 @@ async function trustedIp(){
  }catch(error){
   // Existing isolated build QA calls server functions without a browser request.
   if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="vock-portfolio-v2"&&
-   ["VOCK_STAGING_STABILITY_TEST","VOCK_STAGING_PRICING_TEST","VOCK_STAGING_ANTISPAM_TEST"].some(k=>process.env[k]==="20261204")&&
+   ["VOCK_STAGING_STABILITY_TEST","VOCK_STAGING_PRICING_TEST","VOCK_STAGING_ANTISPAM_TEST","VOCK_STAGING_WRITE_LOAD_TEST"].some(k=>process.env[k]==="20261204")&&
    error instanceof Error&&/outside a request scope/i.test(error.message))return null;
   throw error;
  }

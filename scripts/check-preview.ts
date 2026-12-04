@@ -5,6 +5,7 @@ import { runStagingStabilityQA } from "./staging-stability-qa";
 import { runStagingAntispamQA } from "./staging-antispam-qa";
 import { runStagingLoadQA } from "./staging-load-qa";
 import {runStagingReleaseQA} from "./staging-release-qa";
+import {runStagingWriteLoadQA} from "./staging-write-load-qa";
 
 async function main() {
   verifyPreviewEnvironment();
@@ -15,6 +16,7 @@ async function main() {
   await runStagingAntispamQA();
   await runStagingLoadQA();
   await runStagingReleaseQA();
+  await runStagingWriteLoadQA();
 }
 main().catch(() => {
   console.error("Preview environment or explicitly enabled staging race test failed.");

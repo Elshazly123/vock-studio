@@ -355,17 +355,19 @@ export async function getStats() {
   await requirePermission("canBookings");
 
   // Aggregate in PostgreSQL, never pull receipt images or customer details for statistics.
-  const where={status:{in:["confirmed","pending_verification"]}};
-  const [totals,sets,categories]=await Promise.all([
+  const where={status:"confirmed"};
+  const [totals,sets,categories,walletSales,discounts]=await Promise.all([
     prisma.booking.aggregate({where,_sum:{price:true},_count:{_all:true}}),
     prisma.booking.groupBy({by:["setId"],where,_count:{setId:true},orderBy:{_count:{setId:"desc"}},take:1}),
-    prisma.booking.groupBy({by:["categoryId"],where,_count:{categoryId:true},orderBy:{_count:{categoryId:"desc"}},take:1})
+    prisma.booking.groupBy({by:["categoryId"],where,_count:{categoryId:true},orderBy:{_count:{categoryId:"desc"}},take:1}),
+    prisma.hoursWallet.aggregate({_sum:{paidAmount:true}}),
+    prisma.booking.aggregate({where,_sum:{discountAmount:true}})
   ]);
   const [set,category]=await Promise.all([
     sets[0]?prisma.set.findUnique({where:{id:sets[0].setId},select:{name:true}}):null,
     categories[0]?prisma.pricingCategory.findUnique({where:{id:categories[0].categoryId},select:{label:true}}):null
   ]);
-  return {totalRevenue:totals._sum.price??0,totalBookings:totals._count._all,topSetName:set?.name??"—",topSetCount:sets[0]?._count.setId??0,topCategoryName:category?.label??"—",topCategoryCount:categories[0]?._count.categoryId??0};
+  return {totalRevenue:totals._sum.price??0,walletSales:walletSales._sum.paidAmount??0,confirmedDiscounts:discounts._sum.discountAmount??0,totalBookings:totals._count._all,topSetName:set?.name??"—",topSetCount:sets[0]?._count.setId??0,topCategoryName:category?.label??"—",topCategoryCount:categories[0]?._count.categoryId??0};
 }
 
 // ---------- بوستات انستجرام مختارة ----------
