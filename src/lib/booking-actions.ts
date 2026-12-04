@@ -12,7 +12,7 @@ import { normalizeReceipt } from "@/lib/receipt";
 import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit } from "@/lib/public-limits";
 import { operationalEvent, safeFailureCode } from "@/lib/observability";
 import {
-  activeBookings, blockedDays, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, overlapsBlockedDay, phone,
+  availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, overlapsBlockedDay, phone,
   recordId, serializable, studioToday, isFutureBookingSlot, isCapacityConflict,
 } from "@/lib/booking-rules";
 
@@ -22,11 +22,9 @@ export type SlotStatus = { time: string; available: boolean };
 export async function getAvailableSlots(setId: string, date: string, hours = 1): Promise<SlotStatus[]> {
   if (!recordId.safeParse(setId).success || !day.safeParse(date).success ||
       !Number.isInteger(hours) || hours < 1 || hours > 24) return [];
-  const [blocked, existing] = await Promise.all([
-    blockedDays(prisma, setId, date),
-    activeBookings(prisma, date),
-  ]);
   const now = new Date();
+  const {active,blocked,existing}=await availabilitySnapshot(setId,date,now);
+  if(!active)return [];
   return DAILY_SLOTS.map((time) => ({
     time,
     available: !overlapsBlockedDay(time, hours, blocked) && isFutureBookingSlot(date,time,now) &&

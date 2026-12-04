@@ -53,8 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const settings = await getSettings();
-  const locale = await getLocale();
+  const [settings,locale]=await Promise.all([getSettings(),getLocale()]);
   const strings = t(locale);
 
   return (

@@ -113,3 +113,25 @@ export async function bookingConflict(
   }
   return null;
 }
+
+/** Single statement, consistent snapshot for the public read path. Booking writes still recheck inside the transaction. */
+export async function availabilitySnapshot(setId:string,value:string,now=new Date()){
+ const {gte,lt}=dateRange(value);
+ const previous=new Date(gte.getTime()-dayMs),next=new Date(lt.getTime()+dayMs);
+ const cutoff=new Date(now.getTime()-pendingLifetime);
+ const rows=await prisma.$queryRaw<{kind:string;date:Date|null;startTime:string|null;tierHours:number|null}[]>`
+ SELECT 'set'::text AS kind,NULL::timestamp AS date,NULL::text AS "startTime",NULL::integer AS "tierHours"
+ FROM public."Set" WHERE id=${setId} AND "isActive"=true
+ UNION ALL
+ SELECT 'booking',date,"startTime","tierHours" FROM public."Booking"
+ WHERE date>=${previous} AND date<${next}
+ AND (status IN ('confirmed','pending_verification') OR (status='pending_deposit' AND "createdAt">=${cutoff}))
+ UNION ALL
+ SELECT 'block',date,NULL::text,NULL::integer FROM public."BlockedSlot"
+ WHERE date>=${gte} AND date<${next} AND ("setId"=${setId} OR "setId" IS NULL)
+ `;
+ const existing=rows.flatMap(row=>row.kind==="booking"&&row.date&&row.startTime!==null&&row.tierHours!==null?
+  [{startTime:row.startTime,tierHours:row.tierHours,dayOffset:Math.floor((row.date.getTime()-gte.getTime())/dayMs)}]:[]);
+ const blocks=rows.filter(row=>row.kind==="block"&&row.date!==null);
+ return {active:rows.some(row=>row.kind==="set"),existing,blocked:{today:blocks.some(row=>row.date!<lt),tomorrow:blocks.some(row=>row.date!>=lt)}};
+}

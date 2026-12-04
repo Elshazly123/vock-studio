@@ -3,6 +3,7 @@ import { runStagingCapacityRace } from "./staging-capacity-race";
 import { runStagingPricingQA } from "./staging-pricing-qa";
 import { runStagingStabilityQA } from "./staging-stability-qa";
 import { runStagingAntispamQA } from "./staging-antispam-qa";
+import { runStagingLoadQA } from "./staging-load-qa";
 
 async function main() {
   verifyPreviewEnvironment();
@@ -11,6 +12,7 @@ async function main() {
   await runStagingPricingQA();
   await runStagingStabilityQA();
   await runStagingAntispamQA();
+  await runStagingLoadQA();
 }
 main().catch(() => {
   console.error("Preview environment or explicitly enabled staging race test failed.");
