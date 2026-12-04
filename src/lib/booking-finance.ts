@@ -7,6 +7,10 @@ export function repricedAmount(tierPrice:number,originalDiscount:number){
  if(!Number.isSafeInteger(base)||base<0||base>100000000||!Number.isFinite(discount))throw Error("Invalid price");
  return {priceCents:base-discount,discountCents:discount};
 }
+export function settlementBalance(priceCents:number,netCents:number){
+ if(!Number.isSafeInteger(priceCents)||priceCents<0||!Number.isSafeInteger(netCents)||netCents<0)throw Error("Invalid financial ledger");
+ return {dueCents:Math.max(0,priceCents-netCents),overpaidCents:Math.max(0,netCents-priceCents)};
+}
 export async function paymentTotals(tx:Prisma.TransactionClient,id:string){
  const rows=await tx.bookingPayment.groupBy({by:["kind"],where:{bookingId:id},_sum:{amountCents:true}});
  const received=rows.find(r=>r.kind==="payment")?._sum.amountCents??0,refunded=rows.find(r=>r.kind==="refund")?._sum.amountCents??0;
@@ -22,10 +26,11 @@ export async function recordPaymentInTransaction(tx:Prisma.TransactionClient,v:z
  if(b.updatedAt.toISOString()!==v.version)return {error:"الحجز اتعدل. افتحه من جديد"};
  if(await tx.hoursEntry.findFirst({where:{bookingId:b.id,kind:"redeem"},select:{id:true}}))return {error:"حجز الرصيد لا يتحصل منه مبلغ مرة أخرى"};
  const t=await paymentTotals(tx,b.id);
- if(v.kind==="payment"&&(b.status!=="confirmed"||v.amountCents>Math.max(0,Math.round(b.price*100)-t.net)))return {error:"لا يمكن تسجيل تحصيل أكبر من المستحق أو لحجز غير مؤكد"};
+ const balance=settlementBalance(Math.round(b.price*100),t.net);
+ if(v.kind==="payment"&&(b.status!=="confirmed"||v.amountCents>balance.dueCents))return {error:"لا يمكن تسجيل تحصيل أكبر من المستحق أو لحجز غير مؤكد"};
  if(v.kind==="refund"&&v.amountCents>t.net)return {error:"المبلغ المرتجع أكبر من المدفوعات المسجلة"};
  await tx.bookingPayment.create({data:{id:v.key,bookingId:b.id,kind:v.kind,amountCents:v.amountCents,actorId:actor.id,method:v.method,reason:v.reason}});
- await tx.booking.update({where:{id:b.id},data:{updatedAt:new Date()}});
+ await tx.booking.update({where:{id:b.id},data:{updatedAt:new Date(Math.max(Date.now(),b.updatedAt.getTime()+1))}});
  await tx.bookingAudit.create({data:{bookingId:b.id,actorId:actor.id,event:v.kind==="payment"?"booking.payment_recorded":"booking.refund_recorded",previousStatus:b.status,details:{amountCents:v.amountCents,method:v.method,reason:v.reason,paymentId:v.key}}});
  return {ok:true};
 }
