@@ -1,4 +1,4 @@
-import {issueSignedToken,presignUrl,head,del} from "@vercel/blob";
+import {issueSignedToken,presignUrl,get,del} from "@vercel/blob";
 import {type MediaMime,matchesMediaHeader} from "./portfolio-upload-rules";
 const stagingStore="store_KjiI4asl4cCsKN3P";
 export function storageReady(env=process.env){
@@ -13,17 +13,23 @@ export async function makeUploadUrl(pathname:string,mime:MediaMime,bytes:number,
  return presignedUrl;
 }
 export async function makeReadUrl(pathname:string,minutes=10){
- requireStorage();const token=await issueSignedToken({storeId:process.env.VOCK_PORTFOLIO_STORE_ID,pathname,operations:["get"]});
- const {presignedUrl}=await presignUrl(token,{access:"private",pathname,operation:"get",validUntil:Date.now()+minutes*60000});
+ requireStorage();const validUntil=Date.now()+minutes*60000;
+ const token=await issueSignedToken({storeId:process.env.VOCK_PORTFOLIO_STORE_ID,pathname,operations:["get"],validUntil});
+ const {presignedUrl}=await presignUrl(token,{access:"private",pathname,operation:"get",validUntil});
  return presignedUrl;
 }
 export async function verifyAsset(pathname:string,mime:MediaMime,expectedBytes:number){
- requireStorage();const meta=await head(pathname,{storeId:process.env.VOCK_PORTFOLIO_STORE_ID});
- if(meta.size!==expectedBytes||meta.contentType!==mime||meta.pathname!==pathname)return false;
- const r=await fetch(await makeReadUrl(pathname,1),{headers:{Range:"bytes=0-31"},cache:"no-store",redirect:"error"});
- if(!r.ok||!r.body)return false;
- const reader=r.body.getReader();let bytes=new Uint8Array(0);
- try{while(bytes.length<32){const {done,value}=await reader.read();if(done)break;if(value){const next=new Uint8Array(Math.min(32,bytes.length+value.length));next.set(bytes);next.set(value.slice(0,next.length-bytes.length),bytes.length);bytes=next;}}}finally{await reader.cancel();}
- return matchesMediaHeader(mime,bytes);
+ requireStorage();
+ // Read directly through the authenticated private Blob SDK, not a second delegated URL.
+ const result=await get(pathname,{storeId:process.env.VOCK_PORTFOLIO_STORE_ID,access:"private",useCache:false});
+ if(!result||result.statusCode!==200||!result.stream){console.warn("portfolio.verify.not_readable");return false;}
+ const meta=result.blob;
+ const reader=result.stream.getReader();let bytes=new Uint8Array(0);
+ try{
+  if(meta.size!==expectedBytes){console.warn("portfolio.verify.size_mismatch",{expectedBytes,actualBytes:meta.size});return false;}
+  if(meta.contentType?.split(";")[0].trim().toLowerCase()!==mime||meta.pathname!==pathname){console.warn("portfolio.verify.metadata_mismatch");return false;}
+  while(bytes.length<32){const {done,value}=await reader.read();if(done)break;if(value){const next=new Uint8Array(Math.min(32,bytes.length+value.length));next.set(bytes);next.set(value.slice(0,next.length-bytes.length),bytes.length);bytes=next;}}
+  const valid=matchesMediaHeader(mime,bytes);if(!valid)console.warn("portfolio.verify.invalid_header");return valid;
+ }finally{try{await reader.cancel();}catch{/* Cancellation after reading sufficient bytes must not invalidate a valid file. */}}
 }
 export async function removeAssetFile(pathname:string){requireStorage();await del(pathname,{storeId:process.env.VOCK_PORTFOLIO_STORE_ID});}

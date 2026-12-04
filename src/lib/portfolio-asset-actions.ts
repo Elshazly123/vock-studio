@@ -34,7 +34,7 @@ export async function finishPortfolioUpload(id:string){
    if(!row||row.deletingAt||row.project.publishedAt)return {error:"Unpublish the project first."};
    await tx.portfolioAsset.update({where:{id},data:{readyAt:new Date()}});return {ok:true};
   });
- }catch{return {error:"Unable to verify the uploaded file. Try finishing again."};}
+ }catch(e){console.warn("portfolio.verify.failed",{name:e instanceof Error?e.name:"unknown"});return {error:"Unable to verify the uploaded file. Try finishing again."};}
 }
 export async function removePortfolioAsset(id:string){
  const u=await actor();if(!recordId.safeParse(id).success)return {error:"Invalid media."};

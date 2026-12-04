@@ -1,6 +1,7 @@
 "use server";
 
 import { Prisma } from "@prisma/client";
+import {finishPortfolioUpload} from "./portfolio-asset-actions";
 import sharp from "sharp";
 import { z } from "zod";
 import { recordId, serializable } from "./booking-rules";
@@ -120,6 +121,10 @@ export async function savePortfolioProject(form: FormData): Promise<ActionResult
 export async function publishPortfolioProject(id: string, publish: boolean): Promise<ActionResult> {
   return mutation(async () => {
     if (!recordId.safeParse(id).success || typeof publish !== "boolean") return { error: "Invalid project." };
+    if(publish){
+      const pending=await prisma.portfolioAsset.findMany({where:{projectId:id,readyAt:null,deletingAt:null},select:{id:true}});
+      for(const asset of pending){const result=await finishPortfolioUpload(asset.id);if("error" in result)return {error:result.error??"Unable to verify the uploaded file. Try finishing again."};}
+    }
     return serializable(async (tx) => {
       const project = await tx.portfolioProject.findUnique({ where: { id }, select: { coverVersion: true, publishedAt: true, videoUrl: true,assets:{select:{id:true,readyAt:true}} } });
       if (!project) return { error: "Project not found." };

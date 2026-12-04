@@ -64,6 +64,9 @@ const errorsAr: Record<string, string> = {
   "Add a cover and check the video URL before publishing.": "أضف غلافًا وراجع رابط الفيديو قبل النشر.",
   "Choose a published project with a valid video.": "اختر مشروعًا منشورًا يحتوي على فيديو صالح.",
   "Remove uploaded media before deleting the project.":"احذف الملفات المرفوعة قبل حذف المشروع.",
+  "Unable to verify the uploaded file. Try finishing again.":"الفيديو محفوظ، لكن تعذر التحقق منه. اضغط نشر مرة أخرى أو افتح إدارة الملفات للتحقق.",
+  "Uploaded file is incomplete or its format is invalid.":"لم يجتز الملف فحص الحجم أو الصيغة. راجع إدارة الملفات.",
+  "Media not available.":"الملف غير متاح للتحقق."
 };
 
 const field = "mt-1 w-full rounded-sm border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100";
