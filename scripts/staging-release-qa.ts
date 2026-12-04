@@ -61,13 +61,13 @@ export async function runStagingReleaseQA(){
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,20);
   const again=await cancelBookingInTransaction(tx,cancel,actor,now);assert("ok" in again&&again.restoredHours===0);
   const a=await tx.pricingTier.findUniqueOrThrow({where:{categoryId_hours:{categoryId:cat.id,hours:1}}});
-  const z=await tx.pricingTier.findUniqueOrThrow({where:{categoryId_hours:{categoryId:cat.id,hours:2}}});
+  const z=await tx.pricingTier.findFirstOrThrow({where:{categoryId:cat.id,hours:{gt:1,lt:20}},orderBy:{hours:"asc"}});
   const cash=await tx.booking.create({data:{setId:set.id,categoryId:cat.id,customerName:marker,customerPhone:"01000000000",customerEmail:marker+"@example.invalid",tierHours:1,date:new Date("2099-12-23"),startTime:"16:00",price:a.price,depositAmount:a.price/2,status:"confirmed"}});
   const cashVersion=async()=>(await tx.booking.findUniqueOrThrow({where:{id:cash.id}})).updatedAt.toISOString();
   const pay={id:cash.id,version:await cashVersion(),key:randomUUID(),kind:"payment" as const,amountCents:Math.round(a.price*100/2),method:"cash" as const,reason:"QA verified receipt",verified:true as const};
   assert("error" in await recordPaymentInTransaction(tx,pay,{id:"staff",isOwner:false}));
   assert("ok" in await recordPaymentInTransaction(tx,pay,actor));assert("ok" in await recordPaymentInTransaction(tx,pay,actor));assert.equal((await paymentTotals(tx,cash.id)).net,pay.amountCents);
-  const next={id:cash.id,version:await cashVersion(),setId:set.id,date:"2099-12-24",startTime:"16:00",hours:2,reason:"QA reprice",override:false,expectedPriceCents:repricedAmount(z.price,0).priceCents};
+  const next={id:cash.id,version:await cashVersion(),setId:set.id,date:"2099-12-24",startTime:"10:00",hours:z.hours,reason:"QA reprice",override:false,expectedPriceCents:repricedAmount(z.price,0).priceCents};
   assert("error" in await editBookingInTransaction(tx,next,{id:"staff",isOwner:false},now));assert("error" in await editBookingInTransaction(tx,{...next,expectedPriceCents:0},actor,now));assert("ok" in await editBookingInTransaction(tx,next,actor,now));
   assert.equal((await tx.booking.findUniqueOrThrow({where:{id:cash.id}})).price,z.price);assert.equal((await paymentTotals(tx,cash.id)).net,pay.amountCents);
   const refund={...pay,version:await cashVersion(),key:randomUUID(),kind:"refund" as const,amountCents:pay.amountCents+1};
