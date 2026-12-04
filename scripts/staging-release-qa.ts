@@ -6,7 +6,7 @@ import {consumeHours,restoreHours,hoursRedemptionInput,redeemHoursInTransaction}
 import {queryBookingPage} from "../src/lib/booking-list";
 import {isHoursPackage} from "../src/lib/types";
 import {editBookingInTransaction,cancelBookingInTransaction} from "../src/lib/booking-management";
-import {recordPaymentInTransaction,paymentTotals,repricedAmount} from "../src/lib/booking-finance";
+import {recordPaymentInTransaction,paymentTotals,repricedAmount,settlementBalance} from "../src/lib/booking-finance";
 import {getHomepagePortfolio,publicPortfolioWhere} from "../src/lib/portfolio";
 export async function runStagingReleaseQA(){
  if(process.env.VOCK_STAGING_RELEASE_TEST!=="20261204")return;
@@ -72,6 +72,18 @@ export async function runStagingReleaseQA(){
   assert.equal((await tx.booking.findUniqueOrThrow({where:{id:cash.id}})).price,z.price);assert.equal((await paymentTotals(tx,cash.id)).net,pay.amountCents);
   const refund={...pay,version:await cashVersion(),key:randomUUID(),kind:"refund" as const,amountCents:pay.amountCents+1};
   assert("error" in await recordPaymentInTransaction(tx,refund,actor));assert("ok" in await recordPaymentInTransaction(tx,{...refund,amountCents:pay.amountCents},actor));assert.equal((await paymentTotals(tx,cash.id)).net,0);
+  const topup={...pay,version:await cashVersion(),key:randomUUID(),amountCents:Math.round(z.price*100)};
+  assert("ok" in await recordPaymentInTransaction(tx,topup,actor));
+  const lower={...next,version:await cashVersion(),hours:1,expectedPriceCents:repricedAmount(a.price,0).priceCents};
+  assert("ok" in await editBookingInTransaction(tx,lower,actor,now));
+  const overpaid=settlementBalance(Math.round(a.price*100),(await paymentTotals(tx,cash.id)).net);
+  assert.equal(overpaid.overpaidCents,Math.round(z.price*100)-Math.round(a.price*100));
+  assert.equal(overpaid.dueCents,0);
+  assert("error" in await recordPaymentInTransaction(tx,{...pay,version:await cashVersion(),key:randomUUID(),amountCents:1},actor));
+  const audit=await tx.bookingAudit.findFirstOrThrow({where:{bookingId:cash.id,event:"booking.rescheduled"},orderBy:{createdAt:"desc"}});
+  assert.deepEqual((audit.details as {settlement?:unknown}).settlement,overpaid);
+  if(overpaid.overpaidCents>0)assert("ok" in await recordPaymentInTransaction(tx,{...refund,version:await cashVersion(),key:randomUUID(),amountCents:overpaid.overpaidCents},actor));
+  assert.equal((await paymentTotals(tx,cash.id)).net,Math.round(a.price*100));
   const pc=await tx.portfolioCategory.findFirstOrThrow();
   const project=await tx.portfolioProject.create({data:{slug:marker.toLowerCase(),titleAr:"اختبار",titleEn:"QA",categoryId:pc.id,featured:true,videoUrl:"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}});
   assert.equal(await tx.portfolioProject.count({where:{...publicPortfolioWhere(),id:project.id}}),0);
@@ -84,6 +96,6 @@ export async function runStagingReleaseQA(){
  },{timeout:45000});
  }catch(e){if(e!==rollback)throw e;}
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);assert.equal(await prisma.booking.count({where:{customerName:marker}}),0);
- console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,atomicReschedule:true,repeatedAdjustments:true,conflictPreservesBooking:true,ownerOverrideOnly:true,cancelRestoresCurrentDuration:true,cashReprice:true,paymentIdempotent:true,refundLimit:true,financialOwnerOnly:true,portfolioVisibility:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
+ console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,atomicReschedule:true,repeatedAdjustments:true,conflictPreservesBooking:true,ownerOverrideOnly:true,cancelRestoresCurrentDuration:true,cashReprice:true,paymentIdempotent:true,refundLimit:true,financialOwnerOnly:true,paidBookingShortening:true,overpaymentAudit:true,manualSettlement:true,portfolioVisibility:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
  }finally{await prisma.$disconnect();}
 }
