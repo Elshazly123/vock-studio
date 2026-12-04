@@ -1,7 +1,8 @@
 import { PrismaClient } from "@prisma/client";
-import { verifyPreviewEnvironment } from "./deployment";
+import { verifyPreviewEnvironment, verifyProductionEnvironment } from "./deployment";
 
 verifyPreviewEnvironment();
+verifyProductionEnvironment();
 
 // نمط الـ singleton عشان منفتحش اتصالات كتير بقاعدة البيانات
 // في وضع التطوير مع Hot Reload الخاص بـ Next.js.
