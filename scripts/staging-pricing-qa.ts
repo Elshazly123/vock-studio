@@ -4,6 +4,7 @@ import { verifyPreviewEnvironment } from "../src/lib/deployment";
 import { prisma } from "../src/lib/prisma";
 import { createBooking, validateCoupon } from "../src/lib/booking-actions";
 import { depositFor } from "../src/lib/types";
+import { activeCouponUses, couponExpiryAt } from "../src/lib/coupon-usage";
 
 export async function runStagingPricingQA() {
  if (process.env.VOCK_STAGING_PRICING_TEST !== "20261204") return;
@@ -16,7 +17,7 @@ export async function runStagingPricingQA() {
  const report: Record<string, unknown> = {};
  let offset = 0;
  const nextDay = () => new Date(Date.UTC(2099,10,10 + offset++)).toISOString().slice(0,10);
- const expectedDeposit = (n:number) => Math.floor(n/250 + 0.5)*50;
+ const expectedDeposit = (n:number,key="location") => Math.min(n,Math.ceil(Math.round(n*100)*(key==="location"&&n<1000?50:20)/100)/100);
  try {
   const identity = await prisma.$queryRaw<{db:string;role:string}[]>`SELECT current_database() AS db,current_user AS role`;
   assert.equal(identity[0].db,"vock_staging"); assert.equal(identity[0].role,"vock_staging_runtime");
@@ -48,10 +49,10 @@ export async function runStagingPricingQA() {
   }
   let valid=0,unsupported=0;
   for(const tier of tiers){
-   assert.equal(depositFor(tier.price),expectedDeposit(tier.price));
+   assert.equal(depositFor(tier.price,tier.category.key),expectedDeposit(tier.price,tier.category.key));
    const r=await attempt(tier);
    if(tier.hours>24){assert(r.error && !r.row);unsupported++;continue;}
-   assert(r.row);assert.equal(r.row.price,tier.price);assert.equal(r.row.depositAmount,expectedDeposit(tier.price));assert.equal(r.row.discountAmount,0);valid++;
+   assert(r.row);assert.equal(r.row.price,tier.price);assert.equal(r.row.depositAmount,expectedDeposit(tier.price,tier.category.key));assert.equal(r.row.discountAmount,0);valid++;
   }
   report.catalog={tiers:tiers.length,booked:valid,unsupported,depositChecks:tiers.length};
   for(const [index,discount] of [[0,Math.round(p*0.25)],[1,75],[5,p],[6,p],[7,p-100]]){
@@ -73,10 +74,17 @@ export async function runStagingPricingQA() {
   report.singleUseRace={accepted:1,rejected:1,usedCount:1,exhaustedRejected:true};
   const winner=race.find(r=>r.row)!.row!;
   await prisma.booking.update({where:{id:winner.id},data:{status:"cancelled"}});
-  report.cancelledCouponStillConsumed=(await prisma.coupon.findUniqueOrThrow({where:{code:codes[4]}})).usedCount===1;
+  assert.equal(await activeCouponUses(prisma,codes[4]),0);
+  const released=await attempt(base,codes[4]);assert(released.row);
+  await prisma.booking.update({where:{id:released.row.id},data:{createdAt:new Date(Date.now()-3*60*60*1000)}});
+  assert.equal(await activeCouponUses(prisma,codes[4]),0);
+  const reused=await attempt(base,codes[4]);assert(reused.row);report.couponRelease={cancelled:true,expired:true};
   const tamper=await attempt(base,undefined,undefined,{price:1,depositAmount:0,discountAmount:999999});
   assert(tamper.row);assert.equal(tamper.row.price,p);assert.equal(tamper.row.depositAmount,expectedDeposit(p));report.clientPriceTamperRejected=true;
-  report.zeroDepositOnPositiveBalance=depositFor(100)===0;
+  assert.equal(depositFor(400,"location"),200);assert.equal(depositFor(999,"location"),499.5);assert.equal(depositFor(1000,"location"),200);assert.equal(depositFor(400,"reels"),80);assert.equal(depositFor(0,"location"),0);assert(depositFor(0.01,"location")>0);report.depositBoundariesPassed=true;
+  const stale=await attempt(base,undefined,undefined,{expectedPrice:1,expectedDeposit:1});assert(stale.error&&!stale.row);report.stalePriceRejected=true;
+  assert.equal(couponExpiryAt("2026-12-05").toISOString(),"2026-12-05T21:59:59.999Z");report.cairoExpiryPassed=true;
+  report.zeroTotalRequiresNoTransfer=await prisma.booking.count({where:{customerName:marker,price:0,status:"pending_verification",depositAmount:0}})===2;assert(report.zeroTotalRequiresNoTransfer);
   report.invalidQuotePriceRejected="error" in await validateCoupon(codes[0],-1);
   console.log("STAGING PRICING QA:",JSON.stringify(report));
  } finally {
