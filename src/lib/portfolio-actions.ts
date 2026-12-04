@@ -10,7 +10,7 @@ import { prisma } from "./prisma";
 const slug = z.string().max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const categoryInput = z.object({ id: recordId.optional(), slug, nameEn: z.string().trim().min(1).max(80), nameAr: z.string().trim().min(1).max(80) });
 const projectInput = z.object({
-  id: recordId.optional(), categoryId: recordId, slug: slug.refine((value) => value !== "cover"),
+  id: recordId.optional(), categoryId: recordId, slug: slug.refine((value) => !["cover","media"].includes(value)),
   titleEn: z.string().trim().min(1).max(120), titleAr: z.string().trim().min(1).max(120),
   client: z.string().trim().max(120),
   descriptionEn: z.string().trim().max(3000), descriptionAr: z.string().trim().max(3000),
@@ -44,7 +44,7 @@ async function mutation(write: () => Promise<ActionResult>): Promise<ActionResul
 export async function loadPortfolioManager() {
   await authorize();
   const [projects, categories, settings] = await Promise.all([
-    prisma.portfolioProject.findMany({ select: {...projectSelect,assets:{select:{id:true,kind:true,mime:true,readyAt:true,expectedBytes:true,uploadExpiresAt:true},orderBy:{createdAt:"asc"}}}, orderBy: [...projectOrder] }),
+    prisma.portfolioProject.findMany({ select: {...projectSelect,assets:{select:{id:true,kind:true,mime:true,readyAt:true,deletingAt:true,expectedBytes:true,uploadExpiresAt:true},orderBy:{createdAt:"asc"}}}, orderBy: [...projectOrder] }),
     prisma.portfolioCategory.findMany({ select: portfolioCategorySelect, orderBy: [{ position: "asc" }, { id: "asc" }] }),
     prisma.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreelId: true } }),
   ]);

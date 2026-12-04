@@ -338,6 +338,7 @@ model PortfolioAsset {
  mime String
  expectedBytes Int
  readyAt DateTime?
+ deletingAt DateTime?
  uploadExpiresAt DateTime
  createdAt DateTime @default(now())
  createdBy String

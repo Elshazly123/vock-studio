@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
+import PortfolioUploadPanel from "./PortfolioUploadPanel";
 import {
   deletePortfolioCategory, deletePortfolioProject, loadPortfolioManager, publishPortfolioProject, reorderPortfolioProjects,
   savePortfolioCategory, savePortfolioProject, setPortfolioShowreel,
@@ -24,7 +25,7 @@ const copy = {
     serviceAr: "Arabic service", category: "Category", labelsEn: "English name", labelsAr: "Arabic name",
     format: "Video layout", landscape: "Horizontal · 16:9", portrait: "Vertical · 9:16", video: "Video URL (optional)",
     cover: "Cover image", help: "JPEG, PNG or WebP, up to 650 KiB. Publishing requires a cover.",
-    urlHelp: "YouTube, Vimeo or an approved HTTPS MP4/WebM URL.",
+    urlHelp: "Save the project first, then use Upload & manage files. External links are optional.",
     empty: "Create a project to get started.", loading: "Loading portfolio…", saved: "Portfolio updated.",
     failed: "The change could not be saved.", deleteAsk: "Delete this item permanently?", moveUp: "Move up",
     moveDown: "Move down", drag: "Drag to reorder", select: "Select a category",
@@ -39,7 +40,7 @@ const copy = {
     serviceAr: "الخدمة بالعربية", category: "التصنيف", labelsEn: "الاسم بالإنجليزية", labelsAr: "الاسم بالعربية",
     format: "مقاس الفيديو", landscape: "أفقي · ١٦:٩", portrait: "رأسي · ٩:١٦", video: "رابط الفيديو (اختياري)",
     cover: "صورة الغلاف", help: "JPEG أو PNG أو WebP حتى ٦٥٠ كيلوبايت. يجب إضافة غلاف قبل النشر.",
-    urlHelp: "رابط YouTube أو Vimeo أو MP4/WebM من مضيف HTTPS معتمد.",
+    urlHelp: "احفظ المشروع أولًا، ثم اختر رفع وإدارة الملفات لإضافة الفيديو والصور الأصلية. الرابط الخارجي اختياري.",
     empty: "أضف مشروعًا للبدء.", loading: "جارٍ تحميل الأعمال…", saved: "تم تحديث معرض الأعمال.",
     failed: "تعذّر حفظ التغيير.", deleteAsk: "حذف هذا العنصر نهائيًا؟", moveUp: "حرّك للأعلى",
     moveDown: "حرّك للأسفل", drag: "اسحب للترتيب", select: "اختر تصنيفًا",
@@ -61,6 +62,7 @@ const errorsAr: Record<string, string> = {
   "The cover could not be decoded. Choose a still JPEG, PNG or WebP image.": "تعذّر قراءة الغلاف. اختر صورة ثابتة بصيغة JPEG أو PNG أو WebP.",
   "Add a cover and check the video URL before publishing.": "أضف غلافًا وراجع رابط الفيديو قبل النشر.",
   "Choose a published project with a valid video.": "اختر مشروعًا منشورًا يحتوي على فيديو صالح.",
+  "Remove uploaded media before deleting the project.":"احذف الملفات المرفوعة قبل حذف المشروع.",
 };
 
 const field = "mt-1 w-full rounded-sm border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100";
@@ -71,6 +73,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
   const [data, setData] = useState<Data | null>(null);
   const [project, setProject] = useState<Project | "new" | null>(null);
   const [category, setCategory] = useState<Category | "new" | null>(null);
+  const [mediaId,setMediaId]=useState<string|null>(null);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -137,7 +140,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
             <label htmlFor="portfolio-showreel">{s.showreel}</label>
             <select id="portfolio-showreel" name="showreel" defaultValue={data.showreelId} className={field}>
               <option value="">{s.none}</option>
-              {data.projects.filter((entry) => entry.publishedAt && entry.videoUrl).map((entry) => <option key={entry.id} value={entry.id}>{title(entry)}</option>)}
+              {data.projects.filter((entry) => entry.publishedAt && (entry.videoUrl||entry.assets.some(a=>a.kind==="video"&&a.readyAt))).map((entry) => <option key={entry.id} value={entry.id}>{title(entry)}</option>)}
             </select>
           </div>
           <button className={small}>{s.saveReel}</button>
@@ -145,13 +148,14 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-xl font-semibold">{s.projects}</h3>
-          <button className="btn-primary" disabled={!data.categories.length} onClick={() => setProject("new")}>{s.newProject}</button>
+          <button className="btn-primary" disabled={!data.categories.length} onClick={() => {setMediaId(null);setProject("new")}}>{s.newProject}</button>
         </div>
         {project && <div ref={editor} tabIndex={-1}>
           <ProjectForm key={project === "new" ? "new" : project.id} project={project === "new" ? null : project} s={s}
             categories={data.categories} categoryName={categoryName} cancel={() => setProject(null)}
             save={(form) => void manage(() => savePortfolioProject(form), () => setProject(null))} />
         </div>}
+        {mediaId&&data.projects.some(p=>p.id===mediaId)&&<PortfolioUploadPanel key={mediaId} projectId={mediaId} assets={data.projects.find(p=>p.id===mediaId)!.assets} published={!!data.projects.find(p=>p.id===mediaId)!.publishedAt} locale={locale} onClose={()=>setMediaId(null)} onRefresh={async()=>{setData(await loadPortfolioManager());}}/>}
         {data.projects.length === 0 && <p className="text-sm text-neutral-400">{s.empty}</p>}
         <ol className="space-y-2">
           {data.projects.map((entry, index) => <li key={entry.id}
@@ -179,7 +183,8 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
                 onClick={() => reorder(entry.id, data.projects[index - 1].id)}>↑</button>
               <button className={small} aria-label={`${s.moveDown} — ${title(entry)}`} disabled={index === data.projects.length - 1}
                 onClick={() => reorder(entry.id, data.projects[index + 1].id)}>↓</button>
-              <button className={small} onClick={() => setProject(entry)}>{s.edit}</button>
+              <button className={small} onClick={() => {setProject(null);setMediaId(entry.id)}}>{locale==="ar"?"رفع وإدارة الملفات":"Upload & manage files"} ({entry.assets.length})</button>
+              <button className={small} onClick={() => {setMediaId(null);setProject(entry)}}>{s.edit}</button>
               <Link className={small} href={`/portfolio/${entry.slug}?preview=1`} prefetch={false} target="_blank" rel="noreferrer">{s.preview}</Link>
               <button className={small} onClick={() => void manage(() => publishPortfolioProject(entry.id, !entry.publishedAt))}>
                 {entry.publishedAt ? s.unpublish : s.publish}

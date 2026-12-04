@@ -26,12 +26,12 @@ export async function preparePortfolioUpload(input:unknown){
 export async function finishPortfolioUpload(id:string){
  const u=await actor();if(!recordId.safeParse(id).success)return {error:"Invalid media."};
  const a=await prisma.portfolioAsset.findUnique({where:{id},include:{project:{select:{publishedAt:true}}}});
- if(!a||a.project.publishedAt||(!u.isOwner&&a.createdBy!==u.id))return {error:"Media not available."};if(a.readyAt)return {ok:true};
+ if(!a||a.deletingAt||a.project.publishedAt||(!u.isOwner&&a.createdBy!==u.id))return {error:"Media not available."};if(a.readyAt)return {ok:true};
  try{
   if(!await verifyAsset(a.pathname,a.mime as MediaMime,a.expectedBytes))return {error:"Uploaded file is incomplete or its format is invalid."};
   return await serializable(async tx=>{
    const row=await tx.portfolioAsset.findUnique({where:{id},include:{project:{select:{publishedAt:true}}}});
-   if(!row||row.project.publishedAt)return {error:"Unpublish the project first."};
+   if(!row||row.deletingAt||row.project.publishedAt)return {error:"Unpublish the project first."};
    await tx.portfolioAsset.update({where:{id},data:{readyAt:new Date()}});return {ok:true};
   });
  }catch{return {error:"Unable to verify the uploaded file. Try finishing again."};}
@@ -41,15 +41,15 @@ export async function removePortfolioAsset(id:string){
  const a=await prisma.portfolioAsset.findUnique({where:{id},include:{project:{select:{publishedAt:true}}}});
  if(!a)return {ok:true};if(a.project.publishedAt||(!u.isOwner&&a.createdBy!==u.id))return {error:"Unpublish the project first."};
  // Don't delete while the signed write URL is still valid (it could recreate the object).
- if(a.uploadExpiresAt>Date.now())return {error:"The upload window is still active. Remove this item when it expires."};
+ if(a.uploadExpiresAt.getTime()>Date.now())return {error:"The upload window is still active. Remove this item when it expires."};
  try{
   // Hide the asset before deleting external storage; a failed deletion remains a pending item for retry.
   const hidden=await serializable(async tx=>{
    const row=await tx.portfolioAsset.findUnique({where:{id},include:{project:{select:{publishedAt:true}}}});
    if(!row||row.project.publishedAt)return false;
-   await tx.portfolioAsset.update({where:{id},data:{readyAt:null}});return true;
+   await tx.portfolioAsset.update({where:{id},data:{readyAt:null,deletingAt:new Date()}});return true;
   });
   if(!hidden)return {error:"Project changed. Refresh first."};
-  await removeAssetFile(a.pathname);await prisma.portfolioAsset.deleteMany({where:{id,readyAt:null}});return {ok:true};
+  await removeAssetFile(a.pathname);await prisma.portfolioAsset.deleteMany({where:{id,readyAt:null,deletingAt:{not:null}}});return {ok:true};
  }catch{return {error:"Unable to remove the file. Retry from the media list."};}
 }
