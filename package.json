@@ -12,7 +12,7 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "test": "tsx --test tests/*.test.ts",
-    "prebuild": "tsx scripts/check-preview.ts",
+    "prebuild": "tsx scripts/check-preview.ts && npm test",
     "test:account-db": "tsx --test tests/account-recovery.integration.ts"
   },
   "dependencies": {
