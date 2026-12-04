@@ -81,6 +81,7 @@ model Booking {
   set      Set             @relation(fields: [setId], references: [id])
   category PricingCategory @relation(fields: [categoryId], references: [id])
 
+  hoursEntries HoursEntry[]
   requestKey String? @unique
 
   @@index([setId, date])
@@ -306,6 +307,7 @@ model HoursEntry {
  actorId String
  createdAt DateTime @default(now())
  wallet HoursWallet @relation(fields:[walletId],references:[id])
+ booking Booking? @relation(fields:[bookingId],references:[id],onDelete:Restrict)
  @@unique([bookingId,kind])
  @@index([walletId,createdAt])
 }

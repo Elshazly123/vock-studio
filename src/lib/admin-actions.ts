@@ -527,15 +527,17 @@ export async function loadHoursWallets(search:string=""){
  const rows=await prisma.hoursWallet.findMany({where:q?{OR:[{customerName:{contains:q,mode:"insensitive"}},{customerPhone:{contains:q}}]}:{},orderBy:{createdAt:"desc"},take:50,include:{entries:{orderBy:{createdAt:"desc"},take:10,select:{id:true,kind:true,hours:true,bookingId:true,createdAt:true}}}});
  return rows.map(w=>({...w,expiresAt:w.expiresAt.toISOString(),createdAt:w.createdAt.toISOString(),entries:w.entries.map(e=>({...e,createdAt:e.createdAt.toISOString()}))}));
 }
-export async function purchaseHoursWallet(input:{customerName:string;customerPhone:string;customerEmail:string;hours:number;expires:string;paymentConfirmed:boolean}){
+export async function purchaseHoursWallet(input:{customerName:string;customerPhone:string;customerEmail:string;hours:number;expires:string;paymentConfirmed:boolean;purchaseKey:string}){
  const user=await requirePermission("canPricing");
- const parsed=z.object({customerName:z.string().trim().min(2).max(150),customerPhone:z.string().regex(/^01[0125][0-9]{8}$/),customerEmail:z.string().trim().email().max(254),hours:z.number().int().min(20).max(1000),expires:day,paymentConfirmed:z.literal(true)}).parse(input);
+ const parsed=z.object({customerName:z.string().trim().min(2).max(150),customerPhone:z.string().regex(/^01[0125][0-9]{8}$/),customerEmail:z.string().trim().email().max(254),hours:z.number().int().min(20).max(1000),expires:day,paymentConfirmed:z.literal(true),purchaseKey:z.string().uuid()}).parse(input);
  const expiresAt=fromZonedTime(parsed.expires+"T23:59:59.999","Africa/Cairo");
  if(expiresAt<=new Date())return {error:"اختار تاريخ صلاحية مستقبلي"};
  return serializable(async tx=>{
+  const old=await tx.hoursWallet.findUnique({where:{id:parsed.purchaseKey}});
+  if(old)return old.customerName===parsed.customerName&&old.customerPhone===parsed.customerPhone&&old.customerEmail===parsed.customerEmail&&old.totalHours===parsed.hours&&old.expiresAt.getTime()===expiresAt.getTime()?{ok:true}:{error:"طلب الشراء اتغير"};
   const tier=await tx.pricingTier.findFirst({where:{hours:parsed.hours,category:{key:"location",isActive:true}},select:{price:true}});
   if(!tier||tier.price<=0)return {error:"الباقة غير متاحة"};
-  const wallet=await tx.hoursWallet.create({data:{customerName:parsed.customerName,customerPhone:parsed.customerPhone,customerEmail:parsed.customerEmail,totalHours:parsed.hours,remainingHours:parsed.hours,paidAmount:tier.price,expiresAt,createdBy:user.id}});
+  const wallet=await tx.hoursWallet.create({data:{id:parsed.purchaseKey,customerName:parsed.customerName,customerPhone:parsed.customerPhone,customerEmail:parsed.customerEmail,totalHours:parsed.hours,remainingHours:parsed.hours,paidAmount:tier.price,expiresAt,createdBy:user.id}});
   await tx.hoursEntry.create({data:{walletId:wallet.id,kind:"purchase",hours:parsed.hours,actorId:user.id}});
   return {ok:true};
  });
