@@ -13,6 +13,7 @@ import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types"
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath } from "next/cache";
 import {queryBookingPage} from "./booking-list";
+import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBookingInTransaction} from "./booking-management";
 import { hoursRedemptionInput,redeemHoursInTransaction,restoreHours } from "./hours-wallet";
 import { fromZonedTime } from "date-fns-tz";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
@@ -108,7 +109,8 @@ export async function deleteBooking(bookingId: string) {
     if(!old)return {error:"الحجز غير موجود"};
     if(old.status==="cancelled")return {ok:true};
     await tx.booking.update({where:{id},data:{status:"cancelled"}});
-    await restoreHours(tx,old,user.id);
+    const policy=await tx.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}});
+    await restoreHours(tx,old,user.id,new Date(),policy.cancellationHours);
     await tx.bookingAudit.create({data:{bookingId:id,actorId:user.id,event:"booking.cancelled",previousStatus:old.status}});
     return {ok:true};
   });
@@ -559,4 +561,29 @@ export async function loadBookingPage(page:number,search:string,status:string){
  await requirePermission("canBookings");
  const parsed=z.object({page:z.number().int().min(1).max(10000),search:z.string().trim().max(100),status:z.enum(["","confirmed","pending_deposit","pending_verification","cancelled"])}).parse({page,search,status});
  return queryBookingPage(parsed.page,parsed.search,parsed.status);
+}
+
+export async function getBookingManagement(id:string){
+ const user=await requirePermission("canBookings");recordId.parse(id);
+ const b=await prisma.booking.findUnique({where:{id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true}});
+ if(!b)return null;
+ const [entry,policy,history]=await Promise.all([prisma.hoursEntry.findFirst({where:{bookingId:id,kind:"redeem"},select:{wallet:{select:{remainingHours:true,totalHours:true,expiresAt:true}}}}),prisma.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}}),prisma.bookingAudit.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,event:true,actorId:true,details:true,createdAt:true}})]);
+ return {...b,date:b.date.toISOString().slice(0,10),updatedAt:b.updatedAt.toISOString(),wallet:entry?{...entry.wallet,expiresAt:entry.wallet.expiresAt.toISOString()}:null,cutoff:policy.cancellationHours,isOwner:user.isOwner,history:history.map(h=>({...h,createdAt:h.createdAt.toISOString()}))};
+}
+export async function editBooking(input:unknown){
+ const user=await requirePermission("canBookings");const v=editBookingInput.safeParse(input);if(!v.success)return {error:"راجع الموعد والمدة واكتب سبب التعديل"};
+ try{return await serializable(tx=>editBookingInTransaction(tx,v.data,user));}catch(e){if(isCapacityConflict(e))return {error:"الموعد الجديد محجوز، الحجز القديم كما هو"};return {error:"تعذر التعديل، الحجز والرصيد كما هما"};}
+}
+export async function cancelManagedBooking(input:unknown){
+ const user=await requirePermission("canBookings");const v=cancelBookingInput.safeParse(input);if(!v.success)return {error:"اكتب سبب الإلغاء"};
+ try{return await serializable(tx=>cancelBookingInTransaction(tx,v.data,user));}catch{return {error:"تعذر الإلغاء، الحجز والرصيد كما هما"};}
+}
+export async function getCancellationPolicy(){
+ await requirePermission("canBookings");return (await prisma.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}})).cancellationHours;
+}
+export async function saveCancellationPolicy(value:number){
+ const user=await getCurrentUser();if(!user?.isOwner)return {error:"صاحب الحساب فقط يقدر يغير السياسة"};
+ const p=z.number().int().min(0).max(168).safeParse(value);if(!p.success)return {error:"ادخل عدد ساعات من صفر إلى 168"};
+ await serializable(async tx=>{await tx.depositPolicy.update({where:{id:"main"},data:{cancellationHours:p.data}});await tx.accountAudit.create({data:{actorId:user.id,event:"booking.cancellation_policy_updated"}});});
+ return {ok:true};
 }

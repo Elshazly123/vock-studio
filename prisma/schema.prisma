@@ -263,6 +263,7 @@ model DepositPolicy {
   lowLocationPercent Int @default(50)
   locationThreshold Float @default(1000)
   minimumAmount Float @default(0)
+  cancellationHours Int @default(24)
   updatedAt DateTime @updatedAt
 }
 
@@ -272,6 +273,7 @@ model BookingAudit {
   actorId String?
   event String
   previousStatus String?
+  details Json?
   createdAt DateTime @default(now())
   @@index([bookingId,createdAt])
 }
@@ -308,6 +310,7 @@ model HoursEntry {
  createdAt DateTime @default(now())
  wallet HoursWallet @relation(fields:[walletId],references:[id])
  booking Booking? @relation(fields:[bookingId],references:[id],onDelete:Restrict)
- @@unique([bookingId,kind])
+ // Redeem/restore uniqueness is enforced by a partial unique SQL index.
+ @@index([bookingId,kind])
  @@index([walletId,createdAt])
 }
