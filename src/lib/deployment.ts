@@ -1,4 +1,6 @@
-const productionSite = "https://vock-studio-xqfk.vercel.app";
+const productionSite = "https://vockstudio.com";
+const developmentSite = "https://vock-studio-xqfk.vercel.app";
+const stagingHost = "ep-gentle-pond-betbuasj.c-9.us-east-2.aws.neon.tech";
 const previewBranch = "vock-portfolio-v2";
 
 export function isPreview(env: Record<string, string | undefined> = process.env) {
@@ -6,7 +8,7 @@ export function isPreview(env: Record<string, string | undefined> = process.env)
 }
 
 export function siteOrigin(env: Record<string, string | undefined> = process.env): string | null {
-  if (!isPreview(env)) return productionSite;
+  if (!isPreview(env)) return env.VERCEL_ENV === "production" ? productionSite : developmentSite;
   const hostname = env.VERCEL_URL;
   return hostname && /^[a-z0-9][a-z0-9-]*\.vercel\.app$/i.test(hostname) ? "https://" + hostname : null;
 }
@@ -37,5 +39,39 @@ export function verifyPreviewEnvironment(env: Record<string, string | undefined>
 
   if (Buffer.byteLength(env.SESSION_SECRET ?? "") < 32) {
     throw new Error("Preview requires a separate SESSION_SECRET of at least 32 bytes.");
+  }
+}
+
+/** Fail closed before building a new Production deployment. Never migrate here. */
+export function verifyProductionEnvironment(env: Record<string, string | undefined> = process.env) {
+  if (env.VERCEL_ENV !== "production") return;
+  if (env.VERCEL_GIT_COMMIT_REF !== "main") throw new Error("Production release requires the reviewed main branch.");
+  if (!env.PRODUCTION_DATABASE_HOST || !env.PRODUCTION_DATABASE_NAME || !env.PRODUCTION_DATABASE_USER) {
+    throw new Error("Production requires independently verified database identity.");
+  }
+  const host = env.PRODUCTION_DATABASE_HOST.toLowerCase();
+  if (host === stagingHost || host.replace("-pooler.", ".") === stagingHost ||
+      host === env.STAGING_DATABASE_HOST || env.PRODUCTION_DATABASE_NAME === "vock_staging" ||
+      env.PRODUCTION_DATABASE_NAME === "vock_recovery" || env.PRODUCTION_DATABASE_USER !== "vock_production_runtime") {
+    throw new Error("Production cannot use staging, recovery or privileged database credentials.");
+  }
+  try {
+    const url = new URL(env.DATABASE_URL ?? "");
+    const allowed = new Set(["sslmode","sslaccept","connection_limit","connect_timeout","pool_timeout","pgbouncer"]);
+    if (!["postgresql:","postgres:"].includes(url.protocol) || !url.password || url.hash ||
+        url.host !== env.PRODUCTION_DATABASE_HOST ||
+        decodeURIComponent(url.pathname) !== "/" + env.PRODUCTION_DATABASE_NAME ||
+        decodeURIComponent(url.username) !== env.PRODUCTION_DATABASE_USER ||
+        url.searchParams.get("sslmode") !== "require" || url.searchParams.get("sslaccept") !== "strict" ||
+        [...url.searchParams.keys()].some(k=>!allowed.has(k)||url.searchParams.getAll(k).length!==1)) throw new Error();
+  } catch { throw new Error("Production DATABASE_URL must match verified identity and strict TLS."); }
+  if (Buffer.byteLength(env.SESSION_SECRET ?? "") < 32) throw new Error("Production SESSION_SECRET is missing or too short.");
+  if (env.ACCOUNT_EMAIL_MODE !== "live" || env.ACCOUNT_RECOVERY_ORIGIN !== productionSite ||
+      !env.ACCOUNT_EMAIL_FROM || !env.ACCOUNT_EMAIL_API_KEY) {
+    throw new Error("Production account email must be configured for the official domain.");
+  }
+  if (!env.VOCK_PORTFOLIO_STORE_ID || env.VOCK_PORTFOLIO_STORE_ID === "store_KjiI4asl4cCsKN3P" ||
+      (env.BLOB_STORE_ID && env.BLOB_STORE_ID !== env.VOCK_PORTFOLIO_STORE_ID)) {
+    throw new Error("Production requires independent private portfolio storage.");
   }
 }
