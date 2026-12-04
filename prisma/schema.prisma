@@ -69,6 +69,7 @@ model Booking {
   startTime     String
   price         Float
   depositAmount Float
+  cancellationHours Int @default(24)
   status        String   @default("pending_deposit")
   // pending_deposit -> pending_verification -> confirmed | cancelled
   paymentProofUrl String?
@@ -81,7 +82,16 @@ model Booking {
   set      Set             @relation(fields: [setId], references: [id])
   category PricingCategory @relation(fields: [categoryId], references: [id])
 
+  hoursEntries HoursEntry[]
+  financialEntries BookingPayment[]
+  requestKey String? @unique
+
   @@index([setId, date])
+  @@index([date, status])
+  @@index([couponCode, status, createdAt])
+  @@index([status, date])
+  @@index([customerPhone, status, createdAt])
+  @@index([customerEmail, status, createdAt])
 }
 
 // الفريق: صاحب الحساب + المديرين/الموديريتورز اللي بيتضافوا من لوحة التحكم
@@ -96,9 +106,16 @@ model TeamMember {
   canPricing   Boolean  @default(false)
   canTeam      Boolean  @default(false)
   canSettings  Boolean  @default(false)
+  canPortfolio Boolean  @default(false)
   failedAttempts Int    @default(0)
   lockedUntil    DateTime?
   createdAt    DateTime @default(now())
+  sessionVersion Int      @default(0)
+  mustChangePassword Boolean @default(false)
+  recoveryEmail String? @unique
+  recoveryTokens AccountToken[]
+  recoveryCodes AccountBackupCode[]
+
 }
 
 // أيام/مواعيد بيقفلها الأدمن يدويًا (إجازة، صيانة...) — لو setId فاضي (null)
@@ -151,4 +168,182 @@ model WaitlistEntry {
   createdAt     DateTime @default(now())
 
   @@index([setId, date])
+}
+
+model PortfolioCategory {
+  id       String             @id @default(cuid())
+  slug     String             @unique
+  nameEn   String
+  nameAr   String
+  position Int                @default(0)
+  projects PortfolioProject[]
+}
+
+model PortfolioProject {
+  id           String            @id @default(cuid())
+  slug         String            @unique
+  titleEn      String
+  titleAr      String
+  client       String            @default("")
+  descriptionEn String           @default("")
+  descriptionAr String           @default("")
+  serviceEn    String            @default("")
+  serviceAr    String            @default("")
+  orientation  String            @default("landscape")
+  videoUrl     String?
+  cover        Bytes?
+  coverVersion Int               @default(0)
+  featured     Boolean           @default(false)
+  hiddenFromHome Boolean @default(false)
+  publishedAt  DateTime?
+  position     Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  categoryId   String
+  category     PortfolioCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  showreels    PortfolioSettings[]
+  assets       PortfolioAsset[]
+
+  @@index([position, id])
+  @@index([categoryId])
+}
+
+model PortfolioSettings {
+  id         String            @id @default("main")
+  showreelId String?
+  showreel   PortfolioProject? @relation(fields: [showreelId], references: [id], onDelete: SetNull)
+}
+
+model AccountToken {
+  id        String    @id @default(cuid())
+  digest    String    @unique
+  purpose   String
+  email     String?
+  memberId  String
+  version   Int
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  member    TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, purpose])
+  @@index([expiresAt])
+}
+
+model AccountBackupCode {
+  id        String    @id @default(cuid())
+  digest    String    @unique
+  memberId  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  member    TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+}
+
+model AccountRateLimit {
+  id        String   @id
+  hits      Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model AccountAudit {
+  id        String   @id @default(cuid())
+  event     String
+  actorId   String?
+  memberId  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([memberId, createdAt])
+}
+
+// Singleton financial policy. Apply the reviewed SQL migration, not db push/reset.
+model DepositPolicy {
+  id String @id @default("main")
+  standardPercent Int @default(20)
+  lowLocationPercent Int @default(50)
+  locationThreshold Float @default(1000)
+  minimumAmount Float @default(0)
+  cancellationHours Int @default(24)
+  updatedAt DateTime @updatedAt
+}
+
+model BookingAudit {
+  id String @id @default(cuid())
+  bookingId String
+  actorId String?
+  event String
+  previousStatus String?
+  details Json?
+  createdAt DateTime @default(now())
+  @@index([bookingId,createdAt])
+}
+
+model PublicRateLimit {
+ id String @id
+ hits Int
+ expiresAt DateTime
+ @@index([expiresAt])
+}
+
+model HoursWallet {
+ id String @id @default(cuid())
+ customerName String
+ customerPhone String
+ customerEmail String
+ totalHours Int
+ remainingHours Int
+ paidAmount Float
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ createdBy String
+ entries HoursEntry[]
+ @@index([customerPhone])
+ @@index([expiresAt])
+}
+model HoursEntry {
+ id String @id @default(cuid())
+ walletId String
+ bookingId String?
+ kind String
+ hours Int
+ actorId String
+ createdAt DateTime @default(now())
+ wallet HoursWallet @relation(fields:[walletId],references:[id])
+ booking Booking? @relation(fields:[bookingId],references:[id],onDelete:Restrict)
+ // Redeem/restore uniqueness is enforced by a partial unique SQL index.
+ @@index([bookingId,kind])
+ @@index([walletId,createdAt])
+}
+
+model BookingPayment {
+ id String @id
+ bookingId String
+ kind String
+ amountCents Int
+ actorId String
+ method String
+ reason String
+ createdAt DateTime @default(now())
+ booking Booking @relation(fields:[bookingId],references:[id],onDelete:Restrict)
+ @@index([bookingId,createdAt])
+}
+
+model PortfolioAsset {
+ id String @id
+ projectId String
+ pathname String @unique
+ kind String
+ mime String
+ expectedBytes Int
+ readyAt DateTime?
+ deletingAt DateTime?
+ uploadExpiresAt DateTime
+ createdAt DateTime @default(now())
+ createdBy String
+ project PortfolioProject @relation(fields:[projectId],references:[id],onDelete:Restrict)
+ @@index([projectId,createdAt])
 }

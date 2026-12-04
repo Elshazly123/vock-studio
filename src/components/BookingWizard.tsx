@@ -1,28 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
-import { createBooking, getAvailableSlots, joinWaitlist, validateCoupon, type SlotStatus } from "@/lib/booking-actions";
-import { cancellationPolicy, hoursLabel, formatEGP, type PricingCategoryData } from "@/lib/types";
+import { createBooking, getAvailableSlots, joinWaitlist, validateBookingCoupon, type SlotStatus } from "@/lib/booking-actions";
+import { cancellationPolicy, hoursLabel, formatEGP, depositFor, isHoursPackage, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
 type Step = 1 | 2 | 3;
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return formatInTimeZone(new Date(), "Africa/Cairo", "yyyy-MM-dd");
 }
 
 export default function BookingWizard({
   setId,
   setName,
   categories,
+  depositPolicy,
+  cancellationHours,
   preselected,
   locale,
 }: {
   setId: string;
   setName: string;
   categories: PricingCategoryData[];
+  depositPolicy: DepositPolicyData;
+  cancellationHours:number;
   preselected?: { categoryId: string; hours: number };
   locale: Locale;
 }) {
@@ -33,14 +38,15 @@ export default function BookingWizard({
     if (!preselected) return null;
     const cat = categories.find((c) => c.id === preselected.categoryId);
     const tier = cat?.tiers.find((ti) => ti.hours === preselected.hours);
-    if (!cat || !tier) return null;
+    if (!cat || !tier || tier.hours > 24 || isHoursPackage(cat.key,tier.hours)) return null;
     return {
       categoryId: cat.id,
+      categoryKey: cat.key,
       categoryLabel: cat.label,
       hours: tier.hours,
       price: tier.price,
       original: tier.original,
-      deposit: Math.round((tier.price * 0.2) / 50) * 50,
+      deposit: depositFor(tier.price,cat.key,depositPolicy),
       name: cat.label + " · " + tier.hours + " " + hoursLabel(tier.hours, locale),
     };
   })();
@@ -61,67 +67,91 @@ export default function BookingWizard({
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const inFlight=useRef(false);
+  const lastRequest=useRef<{signature:string;key:string}|null>(null);
 
   const [couponInput, setCouponInput] = useState("");
-  const [couponApplied, setCouponApplied] = useState<{ code: string; discount: number; finalPrice: number } | null>(null);
+  const [couponApplied, setCouponApplied] = useState<{ code: string; discount: number; finalPrice: number; depositAmount: number } | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponChecking, setCouponChecking] = useState(false);
 
   const [waitlistName, setWaitlistName] = useState("");
   const [waitlistPhone, setWaitlistPhone] = useState("");
   const [waitlistSent, setWaitlistSent] = useState(false);
+  const [waitlistError, setWaitlistError] = useState<string | null>(null);
 
   useEffect(() => {
     if (step !== 2) return;
     let cancelled = false;
     setLoadingSlots(true);
     setTime(null);
-    getAvailableSlots(setId, date)
+    setWaitlistSent(false);
+    setWaitlistError(null);
+    getAvailableSlots(setId, date, pkg?.hours)
       .then((slots) => {
         if (!cancelled) setAvailableSlots(slots);
       })
+      .catch(() => {if(!cancelled){setAvailableSlots([]);setError(locale==="ar"?"تعذر تحميل المواعيد. حاول مرة أخرى.":"Unable to load availability. Try again.");}})
       .finally(() => {
         if (!cancelled) setLoadingSlots(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [date, step, setId]);
+  }, [date, step, setId, pkg?.hours]);
 
   async function handleApplyCoupon() {
     if (!couponInput.trim() || !pkg) return;
     setCouponChecking(true);
     setCouponError(null);
-    const res = await validateCoupon(couponInput.trim(), pkg.price);
+    try {
+    const res = await validateBookingCoupon(couponInput.trim(), pkg.categoryId,pkg.hours);
     if ("error" in res) {
       setCouponError(res.error);
       setCouponApplied(null);
     } else {
-      setCouponApplied({ code: couponInput.trim().toUpperCase(), discount: res.discount, finalPrice: res.finalPrice });
+      setCouponApplied({ code: couponInput.trim().toUpperCase(), discount: res.discount, finalPrice: res.finalPrice, depositAmount: res.depositAmount });
     }
-    setCouponChecking(false);
+    } catch {
+      setCouponApplied(null);
+      setCouponError(locale==="ar"?"تعذر مراجعة الكوبون. حاول مرة أخرى.":"Unable to verify coupon. Try again.");
+    } finally {setCouponChecking(false);}
   }
 
   async function handleJoinWaitlist() {
     if (!waitlistName || !/^01[0125][0-9]{8}$/.test(waitlistPhone)) return;
-    await joinWaitlist({ setId, date, customerName: waitlistName, customerPhone: waitlistPhone });
-    setWaitlistSent(true);
+    setWaitlistError(null);
+    try {
+      const result = await joinWaitlist({ setId, date, customerName: waitlistName, customerPhone: waitlistPhone });
+      if (result.error) setWaitlistError(result.error);
+      else setWaitlistSent(true);
+    } catch {
+      setWaitlistError(locale === "ar" ? "تعذّر التسجيل، جرّب تاني" : "Could not join the waitlist. Try again.");
+    }
   }
 
   async function handleSubmit() {
-    if (!pkg || !time) return;
+    if (!pkg || !time || !agreed || inFlight.current) return;
+    inFlight.current=true;
     setSubmitting(true);
     setError(null);
 
-    const res = await createBooking({
+    try {
+    const input = {
       setId,
       categoryId: pkg.categoryId,
       tierHours: pkg.hours,
       date,
       startTime: time,
       couponCode: couponApplied ? couponApplied.code : undefined,
+      expectedPrice: couponApplied?.finalPrice ?? pkg.price,
+      expectedDeposit: couponApplied?.depositAmount ?? pkg.deposit,
+      expectedCancellationHours:cancellationHours,
       ...form,
-    });
+    };
+    const signature=JSON.stringify(input);
+    if(lastRequest.current?.signature!==signature)lastRequest.current={signature,key:crypto.randomUUID()};
+    const res=await createBooking({...input,requestKey:lastRequest.current.key});
 
     if ("error" in res) {
       setError(res.error);
@@ -130,6 +160,9 @@ export default function BookingWizard({
     }
 
     router.push(`/book/confirm/${res.bookingId}`);
+    } catch {
+      setError(locale==="ar"?"تعذر إتمام الحجز. راجع المواعيد قبل إعادة المحاولة.":"Unable to complete booking. Check availability before trying again.");
+    } finally {inFlight.current=false;setSubmitting(false);}
   }
 
   return (
@@ -163,6 +196,7 @@ export default function BookingWizard({
         <div>
           <PackagePicker
             categories={categories}
+             depositPolicy={depositPolicy}
             selectedId={pkg ? pkg.categoryId + "-" + pkg.hours : null}
             onSelect={setPkg}
             locale={locale}
@@ -196,6 +230,7 @@ export default function BookingWizard({
           />
 
           <p className="mb-2 mt-5 text-sm text-neutral-400">{s.available_times}</p>
+          <p className="mb-3 text-xs text-neutral-400">{locale === "ar" ? "لخصوصيتك، الاستوديو بيستقبل حجز واحد فقط في نفس الفترة، حتى لو اللوكيشن مختلف." : "For your privacy, the entire studio accepts only one booking at a time, regardless of the selected set."}</p>
           {loadingSlots ? (
             <p className="text-sm text-neutral-500">{s.loading_times}</p>
           ) : availableSlots.every((slot) => !slot.available) ? (
@@ -222,6 +257,7 @@ export default function BookingWizard({
                   <button onClick={handleJoinWaitlist} className="btn-secondary w-full">
                     {s.waitlist_submit}
                   </button>
+                  {waitlistError && <p className="mt-2 text-sm text-red-400">{waitlistError}</p>}
                 </div>
               )}
             </div>
@@ -268,7 +304,7 @@ export default function BookingWizard({
             {couponApplied ? (
               <>
                 <p><span className="text-neutral-500">{locale === "ar" ? "السعر بعد الخصم" : "Discounted price"}: </span><span className="text-orange-500">{formatEGP(couponApplied.finalPrice, locale)}</span></p>
-                <p><span className="text-neutral-500">{s.deposit_label}: </span><span className="text-orange-500">{formatEGP(Math.round((couponApplied.finalPrice * 0.2) / 50) * 50, locale)}</span></p>
+                <p><span className="text-neutral-500">{s.deposit_label}: </span><span className="text-orange-500">{formatEGP(couponApplied.depositAmount, locale)}</span></p>
               </>
             ) : (
               <p><span className="text-neutral-500">{s.deposit_label}: </span><span className="text-orange-500">{formatEGP(pkg.deposit, locale)}</span></p>
@@ -326,7 +362,7 @@ export default function BookingWizard({
 
           <label className="mt-4 flex items-start gap-2 text-xs text-neutral-400">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
-            <span>{cancellationPolicy(locale)}</span>
+            <span>{cancellationPolicy(locale,cancellationHours)}</span>
           </label>
 
           {error && <p className="mt-3 text-sm text-red-400">{error}</p>}

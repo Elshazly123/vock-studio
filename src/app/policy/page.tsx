@@ -4,13 +4,13 @@ import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 
 export async function generateMetadata() {
-  const locale = getLocale();
+  const locale = await getLocale();
   return { title: t(locale).policy_title + " | VOCK" };
 }
 
 export default async function PolicyPage() {
   const settings = await getSettings();
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
   const isAr = locale === "ar";
 

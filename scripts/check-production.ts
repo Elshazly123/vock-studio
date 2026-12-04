@@ -1,0 +1,40 @@
+import {Prisma,PrismaClient} from "@prisma/client";
+import {verifyProductionEnvironment} from "../src/lib/deployment";
+
+export async function checkProductionReadiness(){
+ if(process.env.VERCEL_ENV!=="production")return;
+ verifyProductionEnvironment();
+ const db=new PrismaClient();
+ try{
+  const [identity]=await db.$queryRaw<{db:string;role:string;branch_id:string;tls:boolean;privileged:boolean}[]>`
+   SELECT current_database() AS db,current_user AS role,current_setting('neon.branch_id',true) AS branch_id,
+   coalesce((SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()),false) AS tls,
+   (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls FROM pg_roles WHERE rolname=current_user) AS privileged
+  `;
+  if(!identity||identity.db!==process.env.PRODUCTION_DATABASE_NAME||identity.role!==process.env.PRODUCTION_DATABASE_USER||identity.branch_id!==process.env.PRODUCTION_DATABASE_BRANCH_ID||!identity.tls||identity.privileged)throw Error("Production identity, TLS or role privileges failed");
+  const columns=await db.$queryRaw<{table_name:string;column_name:string}[]>`
+    SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'
+  `;
+  // AccountAudit has column-level access only, and BookingCapacityGuard has no runtime access.
+  const tableColumns=await db.$queryRaw<{table_name:string;column_name:string}[]>`
+    SELECT c.relname::text AS table_name,a.attname::text AS column_name
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_attribute a ON a.attrelid=c.oid
+    WHERE n.nspname='public' AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped
+  `;
+  const actual=new Set(tableColumns.map(c=>c.table_name+"."+c.column_name));
+  const missing=Prisma.dmmf.datamodel.models.flatMap(m=>m.fields.filter(f=>f.kind!=="object").map(f=>(m.dbName??m.name)+"."+(f.dbName??f.name))).filter(c=>!actual.has(c));
+  if(missing.length)throw Error("Production schema requires reviewed additive migration");
+  if(!columns.some(c=>c.table_name==="Booking"&&c.column_name==="id"))throw Error("Production runtime cannot read bookings");
+  const [guard]=await db.$queryRaw<{constraint_ok:boolean;trigger_ok:boolean;guard_write:boolean;owned_tables:bigint;ledger_write:boolean}[]>`
+   SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public."BookingCapacityGuard"') AND conname='BookingCapacityGuard_no_overlap' AND contype='x' AND convalidated) AS constraint_ok,
+   EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('public."Booking"') AND tgname='vock_booking_capacity_guard' AND tgenabled='A') AS trigger_ok,
+   coalesce(has_table_privilege(current_user,to_regclass('public."BookingCapacityGuard"'),'INSERT,UPDATE,DELETE'),true) AS guard_write,
+   (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND pg_has_role(current_user,c.relowner,'MEMBER')) AS owned_tables,
+   (has_table_privilege(current_user,'public."BookingPayment"','UPDATE,DELETE') OR has_table_privilege(current_user,'public."HoursEntry"','UPDATE,DELETE')) AS ledger_write
+  `;
+  if(!guard||!guard.constraint_ok||!guard.trigger_ok||guard.guard_write||Number(guard.owned_tables)!==0||guard.ledger_write)throw Error("Production booking capacity or ledger permissions failed");
+  const [policy,portfolio]=await Promise.all([db.depositPolicy.findUnique({where:{id:"main"},select:{id:true}}),db.portfolioProject.count({where:{publishedAt:{not:null}}})]);
+  if(!policy||portfolio===0)throw Error("Production policy or published portfolio is not initialized");
+  console.log("Production read-only readiness checks passed.");
+ } finally{await db.$disconnect();}
+}

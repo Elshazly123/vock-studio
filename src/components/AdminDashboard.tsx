@@ -1,12 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
+import DepositPolicyPanel from "./DepositPolicyPanel";
+import BookingManagementPanel,{CancellationPolicyPanel} from "./BookingManagementPanel";
+import Link from "next/link";
+import type { Locale } from "@/lib/i18n";
+import { csvCell } from "@/lib/csv";
 import { useRouter } from "next/navigation";
 import type { SessionPayload } from "@/lib/auth";
-import { formatEGP, depositFor, hoursLabel, toWhatsappLink } from "@/lib/types";
+import { formatEGP, depositFor, hoursLabel, toWhatsappLink, type DepositPolicyData } from "@/lib/types";
 import {
   logout,
   confirmBooking,
+  issueBookingRecovery,
   deleteBooking,
   createBookingAdmin,
   addSet,
@@ -33,10 +40,14 @@ import {
   getWaitlist,
   removeWaitlistEntry,
   getStats,
+  loadBookingPage,
   updateInstagramPosts,
   updateHeroImages,
   updateHeroVideo,
 } from "@/lib/admin-actions";
+
+const PortfolioManager = dynamic(() => import("./PortfolioManager"));
+const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
 
 type BookingRow = {
   id: string;
@@ -86,6 +97,7 @@ type TeamRow = {
   canPricing: boolean;
   canTeam: boolean;
   canSettings: boolean;
+  canPortfolio: boolean;
 };
 
 type BlockedSlotRow = { id: string; date: string; setId: string | null; reason: string | null };
@@ -94,37 +106,49 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   pending_deposit: { label: "مستني تحويل", cls: "text-neutral-500" },
   pending_verification: { label: "بانتظار المراجعة", cls: "text-orange-400" },
   confirmed: { label: "مؤكد", cls: "text-orange-500" },
+  cancelled: {label:"ملغي",cls:"text-red-400"},
 };
 
 export default function AdminDashboard({
   user,
   initialBookings,
+  initialBookingTotal,
   initialSets,
   initialCategories,
+  initialDepositPolicy,
   initialTeam,
   initialBlockedSlots,
   initialSettings,
+  locale,
 }: {
   user: SessionPayload;
   initialBookings: BookingRow[];
+  initialBookingTotal:number;
   initialSets: SetRow[];
   initialCategories: CategoryRow[];
+  initialDepositPolicy: DepositPolicyData;
   initialTeam: TeamRow[];
   initialBlockedSlots: BlockedSlotRow[];
   initialSettings: SettingsRow;
+  locale: Locale;
 }) {
   const router = useRouter();
+  const ar = locale === "ar";
   const tabs = [
-    { id: "bookings", label: "الحجوزات", show: user.canBookings },
-    { id: "availability", label: "المواعيد", show: user.canBookings },
-    { id: "waitlist", label: "قايمة الانتظار", show: user.canBookings },
-    { id: "sets", label: "السيتات والصور", show: user.canSets },
-    { id: "pricing", label: "الأسعار", show: user.canPricing },
-    { id: "coupons", label: "الكوبونات", show: user.canPricing },
-    { id: "team", label: "الفريق والصلاحيات", show: user.canTeam },
-    { id: "settings", label: "الإعدادات العامة", show: user.canSettings },
+    { id: "bookings", label: ar ? "الحجوزات" : "Bookings", show: user.canBookings },
+    {id:"hours",label:ar?"رصيد الساعات":"Hours balance",show:user.canBookings},
+    { id: "availability", label: ar ? "المواعيد" : "Availability", show: user.canBookings },
+    { id: "waitlist", label: ar ? "قائمة الانتظار" : "Waitlist", show: user.canBookings },
+    { id: "sets", label: ar ? "السيتات والصور" : "Sets & photos", show: user.canSets },
+    { id: "pricing", label: ar ? "الأسعار" : "Pricing", show: user.canPricing },
+    { id: "deposit", label: ar ? "إعدادات العربون" : "Deposit settings", show: user.isOwner || user.canPricing },
+    { id: "coupons", label: ar ? "الكوبونات" : "Coupons", show: user.canPricing },
+    { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & permissions", show: user.canTeam },
+    { id: "portfolio", label: ar ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
+    { id: "settings", label: ar ? "الإعدادات العامة" : "General settings", show: user.canSettings },
   ].filter((t) => t.show);
-  const [tab, setTab] = useState(tabs[0]?.id ?? "bookings");
+  const [selectedTab, setTab] = useState(tabs[0]?.id ?? "");
+  const tab = tabs.some((t) => t.id === selectedTab) ? selectedTab : (tabs[0]?.id ?? "");
 
   async function handleLogout() {
     await logout();
@@ -134,56 +158,91 @@ export default function AdminDashboard({
 
   return (
     <section className="mx-auto max-w-4xl px-5 py-10">
-      <div className="mb-6 flex items-center justify-between">
-        <p className="text-sm text-neutral-400">
-          مسجل دخول كـ <span className="text-orange-500">{user.name}</span>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 break-words text-sm text-neutral-400">
+          {ar ? "مسجل دخول كـ" : "Signed in as"} <span className="text-orange-500">{user.name}</span>
         </p>
-        <button onClick={handleLogout} className="text-xs text-neutral-500 hover:text-orange-500">
-          تسجيل خروج
+        <button type="button" onClick={handleLogout} className="rounded-sm px-3 py-2 text-sm text-neutral-400 hover:text-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
+          {ar ? "تسجيل خروج" : "Sign out"}
         </button>
       </div>
 
-      <div className="mb-8 flex flex-wrap gap-2">
+      <nav aria-label={ar ? "أقسام لوحة التحكم" : "Dashboard sections"} className="mb-8 flex flex-wrap gap-2">
+        <Link href="/admin/account" className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-orange-500 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          {ar ? "أمان الحساب" : "Account security"}
+        </Link>
         {tabs.map((t) => (
           <button
             key={t.id}
+            type="button"
+            aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
             className={
-              "rounded-sm border px-4 py-2 text-sm font-semibold " +
+              "min-h-10 rounded-sm border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 " +
               (tab === t.id ? "border-orange-500 bg-orange-600 text-white" : "border-neutral-800 text-neutral-300 hover:border-neutral-600")
             }
           >
             {t.label}
           </button>
         ))}
-      </div>
+      </nav>
 
-      {tab === "bookings" && <BookingsTab bookings={initialBookings} sets={initialSets} categories={initialCategories} />}
+      {!tab && <p className="rounded-sm border border-neutral-800 p-4 text-sm text-neutral-300">
+        {ar ? "لا توجد أقسام عمل متاحة لحسابك حاليًا. يمكنك إدارة كلمة السر وطرق الاستعادة من أمان الحساب." : "No work sections are currently assigned to your account. You can manage your password and recovery methods in Account security."}
+      </p>}
+
+      {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} />}
+      {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
       {tab === "sets" && <SetsTab sets={initialSets} />}
-      {tab === "pricing" && <PricingTab categories={initialCategories} />}
+      {tab === "pricing" && <PricingTab categories={initialCategories} depositPolicy={initialDepositPolicy} />}
+      {tab === "deposit" && (user.isOwner || user.canPricing) && <><DepositPolicyPanel policy={initialDepositPolicy} locale={locale} />{user.isOwner&&<CancellationPolicyPanel/>}</>}
       {tab === "coupons" && <CouponsTab />}
       {tab === "team" && <TeamTab team={initialTeam} />}
+      {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
       {tab === "settings" && <SettingsTab settings={initialSettings} />}
     </section>
   );
 }
 
-function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; sets: SetRow[]; categories: CategoryRow[] }) {
+function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[] }) {
   const router = useRouter();
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [showManualForm, setShowManualForm] = useState(false);
+  const [manageId,setManageId]=useState<string|null>(null);
+  const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
+  async function load(p=page,q=query,st=status){
+    setLoading(true);
+    try{const r=await loadBookingPage(p,q,st);setBookings(r.rows);setTotal(r.total);setPage(r.page);setQuery(q);setStatus(st);}
+    catch{window.alert("تعذر تحميل الحجوزات");}finally{setLoading(false);}
+  }
 
   async function confirm(id: string) {
-    await confirmBooking(id);
-    router.refresh();
+    try { const result = await confirmBooking(id);
+      if (result.error) window.alert(result.error);
+      await load();router.refresh();
+    } catch {window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
   }
 
   async function handleDelete(id: string, customerName: string) {
-    if (!window.confirm(`متأكد إنك عايز تمسح حجز "${customerName}" نهائيًا؟ الخطوة دي مش قابلة للتراجع.`)) return;
-    await deleteBooking(id);
-    router.refresh();
+    if (!window.confirm(`إلغاء حجز "${customerName}" وتحرير الموعد؟ السجل هيفضل محفوظ. راجع أي مبالغ مدفوعة قبل الإلغاء.`)) return;
+    try {const res=await deleteBooking(id);if(res.error)window.alert(res.error);await load();router.refresh();}catch{window.alert("تعذر إلغاء الحجز.");}
+  }
+
+  async function copyRecovery(id: string) {
+    try {
+      const token = await issueBookingRecovery(id);
+      if (!token) return;
+      await navigator.clipboard.writeText(`${window.location.origin}/book/access#${token}`);
+      window.alert("تم نسخ رابط صالح لمدة ساعة. أرسله للعميل بعد التحقق من هويته.");
+    } catch {
+      window.alert("تعذّر نسخ رابط الحجز");
+    }
   }
 
   const stalePending = bookings.filter((b) => {
@@ -206,7 +265,7 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
         STATUS_MAP[b.status]?.label ?? b.status,
       ]),
     ];
-    const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -219,13 +278,13 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="font-black tracking-tight text-2xl text-neutral-50">كل الحجوزات ({bookings.length})</h1>
+        <h1 className="font-black tracking-tight text-2xl text-neutral-50">الحجوزات ({total})</h1>
         <div className="flex gap-2">
           <button onClick={() => setShowManualForm((v) => !v)} className="rounded-sm border border-orange-500 px-3 py-1.5 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
             {showManualForm ? "إلغاء" : "+ حجز يدوي"}
           </button>
           <button onClick={exportCsv} className="rounded-sm border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:border-orange-500 hover:text-orange-400">
-            تصدير Excel
+            تصدير الصفحة CSV
           </button>
         </div>
       </div>
@@ -236,11 +295,12 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
           categories={categories}
           onDone={() => {
             setShowManualForm(false);
-            router.refresh();
+            void load(1);router.refresh();
           }}
         />
       )}
       <StatsSummary />
+      <form className="mt-5 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void load(1,search,status);}}><input className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث بالاسم أو الموبايل"/><select className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={status} onChange={e=>{void load(1,search,e.target.value);}} disabled={loading}><option value="">كل الحالات</option><option value="confirmed">مؤكد</option><option value="pending_deposit">انتظار العربون</option><option value="pending_verification">انتظار المراجعة</option><option value="cancelled">ملغي</option></select><button className="btn-secondary" disabled={loading}>بحث</button><a href="/admin/bookings/export" className="btn-secondary">تصدير الكل CSV</a></form>
       {stalePending.length > 0 && (
         <div className="mt-4 rounded-sm border border-orange-500/50 bg-orange-500/10 p-3 text-sm text-orange-300">
           ⚠️ فيه {stalePending.length} حجز مستني مراجعتك من أكتر من ساعتين. راجعهم بأسرع وقت.
@@ -289,7 +349,7 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
                   <td className={"py-2 pr-2 " + st.cls}>{st.label}</td>
                   <td className="py-2 pr-2">
                     <div className="flex gap-2">
-                      {b.status !== "confirmed" && (
+                      {["pending_deposit","pending_verification"].includes(b.status) && (
                         <button onClick={() => confirm(b.id)} className="rounded-sm border border-orange-500 px-2.5 py-1 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
                           تأكيد
                         </button>
@@ -307,9 +367,10 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
                           واتساب تأكيد
                         </a>
                       )}
-                      <button onClick={() => handleDelete(b.id, b.customerName)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-500 hover:border-red-500 hover:text-red-400">
-                        حذف
+                      <button onClick={() => copyRecovery(b.id)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400">
+                        نسخ رابط الحجز
                       </button>
+                      <button onClick={()=>setManageId(b.id)} className="rounded-sm border border-orange-500 px-2.5 py-1 text-xs text-orange-400">{b.status==="cancelled"?"سجل الحجز":"إدارة / تعديل"}</button>
                     </div>
                   </td>
                 </tr>
@@ -319,6 +380,8 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
         </table>
       </div>
 
+      <div className="mt-4 flex justify-between items-center text-sm"><button className="btn-secondary" disabled={loading||page<=1} onClick={()=>void load(page-1)}>السابق</button><span>{page} / {Math.max(1,Math.ceil(total/50))}</span><button className="btn-secondary" disabled={loading||page*50>=total} onClick={()=>void load(page+1)}>التالي</button></div>
+      {manageId&&<BookingManagementPanel key={manageId} id={manageId} sets={sets} onClose={()=>setManageId(null)} onSaved={()=>{void load();router.refresh();}}/>}
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}
@@ -344,11 +407,12 @@ function AvailabilityTab({ blockedSlots, sets }: { blockedSlots: BlockedSlotRow[
   async function handleAdd() {
     if (!date) return;
     setSaving(true);
-    await addBlockedSlot({ date, setId: setId || null, reason: reason || undefined });
-    setDate("");
-    setReason("");
-    setSaving(false);
-    router.refresh();
+    try {
+      const result=await addBlockedSlot({date,setId:setId||null,reason:reason||undefined});
+      if(result.error){window.alert(result.error);return;}
+      setDate("");setReason("");router.refresh();
+    }catch{window.alert("تعذر قفل اليوم. حاول مرة أخرى.");}
+    finally{setSaving(false);}
   }
 
   async function handleRemove(id: string) {
@@ -565,7 +629,7 @@ function EditableField({
   );
 }
 
-function PricingTab({ categories }: { categories: CategoryRow[] }) {
+function PricingTab({ categories, depositPolicy }: { categories: CategoryRow[]; depositPolicy: DepositPolicyData }) {
   const router = useRouter();
   const [newLabel, setNewLabel] = useState("");
   const [newIncludes, setNewIncludes] = useState("");
@@ -632,7 +696,7 @@ function PricingTab({ categories }: { categories: CategoryRow[] }) {
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {cat.tiers.map((tier) => (
-                <TierEditor key={tier.id} tier={tier} onSave={handleUpdate} onDelete={handleDeleteTier} />
+                <TierEditor key={tier.id} categoryKey={cat.key} depositPolicy={depositPolicy} tier={tier} onSave={handleUpdate} onDelete={handleDeleteTier} />
               ))}
               <AddTierForm categoryId={cat.id} />
             </div>
@@ -729,10 +793,14 @@ function AddTierForm({ categoryId }: { categoryId: string }) {
 
 function TierEditor({
   tier,
+  categoryKey,
+  depositPolicy,
   onSave,
   onDelete,
 }: {
   tier: TierRow;
+  categoryKey: string;
+  depositPolicy: DepositPolicyData;
   onSave: (id: string, price: number, original: number) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
 }) {
@@ -778,7 +846,7 @@ function TierEditor({
         onBlur={() => onSave(tier.id, price, original)}
         className="w-full rounded-sm border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm text-neutral-100"
       />
-      <p className="mt-2 font-mono text-[11px] text-orange-500">ديبوزيت متوقع: {formatEGP(depositFor(price))}</p>
+      <p className="mt-2 font-mono text-[11px] text-orange-500">ديبوزيت متوقع: {formatEGP(depositFor(price,categoryKey,depositPolicy))}</p>
     </div>
   );
 }
@@ -789,6 +857,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   canPricing: "تعديل الأسعار",
   canTeam: "إدارة الفريق (صلاحية حساسة)",
   canSettings: "تعديل الإعدادات العامة",
+  canPortfolio: "إدارة معرض الأعمال",
 };
 
 function TeamTab({ team }: { team: TeamRow[] }) {
@@ -802,9 +871,10 @@ function TeamTab({ team }: { team: TeamRow[] }) {
     canPricing: false,
     canTeam: false,
     canSettings: false,
+    canPortfolio: false,
   });
 
-  async function handleToggle(id: string, key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings", value: boolean) {
+  async function handleToggle(id: string, key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio", value: boolean) {
     await toggleTeamPermission(id, key, value);
     router.refresh();
   }
@@ -817,7 +887,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
   async function handleAdd() {
     if (!newMember.name || !newMember.username || !newMember.password) return;
     await addTeamMember(newMember);
-    setNewMember({ name: "", username: "", password: "", canBookings: true, canSets: false, canPricing: false, canTeam: false, canSettings: false });
+    setNewMember({ name: "", username: "", password: "", canBookings: true, canSets: false, canPricing: false, canTeam: false, canSettings: false, canPortfolio: false });
     router.refresh();
   }
 
@@ -840,7 +910,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
               )}
             </div>
             <div className="mt-3 flex flex-wrap gap-3">
-              {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings"] as const).map((key) => (
+              {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"] as const).map((key) => (
                 <label key={key} className="flex items-center gap-2 text-xs text-neutral-300">
                   <input
                     type="checkbox"
@@ -861,10 +931,10 @@ function TeamTab({ team }: { team: TeamRow[] }) {
         <div className="grid gap-3 sm:grid-cols-3">
           <input placeholder="الاسم" value={newMember.name} onChange={(e) => setNewMember({ ...newMember, name: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
           <input placeholder="اسم المستخدم" dir="ltr" value={newMember.username} onChange={(e) => setNewMember({ ...newMember, username: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
-          <input placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
+          <input type="password" autoComplete="new-password" placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         </div>
         <div className="mt-3 flex flex-wrap gap-3">
-          {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings"] as const).map((key) => (
+          {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"] as const).map((key) => (
             <label key={key} className="flex items-center gap-2 text-xs text-neutral-300">
               <input
                 type="checkbox"
@@ -1126,6 +1196,8 @@ function SettingsTab({ settings }: { settings: SettingsRow }) {
 function StatsSummary() {
   const [stats, setStats] = useState<{
     totalRevenue: number;
+    walletSales:number;
+    confirmedDiscounts:number;
     totalBookings: number;
     topSetName: string;
     topSetCount: number;
@@ -1142,11 +1214,13 @@ function StatsSummary() {
   return (
     <div className="mt-4 grid gap-3 sm:grid-cols-4">
       <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">إجمالي الإيرادات (المؤكدة)</p>
+        <p className="font-mono text-[11px] text-neutral-500">قيمة الحجوزات المؤكدة (ليست التحصيل)</p>
         <p className="mt-1 font-black text-lg text-orange-500">{formatEGP(stats.totalRevenue)}</p>
       </div>
+      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3"><p className="text-xs text-neutral-500">مبيعات رصيد الساعات المسجلة</p><p className="mt-1 font-black text-lg text-orange-500">{formatEGP(stats.walletSales)}</p></div>
+      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3"><p className="text-xs text-neutral-500">خصومات الحجوزات المؤكدة</p><p className="mt-1 font-black text-lg">{formatEGP(stats.confirmedDiscounts)}</p></div>
       <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">عدد الحجوزات</p>
+        <p className="font-mono text-[11px] text-neutral-500">عدد الحجوزات المؤكدة</p>
         <p className="mt-1 font-black text-lg text-neutral-50">{stats.totalBookings}</p>
       </div>
       <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
@@ -1169,7 +1243,6 @@ type CouponRow = {
   isActive: boolean;
   usageLimit: number | null;
   usedCount: number;
-  expiresAt: string | null;
 };
 
 function CouponsTab() {
@@ -1179,7 +1252,7 @@ function CouponsTab() {
 
   function refresh() {
     getCoupons().then((data) => {
-      setCoupons(data as unknown as CouponRow[]);
+      setCoupons(data);
       setLoading(false);
     });
   }
@@ -1237,7 +1310,7 @@ function CouponsTab() {
                   فعّال
                 </label>
                 <button onClick={() => handleDelete(c.id)} className="text-xs text-neutral-500 hover:text-red-400">
-                  حذف ✕
+                  تعطيل
                 </button>
               </div>
             </div>
@@ -1300,7 +1373,7 @@ function WaitlistTab({ sets }: { sets: SetRow[] }) {
 
   function refresh() {
     getWaitlist().then((data) => {
-      setEntries(data as unknown as WaitlistRow[]);
+      setEntries(data);
       setLoading(false);
     });
   }
@@ -1417,7 +1490,7 @@ function ManualBookingForm({
           {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
         <select value={tierHours} onChange={(e) => setTierHours(Number(e.target.value))} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100">
-          {activeCategory?.tiers.map((t) => (
+          {activeCategory?.tiers.filter(t=>t.hours<=24&&!(activeCategory.key==="location"&&t.hours>=20)).map((t) => (
             <option key={t.id} value={t.hours}>{t.hours} {hoursLabel(t.hours)} — {formatEGP(t.price)}</option>
           ))}
         </select>

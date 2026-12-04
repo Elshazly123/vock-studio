@@ -1,3 +1,4 @@
+import { isPreview, siteOrigin } from "@/lib/deployment";
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
@@ -22,11 +23,13 @@ const mono = IBM_Plex_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = getLocale();
+  const locale = await getLocale();
   const isAr = locale === "ar";
 
+  const origin = siteOrigin();
   return {
-    metadataBase: new URL("https://vock-studio-xqfk.vercel.app"),
+    metadataBase: origin ? new URL(origin) : undefined,
+    ...(isPreview() ? { robots: { index: false, follow: false } } : {}),
     title: {
       default: isAr ? "VOCK | احجز سيتك في مدينة نصر" : "VOCK | Book your set in Nasr City",
       template: "%s | VOCK",
@@ -50,8 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const settings = await getSettings();
-  const locale = getLocale();
+  const [settings,locale]=await Promise.all([getSettings(),getLocale()]);
   const strings = t(locale);
 
   return (

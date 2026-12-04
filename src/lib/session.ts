@@ -1,7 +1,19 @@
 import { cookies } from "next/headers";
-import { verifySession, SESSION_COOKIE_NAME, type SessionPayload } from "./auth";
+import { prisma } from "./prisma";
+import { verifyAdminAccess, SESSION_COOKIE_NAME, teamSelect } from "./auth";
 
-export function getCurrentUser(): SessionPayload | null {
-  const token = cookies().get(SESSION_COOKIE_NAME)?.value;
-  return verifySession(token);
+export async function getAccountSession() {
+  const token = verifyAdminAccess((await cookies()).get(SESSION_COOKIE_NAME)?.value);
+  if (!token) return null;
+  return prisma.teamMember.findUnique({
+    where: { id: token.id, sessionVersion: token.version, OR: [{ lockedUntil: null }, { lockedUntil: { lte: new Date() } }] },
+    select: { ...teamSelect, sessionVersion: true, mustChangePassword: true },
+  });
+}
+
+export async function getCurrentUser() {
+  const session = await getAccountSession();
+  if (!session || session.mustChangePassword) return null;
+  const { sessionVersion, mustChangePassword, ...user } = session;
+  return user;
 }

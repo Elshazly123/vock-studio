@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { currentCancellationHours } from "@/lib/cancellation-policy";
+import { getDepositPolicy } from "@/lib/deposit-policy";
 import { parseCategory, parseSet, localizeSet } from "@/lib/types";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
@@ -9,13 +11,13 @@ export default async function BookPage({
   params,
   searchParams,
 }: {
-  params: { setSlug: string };
-  searchParams: { categoryId?: string; hours?: string };
+  params: Promise<{ setSlug: string }>;
+  searchParams: Promise<{ categoryId?: string; hours?: string }>;
 }) {
-  const raw = await prisma.set.findUnique({ where: { slug: params.setSlug } });
-  if (!raw) notFound();
+  const raw = await prisma.set.findUnique({ where: { slug: (await params).setSlug } });
+  if (!raw?.isActive) notFound();
   const set = parseSet(raw);
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
   const l = localizeSet(set, locale);
 
@@ -26,16 +28,17 @@ export default async function BookPage({
   });
   const categories = rawCategories.map(parseCategory);
 
+  const query = await searchParams;
   const preselected =
-    searchParams.categoryId && searchParams.hours
-      ? { categoryId: searchParams.categoryId, hours: Number(searchParams.hours) }
+    query.categoryId && query.hours
+      ? { categoryId: query.categoryId, hours: Number(query.hours) }
       : undefined;
 
   return (
     <section className="mx-auto max-w-xl px-5 py-12">
       <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-orange-500">{s.book_session}</p>
       <h1 className="mb-8 font-black tracking-tight text-2xl text-neutral-50">{l.name}</h1>
-      <BookingWizard setId={set.id} setName={l.name} categories={categories} preselected={preselected} locale={locale} />
+      <BookingWizard setId={set.id} setName={l.name} categories={categories} depositPolicy={await getDepositPolicy()} cancellationHours={await currentCancellationHours(prisma)} preselected={preselected} locale={locale} />
     </section>
   );
 }

@@ -1,0 +1,3 @@
+import {test} from "node:test";import assert from "node:assert/strict";import {repricedAmount,moneyCents,paymentInput} from "../src/lib/booking-finance";
+test("cash reprice preserves original fixed discount, capped at tier",()=>{assert.deepEqual(repricedAmount(500,100),{priceCents:40000,discountCents:10000});assert.deepEqual(repricedAmount(50,100),{priceCents:0,discountCents:5000});assert.deepEqual(repricedAmount(199.99,10.01),{priceCents:18998,discountCents:1001});});
+test("financial amounts use positive integer cents and require verification",()=>{assert(!moneyCents.safeParse(1.5).success);assert(!moneyCents.safeParse(-1).success);assert(!paymentInput.safeParse({verified:false}).success);});

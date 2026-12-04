@@ -2,8 +2,8 @@ import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 
-export default function NotFound() {
-  const locale = getLocale();
+export default async function NotFound() {
+  const locale = await getLocale();
   const s = t(locale);
 
   return (

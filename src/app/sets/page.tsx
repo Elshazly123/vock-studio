@@ -7,14 +7,14 @@ import BentoGrid from "@/components/BentoGrid";
 export const revalidate = 30;
 
 export async function generateMetadata() {
-  const locale = getLocale();
+  const locale = await getLocale();
   return { title: locale === "ar" ? "السيتات | VOCK" : "Sets | VOCK" };
 }
 
 export default async function SetsPage() {
   const raw = await prisma.set.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
   const sets = raw.map(parseSet);
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
 
   return (
