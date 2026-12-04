@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DAILY_SLOTS, depositFor, isHoursPackage } from "@/lib/types";
 import { getDepositPolicy } from "@/lib/deposit-policy";
-import {currentCancellationHours,matchesCancellationQuote} from "@/lib/cancellation-policy";
+import {currentCancellationHours,matchesCancellationQuote,matchesNewCancellationQuote} from "@/lib/cancellation-policy";
 import { quoteCoupon, reserveCoupon, couponHoldExpired } from "@/lib/coupon-usage";
 import { canAccessBooking, grantBookingAccess } from "@/lib/booking-access";
 import { assertSigningSecret, verifyAccess } from "@/lib/auth";
@@ -72,6 +72,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
   const started=Date.now();
   const existing=await replay(prisma);
   if(existing){if("bookingId" in existing)await grantBookingAccess(existing.bookingId);return existing;}
+  if(expectedCancellationHours===undefined)return {error:"حدّث الصفحة وراجع سياسة الإلغاء قبل الحجز."};
   if(!await takeBookingLimits(data.customerPhone,data.customerEmail)){
     operationalEvent("booking.create","rejected",started,"rate_limit");return {error:"محاولات حجز كتير، حاول بعد شوية أو تواصل مع الإدارة"};
   }
@@ -107,7 +108,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
     if ("error" in quote) return { error: quote.error };
     const [depositPolicy,cancellationHours]=await Promise.all([getDepositPolicy(tx),currentCancellationHours(tx)]);
     const deposit = depositFor(quote.finalPrice, tier.category.key,depositPolicy);
-    if(!matchesCancellationQuote(expectedCancellationHours,cancellationHours))return {error:"سياسة الإلغاء اتغيرت. حدّث الصفحة وراجع الشروط قبل الحجز."};
+    if(!matchesNewCancellationQuote(expectedCancellationHours,cancellationHours))return {error:"سياسة الإلغاء اتغيرت. حدّث الصفحة وراجع الشروط قبل الحجز."};
     if ((expectedPrice !== undefined && expectedPrice !== quote.finalPrice) || (expectedDeposit !== undefined && expectedDeposit !== deposit))
       return { error: "السعر أو العربون اتغير، راجع الباقة والكوبون قبل تأكيد الحجز" };
     if (code) {
@@ -154,6 +155,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
     if (!booking) return { error: "الحجز غير موجود" };
     if (booking.status === "cancelled") return {error:"الحجز ملغي"};
     if (booking.status !== "pending_deposit") return { ok: true };
+    if(!isFutureBookingSlot(booking.date.toISOString().slice(0,10),booking.startTime))return {error:"موعد الحجز بدأ أو انتهى. تواصل مع الإدارة لمراجعة التحويل."};
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
       booking.startTime, booking.tierHours, booking.id);
     if (conflict) return { error: conflict };
