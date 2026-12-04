@@ -36,7 +36,7 @@ export async function validateCoupon(code: string, price: number): Promise<{ err
   return quoteCoupon(prisma, parsed.data, price);
 }
 
-export async function validateBookingCoupon(code: string, categoryId: string, hours: number) {
+export async function validateBookingCoupon(code: string, categoryId: string, hours: number): Promise<{ error: string } | { discount: number; finalPrice: number; depositAmount: number }> {
   if (!recordId.safeParse(categoryId).success || !Number.isInteger(hours) || hours<1 || hours>24) return {error:"الباقة غير متاحة"} as const;
   const tier = await prisma.pricingTier.findFirst({where:{categoryId,hours,category:{isActive:true}},select:{price:true,category:{select:{key:true}}}});
   if (!tier) return {error:"الباقة غير متاحة"} as const;

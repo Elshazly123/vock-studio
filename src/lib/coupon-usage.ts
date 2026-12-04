@@ -14,7 +14,7 @@ export async function activeCouponUses(tx: Prisma.TransactionClient, code: strin
   }});
 }
 
-export async function quoteCoupon(tx: Prisma.TransactionClient, code: string, price: number) {
+export async function quoteCoupon(tx: Prisma.TransactionClient, code: string, price: number): Promise<{ error: string } | { discount: number; finalPrice: number }> {
   const coupon = await tx.coupon.findUnique({where:{code}});
   const now = new Date();
   if (!coupon?.isActive) return {error:"الكوبون غير صحيح"} as const;
@@ -28,7 +28,7 @@ export async function quoteCoupon(tx: Prisma.TransactionClient, code: string, pr
 
 // Called inside the same serializable transaction as booking creation/reactivation.
 // Updating the coupon row forces concurrent reservations to serialize/retry.
-export async function reserveCoupon(tx: Prisma.TransactionClient, code: string, price: number) {
+export async function reserveCoupon(tx: Prisma.TransactionClient, code: string, price: number): Promise<{ error: string } | { discount: number; finalPrice: number }> {
   const quote = await quoteCoupon(tx,code,price);
   if ("error" in quote) return quote;
   const updated = await tx.coupon.updateMany({where:{code,isActive:true,OR:[{expiresAt:null},{expiresAt:{gte:new Date()}}]},data:{usedCount:{increment:1}}});
