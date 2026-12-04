@@ -49,7 +49,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
     name: text.title, description: text.description || text.category,
     thumbnailUrl: new URL(coverPath(project), site).href,
     uploadDate: project.publishedAt.toISOString(),
-    ...(source.provider === "hosted" ? { embedUrl: new URL(canonical,site).href } : { embedUrl: source.url }),
+    ...(source.provider === "hosted" ? { embedUrl: new URL(`/portfolio/${project.slug}`,site).href } : { embedUrl: source.url }),
   };
   return (
     <article className="portfolio-shell py-10 sm:py-16">
