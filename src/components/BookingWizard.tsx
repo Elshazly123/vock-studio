@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
@@ -65,6 +65,8 @@ export default function BookingWizard({
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const inFlight=useRef(false);
+  const lastRequest=useRef<{signature:string;key:string}|null>(null);
 
   const [couponInput, setCouponInput] = useState("");
   const [couponApplied, setCouponApplied] = useState<{ code: string; discount: number; finalPrice: number; depositAmount: number } | null>(null);
@@ -127,12 +129,13 @@ export default function BookingWizard({
   }
 
   async function handleSubmit() {
-    if (!pkg || !time) return;
+    if (!pkg || !time || inFlight.current) return;
+    inFlight.current=true;
     setSubmitting(true);
     setError(null);
 
     try {
-    const res = await createBooking({
+    const input = {
       setId,
       categoryId: pkg.categoryId,
       tierHours: pkg.hours,
@@ -142,7 +145,10 @@ export default function BookingWizard({
       expectedPrice: couponApplied?.finalPrice ?? pkg.price,
       expectedDeposit: couponApplied?.depositAmount ?? pkg.deposit,
       ...form,
-    });
+    };
+    const signature=JSON.stringify(input);
+    if(lastRequest.current?.signature!==signature)lastRequest.current={signature,key:crypto.randomUUID()};
+    const res=await createBooking({...input,requestKey:lastRequest.current.key});
 
     if ("error" in res) {
       setError(res.error);
@@ -153,7 +159,7 @@ export default function BookingWizard({
     router.push(`/book/confirm/${res.bookingId}`);
     } catch {
       setError(locale==="ar"?"تعذر إتمام الحجز. راجع المواعيد قبل إعادة المحاولة.":"Unable to complete booking. Check availability before trying again.");
-    } finally {setSubmitting(false);}
+    } finally {inFlight.current=false;setSubmitting(false);}
   }
 
   return (

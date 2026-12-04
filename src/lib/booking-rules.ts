@@ -27,6 +27,7 @@ export const bookingFields = z.object({
 export const customerBooking = bookingFields.extend({
   startTime: time.refine((value) => DAILY_SLOTS.includes(value)),
   couponCode: couponCode.optional(),
+  requestKey: z.string().uuid().optional(),
   expectedPrice: z.number().finite().min(0).max(1_000_000).optional(),
   expectedDeposit: z.number().finite().min(0).max(1_000_000).optional(),
 });
@@ -53,10 +54,10 @@ export function dateRange(value: string) {
 export async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 5000, timeout: 12000 });
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034" || attempt >= 5) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
+      await new Promise((resolve) => setTimeout(resolve, Math.min(250,20 * 2 ** attempt) + Math.floor(Math.random()*30)));
     }
   }
 }

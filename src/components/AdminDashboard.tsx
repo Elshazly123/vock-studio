@@ -216,9 +216,8 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
   }
 
   async function handleDelete(id: string, customerName: string) {
-    if (!window.confirm(`متأكد إنك عايز تمسح حجز "${customerName}" نهائيًا؟ الخطوة دي مش قابلة للتراجع.`)) return;
-    await deleteBooking(id);
-    router.refresh();
+    if (!window.confirm(`إلغاء حجز "${customerName}" وتحرير الموعد؟ السجل هيفضل محفوظ. راجع أي مبالغ مدفوعة قبل الإلغاء.`)) return;
+    try {const res=await deleteBooking(id);if(res.error)window.alert(res.error);router.refresh();}catch{window.alert("تعذر إلغاء الحجز.");}
   }
 
   async function copyRecovery(id: string) {
@@ -356,9 +355,9 @@ function BookingsTab({ bookings, sets, categories }: { bookings: BookingRow[]; s
                       <button onClick={() => copyRecovery(b.id)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400">
                         نسخ رابط الحجز
                       </button>
-                      <button onClick={() => handleDelete(b.id, b.customerName)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-500 hover:border-red-500 hover:text-red-400">
-                        حذف
-                      </button>
+                      {b.status!=="cancelled"&&<button onClick={() => handleDelete(b.id, b.customerName)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-500 hover:border-red-500 hover:text-red-400">
+                        إلغاء الحجز
+                      </button>}
                     </div>
                   </td>
                 </tr>

@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DAILY_SLOTS, depositFor } from "@/lib/types";
 import { getDepositPolicy } from "@/lib/deposit-policy";
@@ -49,11 +50,27 @@ export async function validateBookingCoupon(code: string, categoryId: string, ho
 export async function createBooking(input: BookingInput): Promise<{ error: string } | { bookingId: string }> {
   const parsed = customerBooking.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة" };
-  const { date, couponCode: code, expectedPrice, expectedDeposit, ...data } = parsed.data;
-  if (!isFutureBookingSlot(date,data.startTime)) return { error: "اختار ميعاد لسه ماعداش" };
+  const { date, couponCode: code, expectedPrice, expectedDeposit, requestKey, ...data } = parsed.data;
 
   assertSigningSecret();
+  const replay = async (tx: Prisma.TransactionClient): Promise<{bookingId:string}|{error:string}|null> => {
+    if(!requestKey)return null;
+    const old=await tx.booking.findUnique({where:{requestKey}});
+    if(!old)return null;
+    if(old.setId!==data.setId||old.categoryId!==data.categoryId||old.tierHours!==data.tierHours||
+      old.date.toISOString().slice(0,10)!==date||old.startTime!==data.startTime||
+      old.customerName!==data.customerName||old.customerPhone!==data.customerPhone||old.customerEmail!==data.customerEmail||
+      (old.notes??"")!==(data.notes??"")||(old.couponCode??"")!==(code??"")||
+      (expectedPrice!==undefined&&old.price!==expectedPrice)||(expectedDeposit!==undefined&&old.depositAmount!==expectedDeposit))
+      return {error:"الطلب اتغير. ابدأ حجزًا جديدًا"};
+    if(old.status==="cancelled"||(old.status==="pending_deposit"&&Date.now()-old.createdAt.getTime()>=7200000))
+      return {error:"الحجز السابق ملغي أو انتهت مهلته. ابدأ حجزًا جديدًا"};
+    return {bookingId:old.id};
+  };
   const result = await serializable(async (tx) => {
+    const previous=await replay(tx);
+    if(previous)return previous;
+    if(!isFutureBookingSlot(date,data.startTime))return {error:"اختار ميعاد لسه ماعداش"};
     const [set, tier] = await Promise.all([
       tx.set.findFirst({ where: { id: data.setId, isActive: true }, select: { id: true } }),
       tx.pricingTier.findFirst({
@@ -77,7 +94,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
     }
     const booking = await tx.booking.create({
       data: {
-        ...data, date: dateRange(date).gte, price: quote.finalPrice,
+        ...data, requestKey, date: dateRange(date).gte, price: quote.finalPrice,
         depositAmount: deposit,
         status: quote.finalPrice === 0 ? "pending_verification" : "pending_deposit",
         discountAmount: quote.discount, couponCode: code,
@@ -85,7 +102,12 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
       select: { id: true },
     });
     return { bookingId: booking.id };
-  }).catch(error=>{if(isCapacityConflict(error))return {error:"الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني"};throw error;});
+  }).catch(async error=>{
+    const previous=await replay(prisma);
+    if(previous)return previous;
+    if(isCapacityConflict(error))return {error:"الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني"};
+    throw error;
+  });
   if ("bookingId" in result && result.bookingId) await grantBookingAccess(result.bookingId);
   return result as { error: string } | { bookingId: string };
 }

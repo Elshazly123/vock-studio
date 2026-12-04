@@ -74,7 +74,7 @@ export async function logout() {
 // ---------- الحجوزات ----------
 
 export async function confirmBooking(bookingId: string) {
-  await requirePermission("canBookings");
+  const user=await requirePermission("canBookings");
   recordId.parse(bookingId);
   return serializable(async (tx) => {
     const booking = await tx.booking.findUnique({ where: { id: bookingId } });
@@ -91,17 +91,27 @@ export async function confirmBooking(bookingId: string) {
       if (reserved.finalPrice !== booking.price) throw new Error("قيمة الكوبون اتغيرت، راجع الحجز");
     }
     await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" } });
+    await tx.bookingAudit.create({data:{bookingId,actorId:user.id,event:"booking.confirmed",previousStatus:booking.status}});
     return { ok: true };
   }).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};throw error;});
 }
 
+// Preserve financial and operational history, including when called by older clients of this action.
 export async function deleteBooking(bookingId: string) {
-  await requirePermission("canBookings");
-  await prisma.booking.delete({ where: { id: recordId.parse(bookingId) } });
+  const user=await requirePermission("canBookings");
+  const id=recordId.parse(bookingId);
+  return serializable(async tx=>{
+    const old=await tx.booking.findUnique({where:{id},select:{id:true,status:true}});
+    if(!old)return {error:"الحجز غير موجود"};
+    if(old.status==="cancelled")return {ok:true};
+    await tx.booking.update({where:{id},data:{status:"cancelled"}});
+    await tx.bookingAudit.create({data:{bookingId:id,actorId:user.id,event:"booking.cancelled",previousStatus:old.status}});
+    return {ok:true};
+  });
 }
 
 export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
-  await requirePermission("canBookings");
+  const user=await requirePermission("canBookings");
   const { date, ...data } = bookingFields.extend({
     customerPhone: z.string().trim().min(1).max(30).regex(/^\+?[\d ()-]+$/),
   }).parse({
@@ -114,12 +124,13 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
     if (!tier?.category.isActive || !await tx.set.findFirst({where:{id:data.setId,isActive:true},select:{id:true}})) throw new Error("الباقة أو اللوكيشن غير متاح");
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
     if (conflict) throw new Error(conflict);
-    await tx.booking.create({
+    const booking=await tx.booking.create({
       data: {
         ...data, date: dateRange(date).gte, price: tier.price,
         depositAmount: depositFor(tier.price,tier.category.key,await getDepositPolicy(tx)), status: "confirmed",
-      },
+      },select:{id:true},
     });
+    await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual"}});
   });
 }
 
@@ -339,32 +350,18 @@ export async function removeWaitlistEntry(id: string) {
 export async function getStats() {
   await requirePermission("canBookings");
 
-  const bookings = await prisma.booking.findMany({
-    where: { status: { in: ["confirmed", "pending_verification"] } },
-    include: { set: true, category: true },
-  });
-
-  const totalRevenue = bookings.reduce((sum, b) => sum + b.price, 0);
-  const totalBookings = bookings.length;
-
-  const bySet: Record<string, number> = {};
-  const byCategory: Record<string, number> = {};
-  bookings.forEach((b) => {
-    bySet[b.set.name] = (bySet[b.set.name] || 0) + 1;
-    byCategory[b.category.label] = (byCategory[b.category.label] || 0) + 1;
-  });
-
-  const topSet = Object.entries(bySet).sort((a, b) => b[1] - a[1])[0];
-  const topCategory = Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0];
-
-  return {
-    totalRevenue,
-    totalBookings,
-    topSetName: topSet?.[0] ?? "—",
-    topSetCount: topSet?.[1] ?? 0,
-    topCategoryName: topCategory?.[0] ?? "—",
-    topCategoryCount: topCategory?.[1] ?? 0,
-  };
+  // Aggregate in PostgreSQL, never pull receipt images or customer details for statistics.
+  const where={status:{in:["confirmed","pending_verification"]}};
+  const [totals,sets,categories]=await Promise.all([
+    prisma.booking.aggregate({where,_sum:{price:true},_count:{_all:true}}),
+    prisma.booking.groupBy({by:["setId"],where,_count:{setId:true},orderBy:{_count:{setId:"desc"}},take:1}),
+    prisma.booking.groupBy({by:["categoryId"],where,_count:{categoryId:true},orderBy:{_count:{categoryId:"desc"}},take:1})
+  ]);
+  const [set,category]=await Promise.all([
+    sets[0]?prisma.set.findUnique({where:{id:sets[0].setId},select:{name:true}}):null,
+    categories[0]?prisma.pricingCategory.findUnique({where:{id:categories[0].categoryId},select:{label:true}}):null
+  ]);
+  return {totalRevenue:totals._sum.price??0,totalBookings:totals._count._all,topSetName:set?.name??"—",topSetCount:sets[0]?._count.setId??0,topCategoryName:category?.label??"—",topCategoryCount:categories[0]?._count.categoryId??0};
 }
 
 // ---------- بوستات انستجرام مختارة ----------

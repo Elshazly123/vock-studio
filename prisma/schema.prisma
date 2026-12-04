@@ -81,7 +81,12 @@ model Booking {
   set      Set             @relation(fields: [setId], references: [id])
   category PricingCategory @relation(fields: [categoryId], references: [id])
 
+  requestKey String? @unique
+
   @@index([setId, date])
+  @@index([date, status])
+  @@index([couponCode, status, createdAt])
+  @@index([status, date])
 }
 
 // الفريق: صاحب الحساب + المديرين/الموديريتورز اللي بيتضافوا من لوحة التحكم
@@ -256,4 +261,14 @@ model DepositPolicy {
   locationThreshold Float @default(1000)
   minimumAmount Float @default(0)
   updatedAt DateTime @updatedAt
+}
+
+model BookingAudit {
+  id String @id @default(cuid())
+  bookingId String
+  actorId String?
+  event String
+  previousStatus String?
+  createdAt DateTime @default(now())
+  @@index([bookingId,createdAt])
 }
