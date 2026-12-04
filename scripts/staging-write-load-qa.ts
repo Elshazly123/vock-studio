@@ -7,6 +7,7 @@ import {createBooking} from "../src/lib/booking-actions";
 import {rateKey,PUBLIC_WINDOW_MS} from "../src/lib/public-limits";
 import {depositFor} from "../src/lib/types";
 import {getDepositPolicy} from "../src/lib/deposit-policy";
+import {currentCancellationHours} from "../src/lib/cancellation-policy";
 export async function runStagingWriteLoadQA(){
  if(process.env.VOCK_STAGING_WRITE_LOAD_TEST!=="20261204")return;
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2"||process.env.STAGING_DATABASE_HOST!=="ep-gentle-pond-betbuasj.c-9.us-east-2.aws.neon.tech"||process.env.STAGING_DATABASE_NAME!=="vock_staging"||process.env.STAGING_DATABASE_USER!=="vock_staging_runtime")throw Error("Isolated staging only");
@@ -19,6 +20,7 @@ export async function runStagingWriteLoadQA(){
  const sets=await prisma.set.findMany({where:{isActive:true},select:{id:true}});assert(sets.length>1);
  const tier=await prisma.pricingTier.findFirstOrThrow({where:{hours:1,category:{key:"location",isActive:true}}});
  const policy=await getDepositPolicy();
+ const cancellationHours=await currentCancellationHours(prisma);
  const dates=["2099-08-10","2099-08-11","2099-08-12"];
  assert.equal(await prisma.booking.count({where:{date:{gte:new Date(dates[0]),lt:new Date("2099-08-13")},status:{not:"cancelled"}}}),0);
  const phones=new Set<string>();
@@ -27,7 +29,7 @@ export async function runStagingWriteLoadQA(){
    let phone:string;do{phone="010"+String(randomInt(0,100000000)).padStart(8,"0");}while(phones.has(phone));phones.add(phone);
    const email=randomUUID()+"@example.invalid";
    for(const b of [bucket,bucket+1]){keys.push(rateKey("booking-phone",phone,b),rateKey("booking-email",email,b));}
-   return {setId:sets[i%sets.length].id,categoryId:tier.categoryId,tierHours:1,date:dates[j],startTime:"12:00",customerName:marker,customerPhone:phone,customerEmail:email,expectedPrice:tier.price,expectedDeposit:depositFor(tier.price,"location",policy),requestKey:randomUUID()};
+   return {setId:sets[i%sets.length].id,categoryId:tier.categoryId,tierHours:1,date:dates[j],startTime:"12:00",customerName:marker,customerPhone:phone,customerEmail:email,expectedPrice:tier.price,expectedDeposit:depositFor(tier.price,"location",policy),expectedCancellationHours:cancellationHours,requestKey:randomUUID()};
   });
   const wall=performance.now();
   const results=await Promise.all(inputs.map(async v=>{
