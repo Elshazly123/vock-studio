@@ -1,6 +1,7 @@
 import { isPreview, siteOrigin } from "@/lib/deployment";
 import type { Metadata } from "next";
 import Link from "next/link";
+import PortfolioViewImage from "@/components/PortfolioViewImage";
 import { notFound } from "next/navigation";
 import { ProjectCover, ProjectPlay, portfolioCopy, projectText } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
@@ -48,7 +49,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
     name: text.title, description: text.description || text.category,
     thumbnailUrl: new URL(coverPath(project), site).href,
     uploadDate: project.publishedAt.toISOString(),
-    ...(source.provider === "hosted" ? { contentUrl: new URL(source.url,site).href } : { embedUrl: source.url }),
+    ...(source.provider === "hosted" ? { embedUrl: new URL(canonical,site).href } : { embedUrl: source.url }),
   };
   return (
     <article className="portfolio-shell py-10 sm:py-16">
@@ -68,7 +69,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           <Link className="btn-primary" href="/sets">{strings.booking}</Link>
         </div>
       </div>
-      {project.assets.some(a=>a.kind==="image")&&<section className="mt-12 grid gap-4 sm:grid-cols-2">{project.assets.filter(a=>a.kind==="image").map(a=><img key={a.id} src={mediaPath(a.id)} alt={text.title} loading="lazy" decoding="async" className="h-auto w-full rounded-sm object-contain"/>)}</section>}
+      {project.assets.some(a=>a.kind==="image")&&<section className="mt-12 grid gap-4 sm:grid-cols-2">{project.assets.filter(a=>a.kind==="image").map(a=><PortfolioViewImage key={a.id} src={mediaPath(a.id)} alt={text.title} loading="lazy" decoding="async" className="h-auto w-full rounded-sm object-contain"/>)}</section>}
     </article>
   );
 }

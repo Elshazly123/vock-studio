@@ -3,13 +3,12 @@
 import { useRef, useState } from "react";
 import type { PortfolioMedia } from "@/lib/portfolio-media";
 
-export default function PortfolioPlayer({ media, title, portrait, label, closeLabel, fallbackLabel, overlay = false }: {
+export default function PortfolioPlayer({ media, title, portrait, label, closeLabel, overlay = false }: {
   media: PortfolioMedia;
   title: string;
   portrait: boolean;
   label: string;
   closeLabel: string;
-  fallbackLabel: string;
   overlay?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -45,13 +44,11 @@ export default function PortfolioPlayer({ media, title, portrait, label, closeLa
         </div>
         {open && <div className={portrait ? "portfolio-playback-portrait mx-auto" : "aspect-video w-full"}>
           {media.provider === "hosted"
-            ? <video src={media.url} controls playsInline preload="metadata" className="h-full w-full bg-black" aria-label={title} />
+            ? <video src={media.url} controls controlsList="nodownload noremoteplayback" disablePictureInPicture playsInline preload="metadata" onContextMenu={e=>e.preventDefault()} onDragStart={e=>e.preventDefault()} draggable={false} className="h-full w-full bg-black" aria-label={title} />
             : <iframe src={media.url} title={title} className="h-full w-full bg-black" loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}
         </div>}
-        <a className="mt-3 inline-block text-sm text-neutral-300 underline hover:text-orange-400"
-          href={media.url} target="_blank" rel="noopener noreferrer">{fallbackLabel}</a>
       </dialog>
     </>
   );

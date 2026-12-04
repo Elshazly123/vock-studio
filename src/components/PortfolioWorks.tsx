@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import type { Locale } from "@/lib/i18n";
 import { coverPath, projectVideo, type projectSelect } from "@/lib/portfolio";
 import PortfolioPlayer from "./PortfolioPlayer";
+import PortfolioViewImage from "./PortfolioViewImage";
 
 export type Project = Prisma.PortfolioProjectGetPayload<{ select: typeof projectSelect }>;
 
@@ -10,13 +11,13 @@ export const portfolioCopy = {
   en: {
     portfolio: "Portfolio", title: "Selected work", intro: "Commercial films, reels, podcasts and photography from VOCK Studio.",
     all: "All Works", empty: "No published projects in this collection yet.", explore: "Explore our work",
-    reel: "Studio showreel", play: "Play video", close: "Close", source: "Open video source",
+    reel: "Studio showreel", play: "Play video", close: "Close",
     booking: "Book a set", contact: "Talk to the studio", back: "Back to portfolio", preview: "Private preview",
   },
   ar: {
     portfolio: "أعمالنا", title: "مختارات من أعمالنا", intro: "أفلام تجارية وريلز وبودكاست وتصوير من استوديو VOCK.",
     all: "كل الأعمال", empty: "لا توجد أعمال منشورة في هذه المجموعة بعد.", explore: "استكشف أعمالنا",
-    reel: "عرض الاستوديو", play: "شغّل الفيديو", close: "إغلاق", source: "افتح مصدر الفيديو",
+    reel: "عرض الاستوديو", play: "شغّل الفيديو", close: "إغلاق",
     booking: "احجز سيت", contact: "تواصل مع الاستوديو", back: "العودة إلى الأعمال", preview: "معاينة خاصة",
   },
 } as const;
@@ -32,7 +33,7 @@ export function projectText(project: Project, locale: Locale) {
 
 export function ProjectCover({ project, className = "" }: { project: Project; className?: string }) {
   return project.coverVersion > 0
-    ? <img src={coverPath(project)} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} />
+    ? <PortfolioViewImage src={coverPath(project)} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} />
     : <div className="h-full w-full bg-neutral-900" aria-hidden="true" />;
 }
 
@@ -40,7 +41,7 @@ export function ProjectPlay({ project, locale, overlay = true }: { project: Proj
   const source = projectVideo(project);
   const strings = portfolioCopy[locale];
   return source ? <PortfolioPlayer media={source} title={projectText(project, locale).title}
-    portrait={project.orientation === "portrait"} label={strings.play} closeLabel={strings.close} fallbackLabel={strings.source}
+    portrait={project.orientation === "portrait"} label={strings.play} closeLabel={strings.close}
     overlay={overlay} /> : null;
 }
 
