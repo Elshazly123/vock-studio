@@ -13,6 +13,7 @@ import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types"
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath } from "next/cache";
 import {queryBookingPage} from "./booking-list";
+import {paymentInput,recordPaymentInTransaction,paymentTotals} from "./booking-finance";
 import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBookingInTransaction} from "./booking-management";
 import { hoursRedemptionInput,redeemHoursInTransaction,restoreHours } from "./hours-wallet";
 import { fromZonedTime } from "date-fns-tz";
@@ -565,10 +566,11 @@ export async function loadBookingPage(page:number,search:string,status:string){
 
 export async function getBookingManagement(id:string){
  const user=await requirePermission("canBookings");recordId.parse(id);
- const b=await prisma.booking.findUnique({where:{id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true}});
+ const b=await prisma.booking.findUnique({where:{id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,price:true,discountAmount:true,depositAmount:true,categoryId:true}});
  if(!b)return null;
  const [entry,policy,history]=await Promise.all([prisma.hoursEntry.findFirst({where:{bookingId:id,kind:"redeem"},select:{wallet:{select:{remainingHours:true,totalHours:true,expiresAt:true}}}}),prisma.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}}),prisma.bookingAudit.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,event:true,actorId:true,details:true,createdAt:true}})]);
- return {...b,date:b.date.toISOString().slice(0,10),updatedAt:b.updatedAt.toISOString(),wallet:entry?{...entry.wallet,expiresAt:entry.wallet.expiresAt.toISOString()}:null,cutoff:policy.cancellationHours,isOwner:user.isOwner,history:history.map(h=>({...h,createdAt:h.createdAt.toISOString()}))};
+ const [totals,tiers,payments]=await Promise.all([paymentTotals(prisma,id),prisma.pricingTier.findMany({where:{categoryId:b.categoryId,category:{isActive:true}},select:{hours:true,price:true,category:{select:{key:true}}},orderBy:{hours:"asc"}}),user.isOwner?prisma.bookingPayment.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,kind:true,amountCents:true,method:true,reason:true,createdAt:true}}):[]]);
+ return {...b,totals,tiers:tiers.filter(t=>!isHoursPackage(t.category.key,t.hours)).map(({hours,price})=>({hours,price})),payments:payments.map(p=>({...p,createdAt:p.createdAt.toISOString()})),date:b.date.toISOString().slice(0,10),updatedAt:b.updatedAt.toISOString(),wallet:entry?{...entry.wallet,expiresAt:entry.wallet.expiresAt.toISOString()}:null,cutoff:policy.cancellationHours,isOwner:user.isOwner,history:history.map(h=>({...h,createdAt:h.createdAt.toISOString()}))};
 }
 export async function editBooking(input:unknown){
  const user=await requirePermission("canBookings");const v=editBookingInput.safeParse(input);if(!v.success)return {error:"راجع الموعد والمدة واكتب سبب التعديل"};
@@ -586,4 +588,11 @@ export async function saveCancellationPolicy(value:number){
  const p=z.number().int().min(0).max(168).safeParse(value);if(!p.success)return {error:"ادخل عدد ساعات من صفر إلى 168"};
  await serializable(async tx=>{await tx.depositPolicy.update({where:{id:"main"},data:{cancellationHours:p.data}});await tx.accountAudit.create({data:{actorId:user.id,event:"booking.cancellation_policy_updated"}});});
  return {ok:true};
+}
+
+export async function recordBookingPayment(input:unknown){
+ const user=await requirePermission("canBookings");
+ if(!user.isOwner)return {error:"صاحب الحساب فقط"};
+ const parsed=paymentInput.safeParse(input);if(!parsed.success)return {error:"راجع المبلغ والسبب وتأكيد العملية"};
+ try{return await serializable(tx=>recordPaymentInTransaction(tx,parsed.data,user));}catch{return {error:"تعذر تسجيل العملية. راجع السجل قبل إعادة المحاولة"};}
 }

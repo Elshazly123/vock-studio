@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import {fromZonedTime} from "date-fns-tz";
 import Link from "next/link";
 import { markTransferSent } from "@/lib/booking-actions";
 import { formatEGP, cancellationPolicy } from "@/lib/types";
@@ -31,9 +32,7 @@ function resizeImageFile(file: File, maxWidth = 900): Promise<string> {
 }
 
 function buildCalendarLink(input: { title: string; date: string; startTime: string; durationHours: number; location: string; details: string }) {
-  const [h, m] = input.startTime.split(":").map(Number);
-  const start = new Date(`${input.date}T00:00:00`);
-  start.setHours(h, m, 0, 0);
+  const start = fromZonedTime(input.date+"T"+input.startTime+":00","Africa/Cairo");
   const end = new Date(start.getTime() + input.durationHours * 60 * 60 * 1000);
   const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const params = new URLSearchParams({
@@ -119,7 +118,7 @@ export default function DepositPayment({
           {s.confirmed_greeting} {customerName.split(" ")[0]}, {locale === "ar" ? "حجزك اتأكد" : "your booking is confirmed"}
         </h1>
         <p className="mt-3 text-sm text-neutral-400">{s.confirmed_body}</p>
-        <SummaryCard s={s} setName={setName} packageName={packageName} date={date} startTime={startTime} amount={depositAmount} amountLabel={locale === "ar" ? "الديبوزيت المدفوع" : "Deposit paid"} locale={locale} />
+        <SummaryCard s={s} setName={setName} packageName={packageName} date={date} startTime={startTime} amount={depositAmount} amountLabel={locale === "ar" ? "العربون المطلوب عند الحجز" : "Original deposit requirement"} locale={locale} />
         <a
           href={buildCalendarLink({
             title: `VOCK Studio Session — ${setName}`,

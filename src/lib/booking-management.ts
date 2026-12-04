@@ -3,8 +3,9 @@ import {z} from "zod";
 import {fromZonedTime} from "date-fns-tz";
 import {recordId,day,time,dateRange,bookingConflict,isFutureBookingSlot} from "./booking-rules";
 import {restoreHours} from "./hours-wallet";
+import {moneyCents,repricedAmount} from "./booking-finance";
 const version=z.string().datetime();
-export const editBookingInput=z.object({id:recordId,version,setId:recordId,date:day,startTime:time,hours:z.number().int().min(1).max(24),reason:z.string().trim().min(2).max(500),override:z.boolean().default(false)});
+export const editBookingInput=z.object({id:recordId,version,setId:recordId,date:day,startTime:time,hours:z.number().int().min(1).max(24),reason:z.string().trim().min(2).max(500),override:z.boolean().default(false),expectedPriceCents:moneyCents.optional()});
 export const cancelBookingInput=z.object({id:recordId,version,reason:z.string().trim().min(2).max(500),mode:z.enum(["auto","restore","retain"])});
 export type EditInput=z.infer<typeof editBookingInput>;
 export type CancelInput=z.infer<typeof cancelBookingInput>;
@@ -13,7 +14,7 @@ const slotStart=(date:string,time:string)=>fromZonedTime(date+"T"+time+":00","Af
 const isoDay=(d:Date)=>d.toISOString().slice(0,10);
 async function policy(tx:Prisma.TransactionClient){return (await tx.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}})).cancellationHours;}
 export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:EditInput,actor:Actor,now=new Date()):Promise<{ok:true;delta:number}|{error:string}>{
- const b=await tx.booking.findUnique({where:{id:v.id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,createdAt:true}});
+ const b=await tx.booking.findUnique({where:{id:v.id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,createdAt:true,categoryId:true,price:true,discountAmount:true,depositAmount:true}});
  if(!b||b.status==="cancelled")return {error:"الحجز غير متاح للتعديل"};
  if(b.updatedAt.toISOString()!==v.version)return {error:"الحجز اتعدل بالفعل، افتحه من جديد"};
  if(b.status==="pending_deposit"&&now.getTime()-b.createdAt.getTime()>=7200000)return {error:"انتهت مهلة الحجز، سجل حجزًا جديدًا"};
@@ -25,7 +26,15 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
  if(!v.override&&slotStart(isoDay(b.date),b.startTime).getTime()-now.getTime()<cutoff*3600000)return {error:"مهلة التعديل انتهت. صاحب الحساب يقدر يعمل استثناء"};
  const entry=await tx.hoursEntry.findFirst({where:{bookingId:b.id,kind:"redeem"},select:{walletId:true}});
  const delta=v.hours-b.tierHours;
- if(!entry&&delta!==0)return {error:"تغيير مدة الحجز النقدي يحتاج مراجعة السعر والمدفوعات. استخدم تعديل الموعد فقط"};
+ let financial:{price:number;discountAmount:number}|undefined;
+ if(!entry&&delta!==0){
+  if(!actor.isOwner||b.status!=="confirmed")return {error:"تغيير مدة الحجز النقدي المؤكد متاح لصاحب الحساب فقط"};
+  const tier=await tx.pricingTier.findUnique({where:{categoryId_hours:{categoryId:b.categoryId,hours:v.hours}},select:{price:true,category:{select:{key:true,isActive:true}}}});
+  if(!tier?.category.isActive||(tier.category.key==="location"&&v.hours>=20))return {error:"لا توجد باقة مناسبة للمدة الجديدة"};
+  const quoted=repricedAmount(tier.price,b.discountAmount);
+  if(v.expectedPriceCents!==quoted.priceCents)return {error:"السعر اتغير أو لم يتم تأكيده. راجع السعر الجديد"};
+  financial={price:quoted.priceCents/100,discountAmount:quoted.discountCents/100};
+ }
  if(entry&&v.hours>12)return {error:"جلسة الرصيد حدها 12 ساعة"};
  const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours,b.id);if(conflict)return {error:conflict};
  if(entry){
@@ -38,8 +47,8 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
    await tx.hoursEntry.create({data:{walletId:w.id,bookingId:b.id,kind:delta>0?"adjust_debit":"adjust_credit",hours:Math.abs(delta),actorId:actor.id}});
   }
  }
- await tx.booking.update({where:{id:b.id},data:{setId:v.setId,date:dateRange(v.date).gte,startTime:v.startTime,tierHours:v.hours}});
- await tx.bookingAudit.create({data:{bookingId:b.id,actorId:actor.id,event:"booking.rescheduled",previousStatus:b.status,details:{reason:v.reason,override:v.override,before:{setId:b.setId,date:isoDay(b.date),time:b.startTime,hours:b.tierHours},after:{setId:v.setId,date:v.date,time:v.startTime,hours:v.hours},hoursDelta:delta}}});
+ await tx.booking.update({where:{id:b.id},data:{setId:v.setId,date:dateRange(v.date).gte,startTime:v.startTime,tierHours:v.hours,...financial}});
+ await tx.bookingAudit.create({data:{bookingId:b.id,actorId:actor.id,event:"booking.rescheduled",previousStatus:b.status,details:{reason:v.reason,override:v.override,before:{setId:b.setId,date:isoDay(b.date),time:b.startTime,hours:b.tierHours},after:{setId:v.setId,date:v.date,time:v.startTime,hours:v.hours},hoursDelta:delta,oldPrice:b.price,newPrice:financial?.price??b.price,originalDepositRequirement:b.depositAmount}}});
  return {ok:true,delta};
 }
 export async function cancelBookingInTransaction(tx:Prisma.TransactionClient,v:CancelInput,actor:Actor,now=new Date()):Promise<{ok:true;restoredHours:number}|{error:string}>{
