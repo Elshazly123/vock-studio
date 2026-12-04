@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import type {Prisma} from "@prisma/client";
-export function publicPortfolioWhere():Prisma.PortfolioProjectWhereInput{return {publishedAt:{not:null}};}
+export function publicPortfolioWhere():{publishedAt:{not:null}}{return {publishedAt:{not:null}};}
 import { getCurrentUser } from "./session";
 import { parsePortfolioVideo } from "./portfolio-media";
 

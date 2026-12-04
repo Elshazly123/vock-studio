@@ -2,23 +2,23 @@ import {issueSignedToken,presignUrl,head,del} from "@vercel/blob";
 import {type MediaMime,matchesMediaHeader} from "./portfolio-upload-rules";
 const stagingStore="store_KjiI4asl4cCsKN3P";
 export function storageReady(env=process.env){
- const id=env.BLOB_STORE_ID;
+ const id=env.VOCK_PORTFOLIO_STORE_ID;
  // Never use the same storage for a staging and production build.
- return Boolean(id&&env.VOCK_PORTFOLIO_STORE_ID===id&&(env.VERCEL_ENV==="preview"?id===stagingStore&&env.VERCEL_GIT_COMMIT_REF==="vock-portfolio-v2":env.VERCEL_ENV==="production"&&id!==stagingStore));
+ return Boolean(id&&(!env.BLOB_STORE_ID||env.BLOB_STORE_ID===id)&&(env.VERCEL_ENV==="preview"?id===stagingStore&&env.VERCEL_GIT_COMMIT_REF==="vock-portfolio-v2":env.VERCEL_ENV==="production"&&id!==stagingStore));
 }
 function requireStorage(){if(!storageReady())throw Error("Portfolio storage is not connected to this environment");}
 export async function makeUploadUrl(pathname:string,mime:MediaMime,bytes:number,validUntil:number){
- requireStorage();const token=await issueSignedToken({pathname,operations:["put"]});
- const {presignedUrl}=await presignUrl(token,{pathname,operation:"put",validUntil,allowedContentTypes:[mime],maximumSizeInBytes:bytes,allowOverwrite:false});
+ requireStorage();const token=await issueSignedToken({storeId:process.env.VOCK_PORTFOLIO_STORE_ID,pathname,operations:["put"],validUntil,allowedContentTypes:[mime],maximumSizeInBytes:bytes});
+ const {presignedUrl}=await presignUrl(token,{access:"private",pathname,operation:"put",validUntil,allowedContentTypes:[mime],maximumSizeInBytes:bytes,allowOverwrite:false,addRandomSuffix:false});
  return presignedUrl;
 }
 export async function makeReadUrl(pathname:string,minutes=10){
- requireStorage();const token=await issueSignedToken({pathname,operations:["get"]});
- const {presignedUrl}=await presignUrl(token,{pathname,operation:"get",validUntil:Date.now()+minutes*60000});
+ requireStorage();const token=await issueSignedToken({storeId:process.env.VOCK_PORTFOLIO_STORE_ID,pathname,operations:["get"]});
+ const {presignedUrl}=await presignUrl(token,{access:"private",pathname,operation:"get",validUntil:Date.now()+minutes*60000});
  return presignedUrl;
 }
 export async function verifyAsset(pathname:string,mime:MediaMime,expectedBytes:number){
- requireStorage();const meta=await head(pathname);
+ requireStorage();const meta=await head(pathname,{storeId:process.env.VOCK_PORTFOLIO_STORE_ID});
  if(meta.size!==expectedBytes||meta.contentType!==mime||meta.pathname!==pathname)return false;
  const r=await fetch(await makeReadUrl(pathname,1),{headers:{Range:"bytes=0-31"},cache:"no-store",redirect:"error"});
  if(!r.ok||!r.body)return false;
@@ -26,4 +26,4 @@ export async function verifyAsset(pathname:string,mime:MediaMime,expectedBytes:n
  try{while(bytes.length<32){const {done,value}=await reader.read();if(done)break;if(value){const next=new Uint8Array(Math.min(32,bytes.length+value.length));next.set(bytes);next.set(value.slice(0,next.length-bytes.length),bytes.length);bytes=next;}}}finally{await reader.cancel();}
  return matchesMediaHeader(mime,bytes);
 }
-export async function removeAssetFile(pathname:string){requireStorage();await del(pathname);}
+export async function removeAssetFile(pathname:string){requireStorage();await del(pathname,{storeId:process.env.VOCK_PORTFOLIO_STORE_ID});}
