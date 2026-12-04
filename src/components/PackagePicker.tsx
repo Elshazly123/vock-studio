@@ -6,6 +6,7 @@ import { t, type Locale } from "@/lib/i18n";
 
 export type SelectedPackage = {
   categoryId: string;
+  categoryKey: string;
   categoryLabel: string;
   hours: number;
   price: number;
@@ -69,7 +70,7 @@ export default function PackagePicker({
         )}
         {category.tiers.map((tier: PricingTierData) => {
           const id = category.id + "-" + tier.hours;
-          const deposit = depositFor(tier.price);
+          const deposit = depositFor(tier.price,category.key);
           const isSelected = selectedId === id;
           return (
             <div
@@ -90,9 +91,11 @@ export default function PackagePicker({
               <p className="font-black tracking-tight text-xl text-orange-500">{formatEGP(tier.price, locale)}</p>
               <p className="mt-1 font-mono text-[11px] text-neutral-500">{s.deposit_label} {formatEGP(deposit, locale)}</p>
               <button
+                disabled={tier.hours > 24}
                 onClick={() =>
                   onSelect({
                     categoryId: category.id,
+                    categoryKey: category.key,
                     categoryLabel: localizedCurrent.label,
                     hours: tier.hours,
                     price: tier.price,
@@ -108,7 +111,7 @@ export default function PackagePicker({
                     : "border border-neutral-700 text-neutral-200 hover:border-orange-500 hover:text-orange-500")
                 }
               >
-                {isSelected ? s.package_selected : s.select_package}
+                {tier.hours > 24 ? (locale === "ar" ? "باقة ساعات — تواصل مع الإدارة" : "Hours package — contact studio") : isSelected ? s.package_selected : s.select_package}
               </button>
             </div>
           );

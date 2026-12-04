@@ -141,7 +141,7 @@ export default function DepositPayment({
       <div className="text-center">
         <p className="mb-3 text-3xl text-orange-500">⏳</p>
         <h1 className="font-black tracking-tight text-2xl text-neutral-50">{s.pending_verification_title}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-neutral-400">{s.pending_verification_body}</p>
+        <p className="mt-3 text-sm leading-relaxed text-neutral-400">{depositAmount === 0 ? (locale === "ar" ? "الحجز بدون عربون مستحق وفي انتظار تأكيد الإدارة." : "No deposit is due. Awaiting studio confirmation.") : s.pending_verification_body}</p>
         <SummaryCard s={s} setName={setName} packageName={packageName} date={date} startTime={startTime} amount={depositAmount} amountLabel={s.deposit_label} locale={locale} />
         <Link href="/" className="btn-secondary mt-6 inline-flex">{s.back_home}</Link>
       </div>

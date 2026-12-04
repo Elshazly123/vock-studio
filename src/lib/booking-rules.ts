@@ -27,6 +27,8 @@ export const bookingFields = z.object({
 export const customerBooking = bookingFields.extend({
   startTime: time.refine((value) => DAILY_SLOTS.includes(value)),
   couponCode: couponCode.optional(),
+  expectedPrice: z.number().finite().min(0).max(1_000_000).optional(),
+  expectedDeposit: z.number().finite().min(0).max(1_000_000).optional(),
 });
 
 export const studioToday = () => formatInTimeZone(new Date(), "Africa/Cairo", "yyyy-MM-dd");

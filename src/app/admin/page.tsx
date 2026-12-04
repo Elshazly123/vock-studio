@@ -29,7 +29,7 @@ export default async function AdminPage() {
     : [];
 
   const categories = user.canPricing || user.canBookings
-    ? await prisma.pricingCategory.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, label: true, isActive: true,
+    ? await prisma.pricingCategory.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, key: true, label: true, isActive: true,
       tiers: { orderBy: { hours: "asc" }, select: { id: true, hours: true, price: true, original: true } } } })
     : [];
 

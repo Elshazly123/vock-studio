@@ -9,6 +9,8 @@ import { getCurrentUser } from "@/lib/session";
 import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable } from "@/lib/booking-rules";
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
+import { depositFor } from "@/lib/types";
+import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
 
 const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"]);
 type Permission = z.infer<typeof permission>;
@@ -81,6 +83,11 @@ export async function confirmBooking(bookingId: string) {
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
       booking.startTime, booking.tierHours, booking.id);
     if (conflict) return { error: conflict };
+    if (couponHoldExpired(booking) && booking.couponCode) {
+      const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);
+      if ("error" in reserved) return {error:"مهلة الكوبون انتهت ولا يمكن إعادة استخدامه"};
+      if (reserved.finalPrice !== booking.price) throw new Error("قيمة الكوبون اتغيرت، راجع الحجز");
+    }
     await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" } });
     return { ok: true };
   });
@@ -100,15 +107,15 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
   });
   await serializable(async (tx) => {
     const tier = await tx.pricingTier.findUnique({
-      where: { categoryId_hours: { categoryId: data.categoryId, hours: data.tierHours } }, select: { price: true },
+      where: { categoryId_hours: { categoryId: data.categoryId, hours: data.tierHours } }, select: { price: true, category: { select: { key: true, isActive:true } } },
     });
-    if (!tier) throw new Error("الباقة غير متاحة");
+    if (!tier?.category.isActive) throw new Error("الباقة غير متاحة");
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
     if (conflict) throw new Error(conflict);
     await tx.booking.create({
       data: {
         ...data, date: dateRange(date).gte, price: tier.price,
-        depositAmount: Math.round((tier.price * 0.2) / 50) * 50, status: "confirmed",
+        depositAmount: depositFor(tier.price,tier.category.key), status: "confirmed",
       },
     });
   });
@@ -270,9 +277,10 @@ export async function deleteTier(tierId: string) {
 
 export async function getCoupons() {
   await requirePermission("canPricing");
-  return prisma.coupon.findMany({
-    orderBy: { createdAt: "desc" }, select: { id: true, code: true, type: true, value: true, isActive: true, usageLimit: true, usedCount: true },
+  const rows = await prisma.coupon.findMany({
+    orderBy: { createdAt: "desc" }, select: { id: true, code: true, type: true, value: true, isActive: true, usageLimit: true },
   });
+  return Promise.all(rows.map(async row=>({...row,usedCount:await activeCouponUses(prisma,row.code)})));
 }
 
 export async function addCoupon(input: {
@@ -287,7 +295,7 @@ export async function addCoupon(input: {
     code: couponCode, type: z.enum(["fixed", "percent"]), value: money,
     usageLimit: z.number().int().positive().max(1_000_000).nullable(), expiresAt: day.nullable(),
   }).refine((row) => row.type !== "percent" || row.value <= 100).parse(input);
-  await prisma.coupon.create({ data: { ...data, expiresAt: expiresAt ? new Date(expiresAt) : null } });
+  await prisma.coupon.create({ data: { ...data, expiresAt: expiresAt ? couponExpiryAt(expiresAt) : null } });
 }
 
 export async function toggleCoupon(id: string, isActive: boolean) {

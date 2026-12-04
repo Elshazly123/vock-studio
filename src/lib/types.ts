@@ -64,14 +64,19 @@ export function formatEGP(amount: number, locale: Locale = "ar"): string {
   return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
     style: "currency",
     currency: "EGP",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
 }
 
 export const DEPOSIT_PERCENT = 0.2;
 
-export function depositFor(price: number): number {
-  return Math.round((price * DEPOSIT_PERCENT) / 50) * 50;
+// Charge at least the policy percentage, rounded upward to the nearest piastre.
+export function depositFor(price: number, categoryKey: string = ""): number {
+  if (!Number.isFinite(price) || price <= 0) return 0;
+  const cents = Math.round(price * 100);
+  const percent = categoryKey === "location" && price < 1000 ? 50 : 20;
+  return Math.min(price, Math.ceil(cents * percent / 100) / 100);
 }
 
 // صيغة الجمع الصحيحة للساعات: عربي (1=ساعة، 2=ساعتين، 3-10=ساعات، 11+=ساعة تمييز) أو إنجليزي بسيط

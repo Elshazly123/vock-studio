@@ -1,9 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { DAILY_SLOTS } from "@/lib/types";
+import { DAILY_SLOTS, depositFor } from "@/lib/types";
+import { quoteCoupon, reserveCoupon, couponHoldExpired } from "@/lib/coupon-usage";
 import { canAccessBooking, grantBookingAccess } from "@/lib/booking-access";
 import { assertSigningSecret, verifyAccess } from "@/lib/auth";
 import { normalizeReceipt } from "@/lib/receipt";
@@ -30,28 +30,25 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
   }));
 }
 
-async function quoteCoupon(tx: Prisma.TransactionClient, code: string, price: number) {
-  const coupon = await tx.coupon.findUnique({ where: { code } });
-  if (!coupon || !coupon.isActive) return { error: "الكوبون غير صحيح" } as const;
-  if (coupon.expiresAt && coupon.expiresAt < new Date()) return { error: "الكوبون منتهي" } as const;
-  if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
-    return { error: "الكوبون خلص استخدامه" } as const;
-  }
-  const value = coupon.type === "percent" ? Math.round((price * coupon.value) / 100) : coupon.value;
-  const discount = Math.max(0, Math.min(price, value));
-  return { discount, finalPrice: price - discount };
-}
-
 export async function validateCoupon(code: string, price: number): Promise<{ error: string } | { discount: number; finalPrice: number }> {
   const parsed = couponCode.safeParse(code);
   if (!parsed.success || !Number.isFinite(price) || price < 0 || price > 1_000_000) return { error: "الكوبون غير صحيح" };
   return quoteCoupon(prisma, parsed.data, price);
 }
 
+export async function validateBookingCoupon(code: string, categoryId: string, hours: number) {
+  if (!recordId.safeParse(categoryId).success || !Number.isInteger(hours) || hours<1 || hours>24) return {error:"الباقة غير متاحة"} as const;
+  const tier = await prisma.pricingTier.findFirst({where:{categoryId,hours,category:{isActive:true}},select:{price:true,category:{select:{key:true}}}});
+  if (!tier) return {error:"الباقة غير متاحة"} as const;
+  const quote = await validateCoupon(code,tier.price);
+  if ("error" in quote) return quote;
+  return {...quote,depositAmount:depositFor(quote.finalPrice,tier.category.key)};
+}
+
 export async function createBooking(input: BookingInput): Promise<{ error: string } | { bookingId: string }> {
   const parsed = customerBooking.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة" };
-  const { date, couponCode: code, ...data } = parsed.data;
+  const { date, couponCode: code, expectedPrice, expectedDeposit, ...data } = parsed.data;
   if (date < studioToday()) return { error: "اختار يوم متاح للحجز" };
 
   assertSigningSecret();
@@ -60,7 +57,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
       tx.set.findFirst({ where: { id: data.setId, isActive: true }, select: { id: true } }),
       tx.pricingTier.findFirst({
         where: { categoryId: data.categoryId, hours: data.tierHours, category: { isActive: true } },
-        select: { price: true },
+        select: { price: true, category: { select: { key: true } } },
       }),
     ]);
     if (!set || !tier) return { error: "الباقة غير متاحة" };
@@ -69,23 +66,18 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
 
     const quote = code ? await quoteCoupon(tx, code, tier.price) : { discount: 0, finalPrice: tier.price };
     if ("error" in quote) return { error: quote.error };
+    const deposit = depositFor(quote.finalPrice, tier.category.key);
+    if ((expectedPrice !== undefined && expectedPrice !== quote.finalPrice) || (expectedDeposit !== undefined && expectedDeposit !== deposit))
+      return { error: "السعر أو العربون اتغير، راجع الباقة والكوبون قبل تأكيد الحجز" };
     if (code) {
-      const redeemed = await tx.coupon.updateMany({
-        where: {
-          code, isActive: true,
-          AND: [
-            { OR: [{ expiresAt: null }, { expiresAt: { gte: new Date() } }] },
-            { OR: [{ usageLimit: null }, { usedCount: { lt: tx.coupon.fields.usageLimit } }] },
-          ],
-        },
-        data: { usedCount: { increment: 1 } },
-      });
-      if (!redeemed.count) return { error: "الكوبون غير متاح" };
+      const reserved = await reserveCoupon(tx,code,tier.price);
+      if ("error" in reserved) return {error:reserved.error};
     }
     const booking = await tx.booking.create({
       data: {
         ...data, date: dateRange(date).gte, price: quote.finalPrice,
-        depositAmount: Math.round((quote.finalPrice * 0.2) / 50) * 50,
+        depositAmount: deposit,
+        status: quote.finalPrice === 0 ? "pending_verification" : "pending_deposit",
         discountAmount: quote.discount, couponCode: code,
       },
       select: { id: true },
@@ -110,10 +102,16 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
   return serializable(async (tx) => {
     const booking = await tx.booking.findUnique({ where: { id: bookingId } });
     if (!booking) return { error: "الحجز غير موجود" };
+    if (booking.status === "cancelled") return {error:"الحجز ملغي"};
     if (booking.status !== "pending_deposit") return { ok: true };
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
       booking.startTime, booking.tierHours, booking.id);
     if (conflict) return { error: conflict };
+    if (couponHoldExpired(booking) && booking.couponCode) {
+      const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);
+      if ("error" in reserved) return {error:"مهلة الكوبون انتهت، تواصل مع الإدارة لمراجعة التحويل"};
+      if (reserved.finalPrice !== booking.price) throw new Error("Coupon changed; contact administration");
+    }
     await tx.booking.update({
       where: { id: bookingId },
       data: { status: "pending_verification", paymentProofUrl: "data:image/jpeg;base64," + proof.toString("base64") },

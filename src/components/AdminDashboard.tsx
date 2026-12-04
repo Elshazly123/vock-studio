@@ -70,7 +70,7 @@ type SetRow = {
 };
 
 type TierRow = { id: string; hours: number; price: number; original: number };
-type CategoryRow = { id: string; label: string; isActive: boolean; tiers: TierRow[] };
+type CategoryRow = { id: string; key: string; label: string; isActive: boolean; tiers: TierRow[] };
 type SettingsRow = {
   whatsappNumber: string;
   address: string;
@@ -674,7 +674,7 @@ function PricingTab({ categories }: { categories: CategoryRow[] }) {
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {cat.tiers.map((tier) => (
-                <TierEditor key={tier.id} tier={tier} onSave={handleUpdate} onDelete={handleDeleteTier} />
+                <TierEditor key={tier.id} categoryKey={cat.key} tier={tier} onSave={handleUpdate} onDelete={handleDeleteTier} />
               ))}
               <AddTierForm categoryId={cat.id} />
             </div>
@@ -771,10 +771,12 @@ function AddTierForm({ categoryId }: { categoryId: string }) {
 
 function TierEditor({
   tier,
+  categoryKey,
   onSave,
   onDelete,
 }: {
   tier: TierRow;
+  categoryKey: string;
   onSave: (id: string, price: number, original: number) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
 }) {
@@ -820,7 +822,7 @@ function TierEditor({
         onBlur={() => onSave(tier.id, price, original)}
         className="w-full rounded-sm border border-neutral-800 bg-neutral-950 px-2 py-1.5 text-sm text-neutral-100"
       />
-      <p className="mt-2 font-mono text-[11px] text-orange-500">ديبوزيت متوقع: {formatEGP(depositFor(price))}</p>
+      <p className="mt-2 font-mono text-[11px] text-orange-500">ديبوزيت متوقع: {formatEGP(depositFor(price,categoryKey))}</p>
     </div>
   );
 }
@@ -1460,7 +1462,7 @@ function ManualBookingForm({
           {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
         <select value={tierHours} onChange={(e) => setTierHours(Number(e.target.value))} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100">
-          {activeCategory?.tiers.map((t) => (
+          {activeCategory?.tiers.filter(t=>t.hours<=24).map((t) => (
             <option key={t.id} value={t.hours}>{t.hours} {hoursLabel(t.hours)} — {formatEGP(t.price)}</option>
           ))}
         </select>
