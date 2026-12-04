@@ -1,3 +1,4 @@
+import {currentCancellationHours} from "../src/lib/cancellation-policy";
 import { randomUUID,randomInt } from "node:crypto";
 import assert from "node:assert/strict";
 import { verifyPreviewEnvironment } from "../src/lib/deployment";
@@ -23,6 +24,7 @@ export async function runStagingPricingQA() {
   assert.equal(identity[0].db,"vock_staging"); assert.equal(identity[0].role,"vock_staging_runtime");
   assert.equal(await prisma.booking.count({where:{date:{gte:new Date("2099-11-09"),lt:new Date("2099-12-02")},status:{not:"cancelled"}}}),0);
   const set = await prisma.set.findFirstOrThrow({where:{isActive:true}});
+  const cancellationHours=await currentCancellationHours(prisma);
   const tiers = await prisma.pricingTier.findMany({where:{category:{isActive:true}},include:{category:true}});
   const base = tiers.find(t=>t.category.key==="location" && t.hours===1);
   assert(base);
@@ -39,7 +41,7 @@ export async function runStagingPricingQA() {
   ]});
   async function attempt(t:typeof base,code?:string,day=nextDay(),extra:Record<string,unknown>={}) {
    assert(t);
-   const input={setId:set.id,categoryId:t.categoryId,tierHours:t.hours,customerName:marker,customerPhone:"010"+String(randomInt(0,100000000)).padStart(8,"0"),customerEmail:randomUUID()+"@example.invalid",date:day,startTime:"12:00",couponCode:code,...extra};
+   const input={setId:set.id,categoryId:t.categoryId,tierHours:t.hours,customerName:marker,customerPhone:"010"+String(randomInt(0,100000000)).padStart(8,"0"),customerEmail:randomUUID()+"@example.invalid",date:day,startTime:"12:00",couponCode:code,expectedCancellationHours:cancellationHours,...extra};
    let error:string|undefined; let noRequest=false;
    try {const res=await createBooking(input); if("error" in res) error=res.error;}
    catch(e){if(e instanceof Error && /outside a request scope/i.test(e.message)) noRequest=true;else throw e;}
