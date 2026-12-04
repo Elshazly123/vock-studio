@@ -579,7 +579,7 @@ export async function cancelManagedBooking(input:unknown){
  try{return await serializable(tx=>cancelBookingInTransaction(tx,v.data,user));}catch{return {error:"تعذر الإلغاء، الحجز والرصيد كما هما"};}
 }
 export async function getCancellationPolicy(){
- await requirePermission("canBookings");return (await prisma.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}})).cancellationHours;
+ const user=await getCurrentUser();if(!user?.isOwner)throw new Error("Not authorized");return (await prisma.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}})).cancellationHours;
 }
 export async function saveCancellationPolicy(value:number){
  const user=await getCurrentUser();if(!user?.isOwner)return {error:"صاحب الحساب فقط يقدر يغير السياسة"};

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import DepositPolicyPanel from "./DepositPolicyPanel";
+import BookingManagementPanel,{CancellationPolicyPanel} from "./BookingManagementPanel";
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { csvCell } from "@/lib/csv";
@@ -200,7 +201,7 @@ export default function AdminDashboard({
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
       {tab === "sets" && <SetsTab sets={initialSets} />}
       {tab === "pricing" && <PricingTab categories={initialCategories} depositPolicy={initialDepositPolicy} />}
-      {tab === "deposit" && (user.isOwner || user.canPricing) && <DepositPolicyPanel policy={initialDepositPolicy} locale={locale} />}
+      {tab === "deposit" && (user.isOwner || user.canPricing) && <><DepositPolicyPanel policy={initialDepositPolicy} locale={locale} />{user.isOwner&&<CancellationPolicyPanel/>}</>}
       {tab === "coupons" && <CouponsTab />}
       {tab === "team" && <TeamTab team={initialTeam} />}
       {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
@@ -213,6 +214,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
   const router = useRouter();
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [showManualForm, setShowManualForm] = useState(false);
+  const [manageId,setManageId]=useState<string|null>(null);
   const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
   async function load(p=page,q=query,st=status){
     setLoading(true);
@@ -368,9 +370,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
                       <button onClick={() => copyRecovery(b.id)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400">
                         نسخ رابط الحجز
                       </button>
-                      {b.status!=="cancelled"&&<button onClick={() => handleDelete(b.id, b.customerName)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-500 hover:border-red-500 hover:text-red-400">
-                        إلغاء الحجز
-                      </button>}
+                      <button onClick={()=>setManageId(b.id)} className="rounded-sm border border-orange-500 px-2.5 py-1 text-xs text-orange-400">{b.status==="cancelled"?"سجل الحجز":"إدارة / تعديل"}</button>
                     </div>
                   </td>
                 </tr>
@@ -381,6 +381,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
       </div>
 
       <div className="mt-4 flex justify-between items-center text-sm"><button className="btn-secondary" disabled={loading||page<=1} onClick={()=>void load(page-1)}>السابق</button><span>{page} / {Math.max(1,Math.ceil(total/50))}</span><button className="btn-secondary" disabled={loading||page*50>=total} onClick={()=>void load(page+1)}>التالي</button></div>
+      {manageId&&<BookingManagementPanel key={manageId} id={manageId} sets={sets} onClose={()=>setManageId(null)} onSaved={()=>{void load();router.refresh();}}/>}
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}

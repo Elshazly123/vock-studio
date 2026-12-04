@@ -5,6 +5,7 @@ import {verifyPreviewEnvironment} from "../src/lib/deployment";
 import {consumeHours,restoreHours,hoursRedemptionInput,redeemHoursInTransaction} from "../src/lib/hours-wallet";
 import {queryBookingPage} from "../src/lib/booking-list";
 import {isHoursPackage} from "../src/lib/types";
+import {editBookingInTransaction,cancelBookingInTransaction} from "../src/lib/booking-management";
 export async function runStagingReleaseQA(){
  if(process.env.VOCK_STAGING_RELEASE_TEST!=="20261204")return;
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2"||process.env.STAGING_DATABASE_HOST!=="ep-gentle-pond-betbuasj.c-9.us-east-2.aws.neon.tech"||process.env.STAGING_DATABASE_NAME!=="vock_staging"||process.env.STAGING_DATABASE_USER!=="vock_staging_runtime")throw Error("Isolated staging only");
@@ -43,10 +44,24 @@ export async function runStagingReleaseQA(){
   assert.equal(await restoreHours(tx,booking,"qa",new Date("2099-12-10")),false);
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,20);
   assert.equal(await tx.hoursEntry.count({where:{walletId:wallet.id}}),5);
+  const fresh=await redeemHoursInTransaction(tx,{...input,date:"2099-12-20",hours:2},"qa");assert("bookingId" in fresh&&fresh.bookingId);
+  const id=fresh.bookingId,actor={id:"qa",isOwner:true},now=new Date("2099-12-17");
+  const edit=async (date:string,hours:number,startTime="16:00",override=false)=>editBookingInTransaction(tx,{id,version:(await tx.booking.findUniqueOrThrow({where:{id}})).updatedAt.toISOString(),setId:set.id,date,startTime,hours,reason:"QA edit",override},actor,now);
+  assert("ok" in await edit("2099-12-21",2));assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,18);
+  assert("ok" in await edit("2099-12-21",3));assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,17);
+  assert("ok" in await edit("2099-12-21",1));assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,19);
+  assert("ok" in await edit("2099-12-21",2));assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,18);
+  assert("error" in await edit("2099-12-12",2));assert("error" in await edit("2100-01-01",2));
+  assert.equal((await tx.booking.findUniqueOrThrow({where:{id}})).date.toISOString().slice(0,10),"2099-12-21");
+  const cancel={id,version:(await tx.booking.findUniqueOrThrow({where:{id}})).updatedAt.toISOString(),reason:"QA cancel",mode:"restore" as const};
+  assert("error" in await cancelBookingInTransaction(tx,cancel,{id:"staff",isOwner:false},now));
+  const cancelled=await cancelBookingInTransaction(tx,cancel,actor,now);assert("ok" in cancelled&&cancelled.restoredHours===2);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,20);
+  const again=await cancelBookingInTransaction(tx,cancel,actor,now);assert("ok" in again&&again.restoredHours===0);
   throw rollback;
  },{timeout:15000});
  }catch(e){if(e!==rollback)throw e;}
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);assert.equal(await prisma.booking.count({where:{customerName:marker}}),0);
- console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
+ console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,atomicReschedule:true,repeatedAdjustments:true,conflictPreservesBooking:true,ownerOverrideOnly:true,cancelRestoresCurrentDuration:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
  }finally{await prisma.$disconnect();}
 }
