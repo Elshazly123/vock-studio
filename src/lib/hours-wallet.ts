@@ -28,6 +28,9 @@ export async function consumeHours(tx:Prisma.TransactionClient,walletId:string,b
  if(changed.count!==1)throw new Error("الرصيد غير كافٍ أو الباقة منتهية");
  await tx.hoursEntry.create({data:{walletId,bookingId,kind:"redeem",hours,actorId}});
 }
+export function canRestoreHours(total:number,remaining:number,hours:number){
+ return [total,remaining,hours].every(Number.isSafeInteger)&&total>=0&&remaining>=0&&hours>0&&remaining<=total&&hours<=total-remaining;
+}
 export async function restoreHours(tx:Prisma.TransactionClient,booking:{id:string;date:Date;startTime:string},actorId:string,now=new Date(),cutoffHours=24,mode:"auto"|"restore"|"retain"="auto"){
  const entry=await tx.hoursEntry.findFirst({where:{bookingId:booking.id,kind:"redeem"}});
  if(!entry||mode==="retain")return false;
@@ -35,7 +38,10 @@ export async function restoreHours(tx:Prisma.TransactionClient,booking:{id:strin
  if(mode==="auto"&&!withinCancellationPolicy(when,now,cutoffHours))return false;
  if(await tx.hoursEntry.findFirst({where:{bookingId:booking.id,kind:"restore"}}))return false;
  const current=await tx.booking.findUniqueOrThrow({where:{id:booking.id},select:{tierHours:true}});
- await tx.hoursWallet.update({where:{id:entry.walletId},data:{remainingHours:{increment:current.tierHours}}});
+ const wallet=await tx.hoursWallet.findUniqueOrThrow({where:{id:entry.walletId},select:{totalHours:true,remainingHours:true}});
+ if(!canRestoreHours(wallet.totalHours,wallet.remainingHours,current.tierHours))throw new Error("استرجاع الساعات يتجاوز إجمالي الباقة؛ راجع سجل الرصيد");
+ const changed=await tx.hoursWallet.updateMany({where:{id:entry.walletId,totalHours:wallet.totalHours,remainingHours:wallet.remainingHours},data:{remainingHours:{increment:current.tierHours}}});
+ if(changed.count!==1)throw new Error("الرصيد اتغير؛ أعد المحاولة");
  await tx.hoursEntry.create({data:{walletId:entry.walletId,bookingId:booking.id,kind:"restore",hours:current.tierHours,actorId}});
  return true;
 }
