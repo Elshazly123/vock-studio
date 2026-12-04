@@ -1,3 +1,4 @@
+import {currentCancellationHours} from "../src/lib/cancellation-policy";
 import assert from "node:assert/strict";
 import { randomUUID,randomInt } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
@@ -22,7 +23,8 @@ export async function runStagingStabilityQA() {
  const tier=await prisma.pricingTier.findFirstOrThrow({where:{hours:1,category:{key:"location",isActive:true}},include:{category:true}});
  assert.equal(sets.length,2);
  const policy=await getDepositPolicy();
- const base={categoryId:tier.categoryId,tierHours:1,customerName:marker,customerPhone:"01000000000",customerEmail:email,startTime:"12:00",expectedPrice:tier.price,expectedDeposit:depositFor(tier.price,"location",policy)};
+ const cancellationHours=await currentCancellationHours(prisma);
+ const base={categoryId:tier.categoryId,tierHours:1,customerName:marker,customerPhone:"01000000000",customerEmail:email,startTime:"12:00",expectedPrice:tier.price,expectedDeposit:depositFor(tier.price,"location",policy),expectedCancellationHours:cancellationHours};
  const input=(i:number,date:string,key=randomUUID())=>({...base,customerPhone:"010"+String(randomInt(0,100000000)).padStart(8,"0"),customerEmail:key+"@example.invalid",setId:sets[i%2].id,date,requestKey:key});
  type Input=ReturnType<typeof input>;
  const elapsed:number[]=[];
@@ -52,7 +54,7 @@ export async function runStagingStabilityQA() {
  } finally {
  try {
  await prisma.booking.deleteMany({where:{customerName:marker,customerEmail:{endsWith:"@example.invalid"}}});
- const left=await prisma.booking.count({where:{customerName:marker,customerEmail:email}});
+ const left=await prisma.booking.count({where:{customerName:marker}});
  console.log("STAGING STABILITY QA CLEANUP:",left);assert.equal(left,0);
  } finally {await prisma.$disconnect();}
  }
