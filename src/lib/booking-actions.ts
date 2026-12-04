@@ -9,6 +9,8 @@ import { quoteCoupon, reserveCoupon, couponHoldExpired } from "@/lib/coupon-usag
 import { canAccessBooking, grantBookingAccess } from "@/lib/booking-access";
 import { assertSigningSecret, verifyAccess } from "@/lib/auth";
 import { normalizeReceipt } from "@/lib/receipt";
+import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit } from "@/lib/public-limits";
+import { operationalEvent, safeFailureCode } from "@/lib/observability";
 import {
   activeBookings, blockedDays, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, overlapsBlockedDay, phone,
   recordId, serializable, studioToday, isFutureBookingSlot, isCapacityConflict,
@@ -35,6 +37,7 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
 export async function validateCoupon(code: string, price: number): Promise<{ error: string } | { discount: number; finalPrice: number }> {
   const parsed = couponCode.safeParse(code);
   if (!parsed.success || !Number.isFinite(price) || price < 0 || price > 1_000_000) return { error: "الكوبون غير صحيح" };
+  if(!await limitIp("coupon-ip",PUBLIC_LIMITS.couponIp))return {error:"محاولات كتير، حاول بعد شوية"};
   return quoteCoupon(prisma, parsed.data, price);
 }
 
@@ -67,6 +70,12 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
       return {error:"الحجز السابق ملغي أو انتهت مهلته. ابدأ حجزًا جديدًا"};
     return {bookingId:old.id};
   };
+  const started=Date.now();
+  const existing=await replay(prisma);
+  if(existing){if("bookingId" in existing)await grantBookingAccess(existing.bookingId);return existing;}
+  if(!await limitIp("booking-ip",PUBLIC_LIMITS.bookingIp)||!await takePublicLimit("booking-phone",data.customerPhone,PUBLIC_LIMITS.bookingPhone)||!await takePublicLimit("booking-email",data.customerEmail.toLowerCase(),PUBLIC_LIMITS.bookingEmail)){
+    operationalEvent("booking.create","rejected",started,"rate_limit");return {error:"محاولات حجز كتير، حاول بعد شوية أو تواصل مع الإدارة"};
+  }
   const result = await serializable(async (tx) => {
     const previous=await replay(tx);
     if(previous)return previous;
@@ -79,6 +88,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
       }),
     ]);
     if (!set || !tier) return { error: "الباقة غير متاحة" };
+    if(!await unverifiedBookingLimit(tx,data.customerPhone,data.customerEmail))return {error:"عندك حجوزات لسه مستنية التحويل أو المراجعة. كملها أو تواصل مع الإدارة."};
     if (!isFutureBookingSlot(date,data.startTime)) return {error:"اختار ميعاد لسه ماعداش"};
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
     if (conflict) return { error: conflict };
@@ -106,8 +116,10 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
     const previous=await replay(prisma);
     if(previous)return previous;
     if(isCapacityConflict(error))return {error:"الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني"};
+    operationalEvent("booking.create","error",started,safeFailureCode(error));
     throw error;
   });
+  operationalEvent("booking.create","bookingId" in result&&result.bookingId?"ok":"rejected",started);
   if ("bookingId" in result && result.bookingId) await grantBookingAccess(result.bookingId);
   return result as { error: string } | { bookingId: string };
 }
@@ -121,6 +133,8 @@ export async function redeemBookingAccess(token: string) {
 
 export async function markTransferSent(bookingId: string, paymentProofUrl: string): Promise<{ error?: string; ok?: boolean }> {
   if (!await canAccessBooking(bookingId)) return { error: "الحجز غير موجود" };
+  const started=Date.now();
+  if(!await limitIp("proof-ip",PUBLIC_LIMITS.proofIp)||!await takePublicLimit("proof-booking",bookingId,PUBLIC_LIMITS.proofBooking))return {error:"محاولات إرسال كتير، حاول بعد شوية"};
   const proof = await normalizeReceipt(paymentProofUrl);
   if (!proof) return { error: "ارفع صورة صحيحة بصيغة JPEG أو PNG أو WebP، بحد أقصى 512 كيلوبايت" };
   return serializable(async (tx) => {
@@ -141,7 +155,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
       data: { status: "pending_verification", paymentProofUrl: "data:image/jpeg;base64," + proof.toString("base64") },
     });
     return { ok: true };
-  }).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};throw error;});
+  }).then(result=>{operationalEvent("booking.proof",result.ok?"ok":"rejected",started);return result;}).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));throw error;});
 }
 
 const waitlistInput = z.object({ setId: recordId, date: day, customerName: z.string().trim().min(1).max(150), customerPhone: phone });
@@ -153,6 +167,10 @@ export async function joinWaitlist(input: z.input<typeof waitlistInput>) {
   if (!await prisma.set.findFirst({ where: { id: details.setId, isActive: true }, select: { id: true } })) {
     return { error: "بيانات غير صحيحة" };
   }
-  await prisma.waitlistEntry.create({ data: { ...details, date: dateRange(date).gte } });
-  return { ok: true };
+  if(!await limitIp("waitlist-ip",PUBLIC_LIMITS.waitlistIp)||!await takePublicLimit("waitlist-phone",details.customerPhone,PUBLIC_LIMITS.waitlistPhone))return {error:"محاولات كتير، حاول بعد شوية"};
+  return serializable(async tx=>{
+    const dayStart=dateRange(date).gte;
+    if(await tx.waitlistEntry.findFirst({where:{setId:details.setId,customerPhone:details.customerPhone,date:dayStart},select:{id:true}}))return {ok:true};
+    await tx.waitlistEntry.create({data:{...details,date:dayStart}});return {ok:true};
+  });
 }

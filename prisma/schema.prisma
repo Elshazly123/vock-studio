@@ -87,6 +87,8 @@ model Booking {
   @@index([date, status])
   @@index([couponCode, status, createdAt])
   @@index([status, date])
+  @@index([customerPhone, status, createdAt])
+  @@index([customerEmail, status, createdAt])
 }
 
 // الفريق: صاحب الحساب + المديرين/الموديريتورز اللي بيتضافوا من لوحة التحكم
@@ -271,4 +273,11 @@ model BookingAudit {
   previousStatus String?
   createdAt DateTime @default(now())
   @@index([bookingId,createdAt])
+}
+
+model PublicRateLimit {
+ id String @id
+ hits Int
+ expiresAt DateTime
+ @@index([expiresAt])
 }
