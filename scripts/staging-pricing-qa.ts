@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID,randomInt } from "node:crypto";
 import assert from "node:assert/strict";
 import { verifyPreviewEnvironment } from "../src/lib/deployment";
 import { prisma } from "../src/lib/prisma";
@@ -39,7 +39,7 @@ export async function runStagingPricingQA() {
   ]});
   async function attempt(t:typeof base,code?:string,day=nextDay(),extra:Record<string,unknown>={}) {
    assert(t);
-   const input={setId:set.id,categoryId:t.categoryId,tierHours:t.hours,customerName:marker,customerPhone:"01000000000",customerEmail:marker.toLowerCase()+"@example.invalid",date:day,startTime:"12:00",couponCode:code,...extra};
+   const input={setId:set.id,categoryId:t.categoryId,tierHours:t.hours,customerName:marker,customerPhone:"010"+String(randomInt(0,100000000)).padStart(8,"0"),customerEmail:randomUUID()+"@example.invalid",date:day,startTime:"12:00",couponCode:code,...extra};
    let error:string|undefined; let noRequest=false;
    try {const res=await createBooking(input); if("error" in res) error=res.error;}
    catch(e){if(e instanceof Error && /outside a request scope/i.test(e.message)) noRequest=true;else throw e;}
@@ -89,7 +89,7 @@ export async function runStagingPricingQA() {
   console.log("STAGING PRICING QA:",JSON.stringify(report));
  } finally {
   try {
-   await prisma.booking.deleteMany({where:{customerName:marker,customerEmail:marker.toLowerCase()+"@example.invalid"}});
+   await prisma.booking.deleteMany({where:{customerName:marker,customerEmail:{endsWith:"@example.invalid"}}});
    await prisma.coupon.deleteMany({where:{code:{in:codes}}});
    const left=await prisma.booking.count({where:{customerName:marker}})+await prisma.coupon.count({where:{code:{in:codes}}});
    console.log("STAGING PRICING QA CLEANUP:",left);

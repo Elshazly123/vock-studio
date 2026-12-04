@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID,randomInt } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
 import { createBooking, getAvailableSlots } from "../src/lib/booking-actions";
 import { verifyPreviewEnvironment } from "../src/lib/deployment";
@@ -23,7 +23,7 @@ export async function runStagingStabilityQA() {
  assert.equal(sets.length,2);
  const policy=await getDepositPolicy();
  const base={categoryId:tier.categoryId,tierHours:1,customerName:marker,customerPhone:"01000000000",customerEmail:email,startTime:"12:00",expectedPrice:tier.price,expectedDeposit:depositFor(tier.price,"location",policy)};
- const input=(i:number,date:string,key=randomUUID())=>({...base,setId:sets[i%2].id,date,requestKey:key});
+ const input=(i:number,date:string,key=randomUUID())=>({...base,customerPhone:"010"+String(randomInt(0,100000000)).padStart(8,"0"),customerEmail:key+"@example.invalid",setId:sets[i%2].id,date,requestKey:key});
  type Input=ReturnType<typeof input>;
  const elapsed:number[]=[];
  async function attempt(v:Input){
@@ -51,7 +51,7 @@ export async function runStagingStabilityQA() {
  console.log("STAGING STABILITY QA:",JSON.stringify({sameSlotRequests:10,accepted:1,rejected:9,distinctSlots:6,duplicateRequests:3,duplicateRows:1,changedReplayRejected:true,availabilityReads:12,medianMs:sorted[Math.floor(sorted.length/2)],maxMs:sorted[sorted.length-1]}));
  } finally {
  try {
- await prisma.booking.deleteMany({where:{customerName:marker,customerEmail:email}});
+ await prisma.booking.deleteMany({where:{customerName:marker,customerEmail:{endsWith:"@example.invalid"}}});
  const left=await prisma.booking.count({where:{customerName:marker,customerEmail:email}});
  console.log("STAGING STABILITY QA CLEANUP:",left);assert.equal(left,0);
  } finally {await prisma.$disconnect();}
