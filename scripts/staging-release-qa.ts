@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {prisma} from "../src/lib/prisma";
 import {verifyPreviewEnvironment} from "../src/lib/deployment";
-import {consumeHours,restoreHours} from "../src/lib/hours-wallet";
+import {consumeHours,restoreHours,hoursRedemptionInput,redeemHoursInTransaction} from "../src/lib/hours-wallet";
 import {queryBookingPage} from "../src/lib/booking-list";
 import {isHoursPackage} from "../src/lib/types";
 export async function runStagingReleaseQA(){
@@ -23,19 +23,30 @@ export async function runStagingReleaseQA(){
   const cat=await tx.pricingCategory.findFirstOrThrow({where:{key:"location"}});
   const wallet=await tx.hoursWallet.create({data:{customerName:marker,customerPhone:"01000000000",customerEmail:marker+"@example.invalid",totalHours:20,remainingHours:20,paidAmount:7000,expiresAt:new Date("2099-12-31"),createdBy:"qa"}});
   await tx.hoursEntry.create({data:{walletId:wallet.id,kind:"purchase",hours:20,actorId:"qa"}});
-  const booking=await tx.booking.create({data:{setId:set.id,categoryId:cat.id,customerName:marker,customerPhone:"01000000000",customerEmail:marker+"@example.invalid",tierHours:4,date:new Date("2099-12-12"),startTime:"12:00",price:0,depositAmount:0,status:"confirmed"}});
-  await consumeHours(tx,wallet.id,booking.id,4,booking.date,booking.startTime,"qa");
+  const input=hoursRedemptionInput.parse({walletId:wallet.id,setId:set.id,date:"2099-12-12",startTime:"16:00",hours:4});
+  const result=await redeemHoursInTransaction(tx,input,"qa");
+  assert("bookingId" in result&&result.bookingId);
+  const booking=await tx.booking.findUniqueOrThrow({where:{id:result.bookingId}});
+  assert.equal(booking.status,"confirmed");assert.equal(booking.price,0);assert.equal(booking.startTime,"16:00");
+  assert.equal(await tx.bookingAudit.count({where:{bookingId:booking.id,event:"booking.hours_redeemed"}}),1);
+  const duplicate=await redeemHoursInTransaction(tx,input,"qa");assert("error" in duplicate);
+  const insufficient=await redeemHoursInTransaction(tx,{...input,date:"2099-12-13",hours:12},"qa");assert("bookingId" in insufficient&&insufficient.bookingId);
+  const beyond=await redeemHoursInTransaction(tx,{...input,date:"2099-12-14",hours:5},"qa");assert("error" in beyond);
+  // Use a separate rolled-back transaction fixture for the remaining restoration checks.
+  const extra=await tx.booking.findUniqueOrThrow({where:{id:insufficient.bookingId}});
+  assert(await restoreHours(tx,extra,"qa",new Date("2099-12-10")));
+
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,16);
   await assert.rejects(()=>consumeHours(tx,wallet.id,booking.id,17,booking.date,booking.startTime,"qa"));
   assert.equal(await restoreHours(tx,booking,"qa",new Date("2099-12-12T09:00:00Z")),false);
   assert.equal(await restoreHours(tx,booking,"qa",new Date("2099-12-10")),true);
   assert.equal(await restoreHours(tx,booking,"qa",new Date("2099-12-10")),false);
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,20);
-  assert.equal(await tx.hoursEntry.count({where:{walletId:wallet.id}}),3);
+  assert.equal(await tx.hoursEntry.count({where:{walletId:wallet.id}}),5);
   throw rollback;
  },{timeout:15000});
  }catch(e){if(e!==rollback)throw e;}
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);assert.equal(await prisma.booking.count({where:{customerName:marker}}),0);
- console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
+ console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
  }finally{await prisma.$disconnect();}
 }

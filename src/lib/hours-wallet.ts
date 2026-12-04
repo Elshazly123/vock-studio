@@ -1,5 +1,25 @@
 import type { Prisma } from "@prisma/client";
 import { fromZonedTime } from "date-fns-tz";
+import { z } from "zod";
+import { recordId,day,time,isFutureBookingSlot,bookingConflict,dateRange } from "./booking-rules";
+
+export const hoursRedemptionInput=z.object({walletId:recordId,setId:recordId,date:day,startTime:time,hours:z.number().int().min(1).max(12)});
+export async function redeemHoursInTransaction(tx:Prisma.TransactionClient,v:z.infer<typeof hoursRedemptionInput>,actorId:string){
+ if(!isFutureBookingSlot(v.date,v.startTime))return {error:"اختار موعدًا مستقبليًا"};
+ const wallet=await tx.hoursWallet.findUnique({where:{id:v.walletId}});
+ const cat=await tx.pricingCategory.findFirst({where:{key:"location",isActive:true},select:{id:true}});
+ if(!wallet||!cat||!await tx.set.findFirst({where:{id:v.setId,isActive:true},select:{id:true}}))return {error:"الرصيد أو اللوكيشن غير متاح"};
+ if(wallet.remainingHours<v.hours)return {error:"عدد الساعات أكبر من الرصيد المتبقي"};
+ const date=dateRange(v.date).gte;
+ const ends=new Date(fromZonedTime(v.date+"T"+v.startTime+":00","Africa/Cairo").getTime()+v.hours*3600000);
+ if(ends>wallet.expiresAt)return {error:"موعد الجلسة يتجاوز صلاحية الباقة"};
+ const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours);if(conflict)return {error:conflict};
+ const booking=await tx.booking.create({data:{setId:v.setId,categoryId:cat.id,tierHours:v.hours,customerName:wallet.customerName,customerPhone:wallet.customerPhone,customerEmail:wallet.customerEmail,date,startTime:v.startTime,price:0,depositAmount:0,status:"confirmed",notes:"جلسة من رصيد ساعات مدفوع"},select:{id:true}});
+ await consumeHours(tx,wallet.id,booking.id,v.hours,date,v.startTime,actorId);
+ await tx.bookingAudit.create({data:{bookingId:booking.id,actorId,event:"booking.hours_redeemed"}});
+ return {ok:true,bookingId:booking.id};
+}
+
 export async function consumeHours(tx:Prisma.TransactionClient,walletId:string,bookingId:string,hours:number,date:Date,startTime:string,actorId:string){
  const when=fromZonedTime(date.toISOString().slice(0,10)+"T"+startTime+":00","Africa/Cairo");
  const ends=new Date(when.getTime()+hours*3600000);

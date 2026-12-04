@@ -13,7 +13,7 @@ import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types"
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath } from "next/cache";
 import {queryBookingPage} from "./booking-list";
-import { consumeHours,restoreHours } from "./hours-wallet";
+import { hoursRedemptionInput,redeemHoursInTransaction,restoreHours } from "./hours-wallet";
 import { fromZonedTime } from "date-fns-tz";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
 
@@ -544,21 +544,15 @@ export async function purchaseHoursWallet(input:{customerName:string;customerPho
   return {ok:true};
  });
 }
-export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number}){
+export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number}):Promise<{ok?:boolean;error?:string;bookingId?:string}>{
  const user=await requirePermission("canBookings");
- const v=z.object({walletId:recordId,setId:recordId,date:day,startTime:z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),hours:z.number().int().min(1).max(12)}).parse(input);
- if(!isFutureBookingSlot(v.date,v.startTime))return {error:"اختار موعدًا مستقبليًا"};
- try{return await serializable(async tx=>{
-  const wallet=await tx.hoursWallet.findUnique({where:{id:v.walletId}});
-  const cat=await tx.pricingCategory.findFirst({where:{key:"location",isActive:true},select:{id:true}});
-  if(!wallet||!cat||!await tx.set.findFirst({where:{id:v.setId,isActive:true},select:{id:true}}))return {error:"الرصيد أو اللوكيشن غير متاح"};
-  const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours);if(conflict)return {error:conflict};
-  const date=dateRange(v.date).gte;
-  const booking=await tx.booking.create({data:{setId:v.setId,categoryId:cat.id,tierHours:v.hours,customerName:wallet.customerName,customerPhone:wallet.customerPhone,customerEmail:wallet.customerEmail,date,startTime:v.startTime,price:0,depositAmount:0,status:"confirmed",notes:"جلسة من رصيد ساعات مدفوع"},select:{id:true}});
-  await consumeHours(tx,wallet.id,booking.id,v.hours,date,v.startTime,user.id);
-  await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.hours_redeemed"}});
-  return {ok:true};
- });}catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};return {error:"تعذر استخدام الرصيد. راجع الرصيد والصلاحية والموعد."};}
+ const parsed=hoursRedemptionInput.safeParse(input);
+ if(!parsed.success){
+  const field=parsed.error.issues[0]?.path[0];
+  return {error:field==="startTime"?"اختار وقتًا صحيحًا بصيغة الساعة والدقيقة":field==="date"?"اختار تاريخًا صحيحًا":field==="hours"?"مدة الجلسة لازم تكون من ساعة إلى 12 ساعة":"اختار رصيدًا ولوكيشن صالحين"};
+ }
+ try{return await serializable(tx=>redeemHoursInTransaction(tx,parsed.data,user.id));}
+ catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};return {error:"تعذر حفظ الحجز. لم يتم خصم أي ساعات؛ حاول مرة أخرى."};}
 }
 
 export async function loadBookingPage(page:number,search:string,status:string){
