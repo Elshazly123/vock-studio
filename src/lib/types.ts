@@ -158,11 +158,13 @@ export function toWhatsappLink(localNumber: string, message?: string): string {
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 
-export function cancellationPolicy(locale: Locale): string {
+export function cancellationPolicy(locale: Locale, hours=24): string {
   if (locale === "en") {
-    return "If you cancel or reschedule 24 hours or more before your session, we'll refund the full deposit. Cancelling less than 24 hours before is non-refundable.";
+    const notice=hours===0?"before your session starts":`at least ${hours} hours before your session`;
+    return `Cancel ${notice} to be eligible for a refund of the deposit actually paid. Late cancellations are non-refundable. Rescheduling within the notice period keeps payments towards the new booking. Refunds are handled by studio management.`;
   }
-  return "لو حبيت تلغي أو تأجل الحجز قبل الميعاد بـ 24 ساعة أو أكتر، بنرجعلك الديبوزيت كامل. الإلغاء في أقل من 24 ساعة من الميعاد، الديبوزيت مش قابل للاسترداد.";
+  const notice=hours===0?"قبل بداية الجلسة":`قبل الجلسة بـ ${hours} ساعة على الأقل`;
+  return `الإلغاء ${notice} يتيح استرداد العربون المدفوع فعليًا. بعد انتهاء المهلة العربون غير قابل للاسترداد. التأجيل خلال المهلة ينقل المدفوعات للحجز الجديد، والاسترداد عن طريق إدارة الاستوديو.`;
 }
 
 export function isHoursPackage(categoryKey:string,hours:number){return categoryKey==="location"&&hours>=20;}

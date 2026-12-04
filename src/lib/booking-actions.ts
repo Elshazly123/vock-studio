@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DAILY_SLOTS, depositFor, isHoursPackage } from "@/lib/types";
 import { getDepositPolicy } from "@/lib/deposit-policy";
+import {currentCancellationHours,matchesCancellationQuote} from "@/lib/cancellation-policy";
 import { quoteCoupon, reserveCoupon, couponHoldExpired } from "@/lib/coupon-usage";
 import { canAccessBooking, grantBookingAccess } from "@/lib/booking-access";
 import { assertSigningSecret, verifyAccess } from "@/lib/auth";
@@ -51,7 +52,7 @@ export async function validateBookingCoupon(code: string, categoryId: string, ho
 export async function createBooking(input: BookingInput): Promise<{ error: string } | { bookingId: string }> {
   const parsed = customerBooking.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة" };
-  const { date, couponCode: code, expectedPrice, expectedDeposit, requestKey, ...data } = parsed.data;
+  const { date, couponCode: code, expectedPrice, expectedDeposit, expectedCancellationHours, requestKey, ...data } = parsed.data;
 
   assertSigningSecret();
   const replay = async (tx: Prisma.TransactionClient): Promise<{bookingId:string}|{error:string}|null> => {
@@ -62,7 +63,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
       old.date.toISOString().slice(0,10)!==date||old.startTime!==data.startTime||
       old.customerName!==data.customerName||old.customerPhone!==data.customerPhone||old.customerEmail!==data.customerEmail||
       (old.notes??"")!==(data.notes??"")||(old.couponCode??"")!==(code??"")||
-      (expectedPrice!==undefined&&old.price!==expectedPrice)||(expectedDeposit!==undefined&&old.depositAmount!==expectedDeposit))
+      (expectedPrice!==undefined&&old.price!==expectedPrice)||(expectedDeposit!==undefined&&old.depositAmount!==expectedDeposit)||!matchesCancellationQuote(expectedCancellationHours,old.cancellationHours))
       return {error:"الطلب اتغير. ابدأ حجزًا جديدًا"};
     if(old.status==="cancelled"||(old.status==="pending_deposit"&&Date.now()-old.createdAt.getTime()>=7200000))
       return {error:"الحجز السابق ملغي أو انتهت مهلته. ابدأ حجزًا جديدًا"};
@@ -104,7 +105,9 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
 
     const quote = code ? await quoteCoupon(tx, code, tier.price) : { discount: 0, finalPrice: tier.price };
     if ("error" in quote) return { error: quote.error };
-    const deposit = depositFor(quote.finalPrice, tier.category.key,await getDepositPolicy(tx));
+    const [depositPolicy,cancellationHours]=await Promise.all([getDepositPolicy(tx),currentCancellationHours(tx)]);
+    const deposit = depositFor(quote.finalPrice, tier.category.key,depositPolicy);
+    if(!matchesCancellationQuote(expectedCancellationHours,cancellationHours))return {error:"سياسة الإلغاء اتغيرت. حدّث الصفحة وراجع الشروط قبل الحجز."};
     if ((expectedPrice !== undefined && expectedPrice !== quote.finalPrice) || (expectedDeposit !== undefined && expectedDeposit !== deposit))
       return { error: "السعر أو العربون اتغير، راجع الباقة والكوبون قبل تأكيد الحجز" };
     if (code) {
@@ -114,7 +117,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
     const booking = await tx.booking.create({
       data: {
         ...data, requestKey, date: dateRange(date).gte, price: quote.finalPrice,
-        depositAmount: deposit,
+        depositAmount: deposit,cancellationHours,
         status: quote.finalPrice === 0 ? "pending_verification" : "pending_deposit",
         discountAmount: quote.discount, couponCode: code,
       },

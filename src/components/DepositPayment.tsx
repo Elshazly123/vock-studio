@@ -53,6 +53,7 @@ export default function DepositPayment({
   startTime,
   durationHours,
   depositAmount,
+  cancellationHours,
   customerName,
   initialStatus,
   transferNumber,
@@ -66,6 +67,7 @@ export default function DepositPayment({
   startTime: string;
   durationHours: number;
   depositAmount: number;
+  cancellationHours:number;
   customerName: string;
   initialStatus: string;
   transferNumber: string;
@@ -193,7 +195,7 @@ export default function DepositPayment({
         {loading ? s.marking : s.mark_sent}
       </button>
       <p className="mt-3 font-mono text-[10px] text-neutral-600">{s.manual_review_note}</p>
-      <p className="mt-2 text-[11px] text-neutral-500">{cancellationPolicy(locale)}</p>
+      <p className="mt-2 text-[11px] text-neutral-500">{cancellationPolicy(locale,cancellationHours)}</p>
     </div>
   );
 }

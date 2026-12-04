@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import {currentCancellationHours,withinCancellationPolicy} from "./cancellation-policy";
 import { fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
 import { recordId,day,time,isFutureBookingSlot,bookingConflict,dateRange } from "./booking-rules";
@@ -14,7 +15,7 @@ export async function redeemHoursInTransaction(tx:Prisma.TransactionClient,v:z.i
  const ends=new Date(fromZonedTime(v.date+"T"+v.startTime+":00","Africa/Cairo").getTime()+v.hours*3600000);
  if(ends>wallet.expiresAt)return {error:"موعد الجلسة يتجاوز صلاحية الباقة"};
  const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours);if(conflict)return {error:conflict};
- const booking=await tx.booking.create({data:{setId:v.setId,categoryId:cat.id,tierHours:v.hours,customerName:wallet.customerName,customerPhone:wallet.customerPhone,customerEmail:wallet.customerEmail,date,startTime:v.startTime,price:0,depositAmount:0,status:"confirmed",notes:"جلسة من رصيد ساعات مدفوع"},select:{id:true}});
+ const booking=await tx.booking.create({data:{setId:v.setId,categoryId:cat.id,tierHours:v.hours,customerName:wallet.customerName,customerPhone:wallet.customerPhone,customerEmail:wallet.customerEmail,date,startTime:v.startTime,price:0,depositAmount:0,cancellationHours:await currentCancellationHours(tx),status:"confirmed",notes:"جلسة من رصيد ساعات مدفوع"},select:{id:true}});
  await consumeHours(tx,wallet.id,booking.id,v.hours,date,v.startTime,actorId);
  await tx.bookingAudit.create({data:{bookingId:booking.id,actorId,event:"booking.hours_redeemed"}});
  return {ok:true,bookingId:booking.id};
@@ -31,7 +32,7 @@ export async function restoreHours(tx:Prisma.TransactionClient,booking:{id:strin
  const entry=await tx.hoursEntry.findFirst({where:{bookingId:booking.id,kind:"redeem"}});
  if(!entry||mode==="retain")return false;
  const when=fromZonedTime(booking.date.toISOString().slice(0,10)+"T"+booking.startTime+":00","Africa/Cairo");
- if(mode==="auto"&&when.getTime()-now.getTime()<cutoffHours*3600000)return false;
+ if(mode==="auto"&&!withinCancellationPolicy(when,now,cutoffHours))return false;
  if(await tx.hoursEntry.findFirst({where:{bookingId:booking.id,kind:"restore"}}))return false;
  const current=await tx.booking.findUniqueOrThrow({where:{id:booking.id},select:{tierHours:true}});
  await tx.hoursWallet.update({where:{id:entry.walletId},data:{remainingHours:{increment:current.tierHours}}});

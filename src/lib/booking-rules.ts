@@ -30,6 +30,7 @@ export const customerBooking = bookingFields.extend({
   requestKey: z.string().uuid().optional(),
   expectedPrice: z.number().finite().min(0).max(1_000_000).optional(),
   expectedDeposit: z.number().finite().min(0).max(1_000_000).optional(),
+  expectedCancellationHours:z.number().int().min(0).max(168).optional(),
 });
 
 export const studioToday = () => formatInTimeZone(new Date(), "Africa/Cairo", "yyyy-MM-dd");

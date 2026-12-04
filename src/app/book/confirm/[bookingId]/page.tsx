@@ -12,7 +12,7 @@ export default async function ConfirmBookingPage({ params }: { params: Promise<{
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     select: {
-      id: true, date: true, customerName: true, tierHours: true, startTime: true, depositAmount: true, status: true,
+      id: true, date: true, customerName: true, tierHours: true, startTime: true, depositAmount: true, cancellationHours:true, status: true,
       set: { select: { name: true, nameEn: true } }, category: { select: { label: true, labelEn: true } },
     },
   });
@@ -33,7 +33,7 @@ export default async function ConfirmBookingPage({ params }: { params: Promise<{
         date={booking.date.toISOString().slice(0, 10)}
         startTime={booking.startTime}
         durationHours={booking.tierHours}
-        depositAmount={booking.depositAmount}
+        depositAmount={booking.depositAmount} cancellationHours={booking.cancellationHours}
         customerName={booking.customerName}
         initialStatus={booking.status}
         transferNumber={settings.transferNumber}

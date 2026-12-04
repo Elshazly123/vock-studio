@@ -19,6 +19,7 @@ export default function BookingWizard({
   setName,
   categories,
   depositPolicy,
+  cancellationHours,
   preselected,
   locale,
 }: {
@@ -26,6 +27,7 @@ export default function BookingWizard({
   setName: string;
   categories: PricingCategoryData[];
   depositPolicy: DepositPolicyData;
+  cancellationHours:number;
   preselected?: { categoryId: string; hours: number };
   locale: Locale;
 }) {
@@ -129,7 +131,7 @@ export default function BookingWizard({
   }
 
   async function handleSubmit() {
-    if (!pkg || !time || inFlight.current) return;
+    if (!pkg || !time || !agreed || inFlight.current) return;
     inFlight.current=true;
     setSubmitting(true);
     setError(null);
@@ -144,6 +146,7 @@ export default function BookingWizard({
       couponCode: couponApplied ? couponApplied.code : undefined,
       expectedPrice: couponApplied?.finalPrice ?? pkg.price,
       expectedDeposit: couponApplied?.depositAmount ?? pkg.deposit,
+      expectedCancellationHours:cancellationHours,
       ...form,
     };
     const signature=JSON.stringify(input);
@@ -359,7 +362,7 @@ export default function BookingWizard({
 
           <label className="mt-4 flex items-start gap-2 text-xs text-neutral-400">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
-            <span>{cancellationPolicy(locale)}</span>
+            <span>{cancellationPolicy(locale,cancellationHours)}</span>
           </label>
 
           {error && <p className="mt-3 text-sm text-red-400">{error}</p>}

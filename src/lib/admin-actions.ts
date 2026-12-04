@@ -10,6 +10,7 @@ import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, s
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
 import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types";
+import {currentCancellationHours} from "./cancellation-policy";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath } from "next/cache";
 import {queryBookingPage} from "./booking-list";
@@ -106,12 +107,11 @@ export async function deleteBooking(bookingId: string) {
   const user=await requirePermission("canBookings");
   const id=recordId.parse(bookingId);
   return serializable(async tx=>{
-    const old=await tx.booking.findUnique({where:{id},select:{id:true,status:true,date:true,startTime:true}});
+    const old=await tx.booking.findUnique({where:{id},select:{id:true,status:true,date:true,startTime:true,cancellationHours:true}});
     if(!old)return {error:"الحجز غير موجود"};
     if(old.status==="cancelled")return {ok:true};
     await tx.booking.update({where:{id},data:{status:"cancelled"}});
-    const policy=await tx.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}});
-    await restoreHours(tx,old,user.id,new Date(),policy.cancellationHours);
+    await restoreHours(tx,old,user.id,new Date(),old.cancellationHours);
     await tx.bookingAudit.create({data:{bookingId:id,actorId:user.id,event:"booking.cancelled",previousStatus:old.status}});
     return {ok:true};
   });
@@ -134,7 +134,7 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
     const booking=await tx.booking.create({
       data: {
         ...data, date: dateRange(date).gte, price: tier.price,
-        depositAmount: depositFor(tier.price,tier.category.key,await getDepositPolicy(tx)), status: "confirmed",
+        depositAmount: depositFor(tier.price,tier.category.key,await getDepositPolicy(tx)), cancellationHours:await currentCancellationHours(tx),status: "confirmed",
       },select:{id:true},
     });
     await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual"}});
@@ -566,11 +566,11 @@ export async function loadBookingPage(page:number,search:string,status:string){
 
 export async function getBookingManagement(id:string){
  const user=await requirePermission("canBookings");recordId.parse(id);
- const b=await prisma.booking.findUnique({where:{id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,price:true,discountAmount:true,depositAmount:true,categoryId:true}});
+ const b=await prisma.booking.findUnique({where:{id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,price:true,discountAmount:true,depositAmount:true,categoryId:true,cancellationHours:true}});
  if(!b)return null;
- const [entry,policy,history]=await Promise.all([prisma.hoursEntry.findFirst({where:{bookingId:id,kind:"redeem"},select:{wallet:{select:{remainingHours:true,totalHours:true,expiresAt:true}}}}),prisma.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}}),prisma.bookingAudit.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,event:true,actorId:true,details:true,createdAt:true}})]);
+ const [entry,history]=await Promise.all([prisma.hoursEntry.findFirst({where:{bookingId:id,kind:"redeem"},select:{wallet:{select:{remainingHours:true,totalHours:true,expiresAt:true}}}}),prisma.bookingAudit.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,event:true,actorId:true,details:true,createdAt:true}})]);
  const [totals,tiers,payments]=await Promise.all([paymentTotals(prisma,id),prisma.pricingTier.findMany({where:{categoryId:b.categoryId,category:{isActive:true}},select:{hours:true,price:true,category:{select:{key:true}}},orderBy:{hours:"asc"}}),user.isOwner?prisma.bookingPayment.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,kind:true,amountCents:true,method:true,reason:true,createdAt:true}}):[]]);
- return {...b,totals,tiers:tiers.filter(t=>!isHoursPackage(t.category.key,t.hours)).map(({hours,price})=>({hours,price})),payments:payments.map(p=>({...p,createdAt:p.createdAt.toISOString()})),date:b.date.toISOString().slice(0,10),updatedAt:b.updatedAt.toISOString(),wallet:entry?{...entry.wallet,expiresAt:entry.wallet.expiresAt.toISOString()}:null,cutoff:policy.cancellationHours,isOwner:user.isOwner,history:history.map(h=>({...h,createdAt:h.createdAt.toISOString()}))};
+ return {...b,totals,tiers:tiers.filter(t=>!isHoursPackage(t.category.key,t.hours)).map(({hours,price})=>({hours,price})),payments:payments.map(p=>({...p,createdAt:p.createdAt.toISOString()})),date:b.date.toISOString().slice(0,10),updatedAt:b.updatedAt.toISOString(),wallet:entry?{...entry.wallet,expiresAt:entry.wallet.expiresAt.toISOString()}:null,cutoff:b.cancellationHours,isOwner:user.isOwner,history:history.map(h=>({...h,createdAt:h.createdAt.toISOString()}))};
 }
 export async function editBooking(input:unknown){
  const user=await requirePermission("canBookings");const v=editBookingInput.safeParse(input);if(!v.success)return {error:"راجع الموعد والمدة واكتب سبب التعديل"};
@@ -587,6 +587,7 @@ export async function saveCancellationPolicy(value:number){
  const user=await getCurrentUser();if(!user?.isOwner)return {error:"صاحب الحساب فقط يقدر يغير السياسة"};
  const p=z.number().int().min(0).max(168).safeParse(value);if(!p.success)return {error:"ادخل عدد ساعات من صفر إلى 168"};
  await serializable(async tx=>{await tx.depositPolicy.update({where:{id:"main"},data:{cancellationHours:p.data}});await tx.accountAudit.create({data:{actorId:user.id,event:"booking.cancellation_policy_updated"}});});
+ revalidatePath("/book/[setSlug]","page");
  return {ok:true};
 }
 

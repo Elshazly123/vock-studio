@@ -69,6 +69,7 @@ model Booking {
   startTime     String
   price         Float
   depositAmount Float
+  cancellationHours Int @default(24)
   status        String   @default("pending_deposit")
   // pending_deposit -> pending_verification -> confirmed | cancelled
   paymentProofUrl String?
