@@ -206,6 +206,7 @@ export default function BookingWizard({
           />
 
           <p className="mb-2 mt-5 text-sm text-neutral-400">{s.available_times}</p>
+          <p className="mb-3 text-xs text-neutral-400">{locale === "ar" ? "لخصوصيتك، الاستوديو بيستقبل حجز واحد فقط في نفس الفترة، حتى لو اللوكيشن مختلف." : "For your privacy, the entire studio accepts only one booking at a time, regardless of the selected set."}</p>
           {loadingSlots ? (
             <p className="text-sm text-neutral-500">{s.loading_times}</p>
           ) : availableSlots.every((slot) => !slot.available) ? (

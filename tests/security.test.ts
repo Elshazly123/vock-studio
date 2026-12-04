@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
 import { signAccess, verifyAccess } from "../src/lib/auth";
-import { day, overlaps, overlapsBlockedDay } from "../src/lib/booking-rules";
+import { activeBookings, bookingConflict, day, overlaps, overlapsBlockedDay } from "../src/lib/booking-rules";
+import type { Prisma } from "@prisma/client";
 import { csvCell } from "../src/lib/csv";
 import { normalizeReceipt } from "../src/lib/receipt";
 
@@ -55,4 +56,22 @@ test("calendar validation and overlaps preserve adjacent and overnight slots", (
   assert(overlaps("01:00", 2, { startTime: "22:00", tierHours: 4, dayOffset: -1 }));
   assert(overlapsBlockedDay("22:00", 4, { today: false, tomorrow: true }));
   assert(!overlapsBlockedDay("22:00", 2, { today: false, tomorrow: true }));
+});
+
+test("studio-wide availability and conflict checks include other sets and preserve adjacent slots", async () => {
+  const existing = { id: "booking-a", setId: "white", date: new Date("2027-01-02T00:00:00Z"), startTime: "12:00", tierHours: 2 };
+  const queries: unknown[] = [];
+  const tx = {
+    booking: { findMany: async (args: { where: { setId?: string; id?: { not: string } } }) => {
+      queries.push(args.where);
+      return (!args.where.setId || args.where.setId === existing.setId) && args.where.id?.not !== existing.id ? [existing] : [];
+    }},
+    blockedSlot: { findMany: async () => [] },
+  } as unknown as Prisma.TransactionClient;
+  assert.equal((await activeBookings(tx, "2027-01-02")).length, 1);
+  assert(await bookingConflict(tx, "green", "2027-01-02", "12:00", 1));
+  assert(await bookingConflict(tx, "green", "2027-01-02", "11:00", 2));
+  assert.equal(await bookingConflict(tx, "green", "2027-01-02", "14:00", 1), null);
+  assert.equal(await bookingConflict(tx, "white", "2027-01-02", "12:00", 2, existing.id), null);
+  for (const where of queries) assert(!Object.prototype.hasOwnProperty.call(where, "setId"));
 });

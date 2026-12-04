@@ -51,11 +51,13 @@ export async function serializable<T>(work: (tx: Prisma.TransactionClient) => Pr
 
 const dayMs = 86_400_000;
 
-export async function activeBookings(tx: Prisma.TransactionClient, setId: string, value: string, except?: string) {
+// VOCK has a single shared booking capacity, regardless of the selected set.
+// Keep set-specific maintenance blocks separate from this studio-wide reservation rule.
+export async function activeBookings(tx: Prisma.TransactionClient, value: string, except?: string) {
   const { gte, lt } = dateRange(value);
   const rows = await tx.booking.findMany({
     where: {
-      setId, date: { gte: new Date(gte.getTime() - dayMs), lt: new Date(lt.getTime() + dayMs) }, id: except ? { not: except } : undefined,
+      date: { gte: new Date(gte.getTime() - dayMs), lt: new Date(lt.getTime() + dayMs) }, id: except ? { not: except } : undefined,
       OR: [
         { status: { in: ["pending_verification", "confirmed"] } },
         { status: "pending_deposit", createdAt: { gte: new Date(Date.now() - pendingLifetime) } },
@@ -93,8 +95,8 @@ export async function bookingConflict(
   if (overlapsBlockedDay(startTime, hours, await blockedDays(tx, setId, value))) {
     return "الاستوديو مقفول في اليوم ده، اختار يوم تاني";
   }
-  if ((await activeBookings(tx, setId, value, except)).some((other) => overlaps(startTime, hours, other))) {
-    return "الميعاد ده اتحجز لحظة قبلك، اختار وقت تاني";
+  if ((await activeBookings(tx, value, except)).some((other) => overlaps(startTime, hours, other))) {
+    return "الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني";
   }
   return null;
 }

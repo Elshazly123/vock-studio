@@ -20,7 +20,7 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
       !Number.isInteger(hours) || hours < 1 || hours > 24) return [];
   const [blocked, existing] = await Promise.all([
     blockedDays(prisma, setId, date),
-    activeBookings(prisma, setId, date),
+    activeBookings(prisma, date),
   ]);
   const today = studioToday();
   return DAILY_SLOTS.map((time) => ({
