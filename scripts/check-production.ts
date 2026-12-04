@@ -6,12 +6,12 @@ export async function checkProductionReadiness(){
  verifyProductionEnvironment();
  const db=new PrismaClient();
  try{
-  const [identity]=await db.$queryRaw<{db:string;role:string;tls:boolean;privileged:boolean}[]>`
-   SELECT current_database() AS db,current_user AS role,
+  const [identity]=await db.$queryRaw<{db:string;role:string;branch_id:string;tls:boolean;privileged:boolean}[]>`
+   SELECT current_database() AS db,current_user AS role,current_setting('neon.branch_id',true) AS branch_id,
    coalesce((SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()),false) AS tls,
    (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls FROM pg_roles WHERE rolname=current_user) AS privileged
   `;
-  if(!identity||identity.db!==process.env.PRODUCTION_DATABASE_NAME||identity.role!==process.env.PRODUCTION_DATABASE_USER||!identity.tls||identity.privileged)throw Error("Production identity, TLS or role privileges failed");
+  if(!identity||identity.db!==process.env.PRODUCTION_DATABASE_NAME||identity.role!==process.env.PRODUCTION_DATABASE_USER||identity.branch_id!==process.env.PRODUCTION_DATABASE_BRANCH_ID||!identity.tls||identity.privileged)throw Error("Production identity, TLS or role privileges failed");
   const columns=await db.$queryRaw<{table_name:string;column_name:string}[]>`
     SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'
   `;
