@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectCover, ProjectPlay, portfolioCopy, projectText } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
-import { canManagePortfolio, coverPath, portfolioVideo, projectSelect } from "@/lib/portfolio";
+import { canManagePortfolio, coverPath, portfolioVideo, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> };
@@ -14,7 +14,7 @@ async function getProject(slug: string, preview: boolean) {
   const internal = preview && await canManagePortfolio();
   if (preview && !internal) return null;
   return prisma.portfolioProject.findUnique({
-    where: { slug, ...(internal ? {} : { publishedAt: { not: null } }) }, select: projectSelect,
+    where: { slug, ...(internal ? {} : publicPortfolioWhere()) }, select: projectSelect,
   });
 }
 

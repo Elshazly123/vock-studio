@@ -333,7 +333,7 @@ export async function toggleCoupon(id: string, isActive: boolean) {
 
 export async function deleteCoupon(id: string) {
   await requirePermission("canPricing");
-  await prisma.coupon.delete({ where: { id: recordId.parse(id) } });
+  await prisma.coupon.update({ where: { id: recordId.parse(id) },data:{isActive:false} });
 }
 
 // ---------- قايمة الانتظار ----------

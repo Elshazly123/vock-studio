@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { WorkGrid, portfolioCopy } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
-import { portfolioCategorySelect, projectOrder, projectSelect } from "@/lib/portfolio";
+import { portfolioCategorySelect, projectOrder, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { toWhatsappLink } from "@/lib/types";
@@ -24,7 +24,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   ]);
   const current = categories.find(({ slug }) => slug === query.category);
   const projects = await prisma.portfolioProject.findMany({
-    where: { publishedAt: { not: null }, ...(current ? { categoryId: current.id } : {}) },
+    where: { ...publicPortfolioWhere(), ...(current ? { categoryId: current.id } : {}) },
     select: projectSelect, orderBy: [...projectOrder],
   });
   const strings = portfolioCopy[locale];

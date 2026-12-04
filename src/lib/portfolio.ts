@@ -1,4 +1,6 @@
 import { prisma } from "./prisma";
+import type {Prisma} from "@prisma/client";
+export function publicPortfolioWhere():Prisma.PortfolioProjectWhereInput{return {publishedAt:{not:null}};}
 import { getCurrentUser } from "./session";
 import { parsePortfolioVideo } from "./portfolio-media";
 
@@ -20,12 +22,12 @@ export async function canManagePortfolio() {
   return Boolean(user?.isOwner || user?.canPortfolio);
 }
 
-export async function getHomepagePortfolio() {
+export async function getHomepagePortfolio(tx:Prisma.TransactionClient=prisma) {
   const [featured, settings] = await Promise.all([
-    prisma.portfolioProject.findMany({
-      where: { featured: true, publishedAt: { not: null } }, orderBy: [...projectOrder], select: projectSelect, take: 6,
+    tx.portfolioProject.findMany({
+      where: { featured: true, ...publicPortfolioWhere() }, orderBy: [...projectOrder], select: projectSelect, take: 6,
     }),
-    prisma.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreel: { select: projectSelect } } }),
+    tx.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreel: { select: projectSelect } } }),
   ]);
   const reel = settings?.showreel;
   return { featured, showreel: reel?.publishedAt && reel.videoUrl && portfolioVideo(reel.videoUrl) ? reel : null };

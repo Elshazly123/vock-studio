@@ -6,6 +6,8 @@ import {consumeHours,restoreHours,hoursRedemptionInput,redeemHoursInTransaction}
 import {queryBookingPage} from "../src/lib/booking-list";
 import {isHoursPackage} from "../src/lib/types";
 import {editBookingInTransaction,cancelBookingInTransaction} from "../src/lib/booking-management";
+import {recordPaymentInTransaction,paymentTotals,repricedAmount} from "../src/lib/booking-finance";
+import {getHomepagePortfolio,publicPortfolioWhere} from "../src/lib/portfolio";
 export async function runStagingReleaseQA(){
  if(process.env.VOCK_STAGING_RELEASE_TEST!=="20261204")return;
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2"||process.env.STAGING_DATABASE_HOST!=="ep-gentle-pond-betbuasj.c-9.us-east-2.aws.neon.tech"||process.env.STAGING_DATABASE_NAME!=="vock_staging"||process.env.STAGING_DATABASE_USER!=="vock_staging_runtime")throw Error("Isolated staging only");
@@ -58,10 +60,30 @@ export async function runStagingReleaseQA(){
   const cancelled=await cancelBookingInTransaction(tx,cancel,actor,now);assert("ok" in cancelled&&cancelled.restoredHours===2);
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:wallet.id}})).remainingHours,20);
   const again=await cancelBookingInTransaction(tx,cancel,actor,now);assert("ok" in again&&again.restoredHours===0);
+  const a=await tx.pricingTier.findUniqueOrThrow({where:{categoryId_hours:{categoryId:cat.id,hours:1}}});
+  const z=await tx.pricingTier.findUniqueOrThrow({where:{categoryId_hours:{categoryId:cat.id,hours:2}}});
+  const cash=await tx.booking.create({data:{setId:set.id,categoryId:cat.id,customerName:marker,customerPhone:"01000000000",customerEmail:marker+"@example.invalid",tierHours:1,date:new Date("2099-12-23"),startTime:"16:00",price:a.price,depositAmount:a.price/2,status:"confirmed"}});
+  const cashVersion=async()=>(await tx.booking.findUniqueOrThrow({where:{id:cash.id}})).updatedAt.toISOString();
+  const pay={id:cash.id,version:await cashVersion(),key:randomUUID(),kind:"payment" as const,amountCents:Math.round(a.price*100/2),method:"cash" as const,reason:"QA verified receipt",verified:true as const};
+  assert("error" in await recordPaymentInTransaction(tx,pay,{id:"staff",isOwner:false}));
+  assert("ok" in await recordPaymentInTransaction(tx,pay,actor));assert("ok" in await recordPaymentInTransaction(tx,pay,actor));assert.equal((await paymentTotals(tx,cash.id)).net,pay.amountCents);
+  const next={id:cash.id,version:await cashVersion(),setId:set.id,date:"2099-12-24",startTime:"16:00",hours:2,reason:"QA reprice",override:false,expectedPriceCents:repricedAmount(z.price,0).priceCents};
+  assert("error" in await editBookingInTransaction(tx,next,{id:"staff",isOwner:false},now));assert("error" in await editBookingInTransaction(tx,{...next,expectedPriceCents:0},actor,now));assert("ok" in await editBookingInTransaction(tx,next,actor,now));
+  assert.equal((await tx.booking.findUniqueOrThrow({where:{id:cash.id}})).price,z.price);assert.equal((await paymentTotals(tx,cash.id)).net,pay.amountCents);
+  const refund={...pay,version:await cashVersion(),key:randomUUID(),kind:"refund" as const,amountCents:pay.amountCents+1};
+  assert("error" in await recordPaymentInTransaction(tx,refund,actor));assert("ok" in await recordPaymentInTransaction(tx,{...refund,amountCents:pay.amountCents},actor));assert.equal((await paymentTotals(tx,cash.id)).net,0);
+  const pc=await tx.portfolioCategory.findFirstOrThrow();
+  const project=await tx.portfolioProject.create({data:{slug:marker.toLowerCase(),titleAr:"اختبار",titleEn:"QA",categoryId:pc.id,featured:true,videoUrl:"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}});
+  assert.equal(await tx.portfolioProject.count({where:{...publicPortfolioWhere(),id:project.id}}),0);
+  await tx.portfolioProject.update({where:{id:project.id},data:{publishedAt:new Date()}});
+  assert.equal(await tx.portfolioProject.count({where:{...publicPortfolioWhere(),id:project.id}}),1);assert((await getHomepagePortfolio(tx)).featured.some(p=>p.id===project.id));
+  await tx.portfolioProject.update({where:{id:project.id},data:{publishedAt:null}});
+  assert(!(await getHomepagePortfolio(tx)).featured.some(p=>p.id===project.id));
+
   throw rollback;
- },{timeout:15000});
+ },{timeout:45000});
  }catch(e){if(e!==rollback)throw e;}
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);assert.equal(await prisma.booking.count({where:{customerName:marker}}),0);
- console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,atomicReschedule:true,repeatedAdjustments:true,conflictPreservesBooking:true,ownerOverrideOnly:true,cancelRestoresCurrentDuration:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
+ console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,atomicReschedule:true,repeatedAdjustments:true,conflictPreservesBooking:true,ownerOverrideOnly:true,cancelRestoresCurrentDuration:true,cashReprice:true,paymentIdempotent:true,refundLimit:true,financialOwnerOnly:true,portfolioVisibility:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
  }finally{await prisma.$disconnect();}
 }

@@ -1310,7 +1310,7 @@ function CouponsTab() {
                   فعّال
                 </label>
                 <button onClick={() => handleDelete(c.id)} className="text-xs text-neutral-500 hover:text-red-400">
-                  حذف ✕
+                  تعطيل
                 </button>
               </div>
             </div>
