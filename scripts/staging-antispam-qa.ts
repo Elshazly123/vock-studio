@@ -1,3 +1,4 @@
+import {currentCancellationHours} from "../src/lib/cancellation-policy";
 import assert from "node:assert/strict";
 import {randomUUID,randomInt} from "node:crypto";
 import {prisma} from "../src/lib/prisma";
@@ -26,10 +27,11 @@ export async function runStagingAntispamQA(){
  const set=await prisma.set.findFirstOrThrow({where:{isActive:true}});
  const tier=await prisma.pricingTier.findFirstOrThrow({where:{hours:1,category:{key:"location",isActive:true}}});
  const p=await getDepositPolicy();
+ const cancellationHours=await currentCancellationHours(prisma);
  const attempts=await Promise.all(Array.from({length:12},()=>takePublicLimit("qa-burst",marker,5,now)));
  assert.equal(attempts.filter(Boolean).length,5);
  assert(await takePublicLimit("qa-burst",marker,5,new Date(now.getTime()+PUBLIC_WINDOW_MS)));
- const input=(i:number)=>({setId:set.id,categoryId:tier.categoryId,tierHours:1,date:day(i),startTime:"12:00",customerName:marker,customerPhone:phone,customerEmail:email,expectedPrice:tier.price,expectedDeposit:depositFor(tier.price,"location",p),requestKey:randomUUID()});
+ const input=(i:number)=>({setId:set.id,categoryId:tier.categoryId,tierHours:1,date:day(i),startTime:"12:00",customerName:marker,customerPhone:phone,customerEmail:email,expectedPrice:tier.price,expectedDeposit:depositFor(tier.price,"location",p),expectedCancellationHours:cancellationHours,requestKey:randomUUID()});
  async function attempt(v:ReturnType<typeof input>){
   try{return await createBooking(v);}
   catch(e){if(e instanceof Error&&/outside a request scope/i.test(e.message))return {committedWithoutBrowserCookie:true};throw e;}
