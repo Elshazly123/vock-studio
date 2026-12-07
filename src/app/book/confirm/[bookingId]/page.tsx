@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import DepositPayment from "@/components/DepositPayment";
 import { hoursLabel } from "@/lib/types";
-import { getSettings } from "@/lib/settings";
+import { getPaymentSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 
 export default async function ConfirmBookingPage({ params }: { params: Promise<{ bookingId: string }> }) {
@@ -18,7 +18,7 @@ export default async function ConfirmBookingPage({ params }: { params: Promise<{
   });
   if (!booking) notFound();
 
-  const settings = await getSettings();
+  const settings = await getPaymentSettings();
   const locale = await getLocale();
   const categoryLabel = locale === "ar" ? booking.category.label : booking.category.labelEn || booking.category.label;
   const packageName = `${categoryLabel} · ${booking.tierHours} ${hoursLabel(booking.tierHours, locale)}`;

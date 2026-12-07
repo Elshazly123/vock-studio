@@ -6,7 +6,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import StructuredData from "@/components/StructuredData";
-import { getSettings } from "@/lib/settings";
+import { getContactSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 
@@ -53,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [settings,locale]=await Promise.all([getSettings(),getLocale()]);
+  const [settings,locale]=await Promise.all([getContactSettings(),getLocale()]);
   const strings = t(locale);
 
   return (

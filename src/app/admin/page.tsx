@@ -4,6 +4,7 @@ import { teamSelect } from "@/lib/auth";
 import { getAccountSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
+import { bookingAdminSetSelect } from "@/lib/read-projections";
 import { getDepositPolicy } from "@/lib/deposit-policy";
 import {queryBookingPage,PAGE_SIZE} from "@/lib/booking-list";
 import AdminDashboard from "@/components/AdminDashboard";
@@ -16,9 +17,11 @@ export default async function AdminPage() {
 
   const bookings = user.canBookings ? await queryBookingPage(1,"","") : {rows:[],total:0,page:1,pageSize:PAGE_SIZE};
 
-  const sets = user.canSets || user.canBookings
+  const sets = user.canSets
     ? await prisma.set.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, tag: true, description: true, images: true, isActive: true } })
-    : [];
+    : user.canBookings
+      ? (await prisma.set.findMany({ orderBy: { name: "asc" }, select: bookingAdminSetSelect })).map(row => ({ ...row, tag: "", description: "", images: "[]" }))
+      : [];
 
   const blockedSlots = user.canBookings
     ? await prisma.blockedSlot.findMany({ orderBy: { date: "asc" } })

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { toWhatsappLink, type SiteSettingsData } from "@/lib/types";
+import { toWhatsappLink } from "@/lib/types";
+import type { ContactSettings } from "@/lib/settings";
 import { t, type Locale } from "@/lib/i18n";
 
-export default function Footer({ settings, locale }: { settings: SiteSettingsData; locale: Locale }) {
+export default function Footer({ settings, locale }: { settings: ContactSettings; locale: Locale }) {
   const s = t(locale);
   return (
     <footer className="border-t border-neutral-800">

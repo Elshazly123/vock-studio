@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { parseSet, toWhatsappLink } from "@/lib/types";
-import { getSettings } from "@/lib/settings";
+import { getHomeSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import BentoGrid from "@/components/BentoGrid";
@@ -16,7 +16,7 @@ export const revalidate = 30;
 export default async function HomePage() {
   const [raw,settings,work,locale]=await Promise.all([
     prisma.set.findMany({where:{isActive:true},orderBy:{name:"asc"}}),
-    getSettings(),getHomepagePortfolio(),getLocale()
+    getHomeSettings(),getHomepagePortfolio(),getLocale()
   ]);
   const sets=raw.map(parseSet);
   const heroFrames = settings.heroImages.length > 0 ? settings.heroImages.slice(0, 12) : sets.flatMap((st) => st.images).slice(0, 12);
