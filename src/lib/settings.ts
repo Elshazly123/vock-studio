@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "./prisma";
 import type { SiteSettingsData } from "./types";
 
@@ -32,7 +33,9 @@ function safeUrl(value: string | null): string | null {
   }
 }
 
-export async function getSettings(): Promise<SiteSettingsData> {
+// React Server Component request-local memoization only. No cross-request cache:
+// changes remain visible on the next render; never cache bookings or authorization.
+export const getSettings = cache(async (): Promise<SiteSettingsData> => {
   const row = await prisma.siteSettings.findUnique({ where: { id: "main" } });
   if (!row) return DEFAULTS;
   return {
@@ -49,4 +52,4 @@ export async function getSettings(): Promise<SiteSettingsData> {
     heroImages: safeArray(row.heroImages),
     heroVideoUrl: safeUrl(row.heroVideoUrl),
   };
-}
+});
