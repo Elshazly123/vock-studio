@@ -15,3 +15,16 @@ Remaining phases (do not run while quota is unknown/exhausted):
 6. Consider persistent tagged cache for public catalog only after testing update invalidation; no stale prices/booking or authorization. Keep current production and prior deploy until explicit release approval.
 
 Phase 1 regression tests: tests/read-projections.test.ts. Full integration and Vercel build deferred until Neon quota allows safe testing.
+
+## Phase 2: offline catalog image migration preparation
+
+Vercel metadata: existing Preview-only private video store has 5 objects (85,995,638 bytes), usageQuotaExceeded=false. Remaining team-wide usage and commercial hosting eligibility are not established (team remains Hobby). Neon candidate project transfer remains 5.596689192 GB. No cloud storage created, no DB query or upload performed.
+
+Use scripts/image-migration.mjs only on a trusted local machine, never in a build. Export only Set.images and SiteSettings.heroImages from an authorized isolated database copy once quota allows. The private input is an array of objects {field:"Set.images",id:"...",original:"[\"...\"]"} or {field:"SiteSettings.heroImages",id:"main",original:"[...]"}; preserve the exact original database string. Never export payment receipts, accounts or customer data. Keep the input and generated directory outside the repository. Execute:
+```sh
+node --test scripts/image-migration.test.mjs
+node scripts/image-migration.mjs --plan /private/input.json /private/new-image-plan 10485760
+```
+The number is an example 10 MiB operator byte budget, not a confirmed cloud allowance. The CLI writes a private offline inventory, deduplicated original binary files and a rollback mapping; it performs no cloud writes or DB updates. Signature checking is not full image decoding: independently decode and render each asset before cutover. The verifyBytes helper checks MIME, length and SHA-256 of returned bytes; replacements is a pure mapping helper and trusts the caller's verified set. Do not treat that set as proof of actual transfer. A provider-specific upload and independently authenticated download/verification adapter plus transactional compare-and-swap and UI integration remain to be implemented after quota approval. Add narrowly scoped Next.js remotePatterns for the selected verified host and update authorized upload workflows only after provider selection. Keep originals and existing URLs until visual and concurrency tests pass. Never upload receipts to public storage.
+
+Offline tests: 8 synthetic cases passed under Node 22.16.0 (deduplication/order, invalid base64/signature, restricted fields, malformed arrays, budget, MIME/length/hash, incomplete verification/HTTPS and rollback value). No real image or full app build was tested.
