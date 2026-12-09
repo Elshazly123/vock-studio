@@ -7,3 +7,10 @@ out
 *.db-journal
 .DS_Store
 next-env.d.ts
+
+# Local VPS secrets and backup output
+.env.vps*
+!.env.vps.example
+deploy/vps/private/
+*.dump
+*.dump.age

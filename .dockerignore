@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+.next
+out
+**/.env
+**/.env.*
+**/.env.vps*
+**/*.dump
+**/*.dump.age
+**/*.pem
+**/*.key
+deploy/vps/private
+**/private-plan.json
+**/tsconfig.tsbuildinfo

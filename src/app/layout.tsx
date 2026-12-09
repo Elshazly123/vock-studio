@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const origin = siteOrigin();
   return {
     metadataBase: origin ? new URL(origin) : undefined,
-    ...(isPreview() ? { robots: { index: false, follow: false } } : {}),
+    ...((isPreview() || process.env.VOCK_VPS_REHEARSAL === "1") ? { robots: { index: false, follow: false } } : {}),
     title: {
       default: isAr ? "VOCK | احجز سيتك في مدينة نصر" : "VOCK | Book your set in Nasr City",
       template: "%s | VOCK",

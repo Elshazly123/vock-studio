@@ -1,0 +1,32 @@
+# VOCK VPS migration — isolated rehearsal, not production approval
+
+Budget ceiling: USD 25/month for all projects. No purchase or paid upgrade authorized at this stage. First migrate VOCK in isolation; Trust/YUVA/other projects remain unchanged. A single VPS is a shared failure domain. Confirm actual provider checkout, IPv4, VAT, backup storage, email and renewal costs; no claim of a hard all-inclusive ceiling until verified.
+
+## What is prepared
+- Dockerfile for a Node 22 application image, Compose with PostgreSQL 18 (matching candidate source major), internal runtime network, local-only host port 3080, separate credentials, no published DB port. Database service starts empty; app profile is opt-in. No automatic schema push, seeding, data import or migration. Startup rejects cloud DB URLs, live email, Vercel credentials, wrong DB/user and weak secret; checks Prisma columns, capacity exclusion/ALWAYS trigger, ledger and table ownership using read-only SQL. Preview-only SEO and noindex on rehearsal. Not a production security certification.
+- Build uses only fictitious DB URL and may require public npm/font downloads. Runtime network has no external internet, so external links/email/media integrations may not work in rehearsal. Existing Vercel checks remain intact. Production Vercel code/domain unchanged.
+- Image tags are not immutable digests yet; pin reviewed patched versions before real deployment. Docker and full PostgreSQL integration are not verified by this commit. A fresh schema must be explicitly prepared from reviewed migrations with synthetic data, or restored from a verified authorized isolated backup after sanitization. Do NOT run staging Neon guards or the old production release SQL as-is on the VPS. No production data is required for initial smoke tests.
+
+## Local rehearsal
+On a Docker-capable trusted machine, from repo root:
+```sh
+cp deploy/vps/.env.vps.example deploy/vps/.env.vps
+# Fill each of the three fields independently using openssl rand -hex 32.
+chmod 600 deploy/vps/.env.vps
+docker compose --env-file deploy/vps/.env.vps -f deploy/vps/compose.yaml config --quiet
+docker compose --env-file deploy/vps/.env.vps -f deploy/vps/compose.yaml up -d db
+# Restore reviewed synthetic fixture schema into this local DB, adapt least-privilege grants.
+# Verify trigger, exclusions, role grants and no overlapping bookings before starting app.
+docker compose --env-file deploy/vps/.env.vps -f deploy/vps/compose.yaml --profile app up -d --build app
+```
+Access via localhost:3080 or SSH tunnel only. Do not publish the rehearsal. Secure cookies may require a local TLS setup for admin tests. No real customer data in this stage. Do not use docker compose down -v (would delete volume).
+
+## Required implementation before any public VPS cutover
+1. Build and restore drill on local Docker; use fixture data and compare catalog/booking/admin behavior. Verify full test suite, browser on mobile and desktop, and concurrent conflict protection.
+2. Implement separate reviewed production VPS environment identity, live recovery email, reverse proxy headers/rate limit, TLS, non-root operator SSH, firewall, bounded resources, disk alerts. Existing account email and portfolio Blob SDK are Vercel-specific; no bypass of their production gate. Implement/verify local private media upload/read/range streaming with safe path handling and authentication; migrate originals with SHA-256. No DRM claim. Optimize public catalog images and preserve backups.
+3. Confirm real production DATABASE_URL identity without disclosing secrets; check quota before any read; take fresh consistent encrypted pg_dump plus media backup, verify with isolated restore and data fingerprints, compare old/new schema and all data; preserve roles/constraints/triggers/ledger invariants. Build a VPS-specific guarded additive migration; no destructive schema sync. Store encrypted backup outside VPS, separate credentials, test restore. Decide recovery point/retention and budget before enabling automation.
+4. Size production by measured RAM/CPU/disk and load tests, review current checkout price. Buy only with user's explicit approval for total price. Keep old site online while testing, no DNS change. Set up staging on private endpoint; approve release after checks.
+5. At cutover, briefly stop old write paths (not dual-write), final incremental reconciliation, switch DNS only after approval, test HTTPS, booking/recovery/media and monitor. Rollback requires reconciling any new bookings/payments first; do not blindly revert DNS with divergent databases. Keep old deployment/database/backup until verified retention milestone and explicit decommission approval.
+
+## Backup design
+Use version-compatible pg_dump custom-format from a verified source; verify pg_restore --list, encrypt with independent recipient key, store off-server, restore on separate isolated DB and compare counts/fingerprints. Never log dump contents, passwords, or backup keys. Provider VM backups alone do not prove database consistency. No backup script scheduled yet; no quota-consuming operations in this preparation.

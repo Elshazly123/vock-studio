@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteOrigin();
-  if (isPreview() || !base) return [];
+  if (isPreview() || process.env.VOCK_VPS_REHEARSAL === "1" || !base) return [];
   const [sets, projects] = await Promise.all([
     prisma.set.findMany({ where: { isActive: true }, select: { slug: true } }),
     prisma.portfolioProject.findMany({ where: { publishedAt: { not: null } }, select: { slug: true, updatedAt: true } }),

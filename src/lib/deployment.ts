@@ -8,6 +8,7 @@ export function isPreview(env: Record<string, string | undefined> = process.env)
 }
 
 export function siteOrigin(env: Record<string, string | undefined> = process.env): string | null {
+  if (env.VOCK_VPS_REHEARSAL === "1") return null;
   if (!isPreview(env)) return env.VERCEL_ENV === "production" ? productionSite : developmentSite;
   const hostname = env.VERCEL_URL;
   return hostname && /^[a-z0-9][a-z0-9-]*\.vercel\.app$/i.test(hostname) ? "https://" + hostname : null;

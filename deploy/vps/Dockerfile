@@ -1,0 +1,21 @@
+# Rehearsal image, NOT approved for public production.
+FROM node:22-bookworm-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
+RUN npm ci
+COPY next.config.js postcss.config.js tailwind.config.ts tsconfig.json ./
+COPY src ./src
+COPY public ./public
+COPY tests ./tests
+COPY scripts ./scripts
+COPY deploy/vps/preflight.mjs deploy/vps/verify-db.mjs ./deploy/vps/
+# Build uses a fictitious isolated database URL, never build-time secrets.
+ENV NEXT_TELEMETRY_DISABLED=1 VOCK_VPS_REHEARSAL=1 NODE_ENV=production ACCOUNT_EMAIL_MODE=off
+RUN npm test && node --test scripts/image-migration.test.mjs
+RUN DATABASE_URL=postgresql://vock_rehearsal_runtime:build-only@127.0.0.1:1/vock_vps_rehearsal ./node_modules/.bin/next build
+RUN chown -R node:node /app/.next
+USER node
+EXPOSE 3000
+CMD ["sh","-c","node deploy/vps/preflight.mjs && node deploy/vps/verify-db.mjs && exec ./node_modules/.bin/next start -H 0.0.0.0 -p 3000"]
