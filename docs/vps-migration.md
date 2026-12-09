@@ -46,3 +46,6 @@ Commands from repo root:
     python deploy/vps/backup_bundle.py pack /private/snapshot /private/output/backup.gpg --keyring /private/public-keyring --proof FULL_VERIFIED_RECIPIENT_FINGERPRINT
     python deploy/vps/backup_bundle.py unpack /private/output/backup.gpg /private/new-restore-dir --keyring /private/offline-keyring --proof TRUSTED_ENCRYPTED_SHA256
 Production blockers: verify source database identity, obtain consistent real pg_dump and matching media snapshot, validate pg_restore --list and actual isolated restore, test every schema constraint and role and compare data fingerprints, choose offsite retention and measure cost, test full recovery including media, catalog images, and required configuration. No real key, backup upload, scheduler, provider purchase, or production dump was created. Keep existing backups and original data. No production use or deletion authorized.
+
+## VPS security preparation
+See [VPS security baseline](vps-security.md). Rehearsal Compose is hardened and a structural isolation gate plus SSH template are added. 20 synthetic policy checks executed in the authoring runtime; real Docker/SQL/SSH/firewall tests remain pending. No server, other project, DNS, live credentials or production deployment changed.

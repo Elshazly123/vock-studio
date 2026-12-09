@@ -3,8 +3,8 @@ import {validateRehearsal} from "./preflight.mjs";
 validateRehearsal(process.env);
 const db=new PrismaClient();
 try{
- const [id]=await db.$queryRaw`SELECT current_database() AS db,current_user AS role, (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname=current_user) AS privileged,has_schema_privilege(current_user,'public','CREATE') AS can_create`;
- if(!id||id.db!=="vock_vps_rehearsal"||id.role!=="vock_rehearsal_runtime"||id.privileged||id.can_create)throw Error("Incorrect rehearsal database role");
+ const [id]=await db.$queryRaw`SELECT current_database() AS db,current_user AS role, (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname=current_user) AS privileged,has_schema_privilege(current_user,'public','CREATE') AS can_create, has_database_privilege(current_user,current_database(),'CREATE,TEMPORARY') AS db_create, EXISTS(SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member WHERE r.rolname=current_user) AS role_membership, EXISTS(SELECT 1 FROM pg_database d JOIN pg_roles r ON r.oid=d.datdba WHERE d.datname=current_database() AND r.rolname=current_user) AS owns_db, has_database_privilege(current_user,'postgres','CONNECT') AS maintenance_connect, has_database_privilege(current_user,'template1','CONNECT') AS template_connect`;
+ if(!id||id.db!=="vock_vps_rehearsal"||id.role!=="vock_rehearsal_runtime"||id.privileged||id.can_create||id.db_create||id.role_membership||id.owns_db||id.maintenance_connect||id.template_connect)throw Error("Incorrect rehearsal database role");
  const cols=await db.$queryRaw`SELECT c.relname::text AS tbl,a.attname::text AS col FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_attribute a ON a.attrelid=c.oid WHERE n.nspname='public' AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped`;
  const actual=new Set(cols.map(c=>c.tbl+"."+c.col));
  if(Prisma.dmmf.datamodel.models.some(m=>m.fields.some(f=>f.kind!=="object"&&!actual.has((m.dbName??m.name)+"."+(f.dbName??f.name)))))throw Error("Restore and verify the reviewed schema first");

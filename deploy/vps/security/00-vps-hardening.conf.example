@@ -1,0 +1,17 @@
+# TEMPLATE ONLY: do not install until provider console and a second key-based admin login work.
+# Use an existing, reviewed vps-ops group. The first effective sshd value wins.
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+PermitEmptyPasswords no
+AllowGroups vps-ops
+MaxAuthTries 3
+LoginGraceTime 30
+X11Forwarding no
+AllowAgentForwarding no
+PermitTunnel no
+GatewayPorts no
+AllowTcpForwarding local
+PermitOpen 127.0.0.1:3080

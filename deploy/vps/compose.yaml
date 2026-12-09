@@ -17,6 +17,16 @@ services:
       timeout: 5s
       retries: 10
     restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 1.5
+    pids_limit: 128
+    shm_size: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
   app:
     profiles: ["app"]
     build:
@@ -36,6 +46,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    user: "1000:1000"
+    init: true
+    pids_limit: 128
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
