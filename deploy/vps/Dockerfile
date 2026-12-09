@@ -10,10 +10,10 @@ COPY src ./src
 COPY public ./public
 COPY tests ./tests
 COPY scripts ./scripts
-COPY deploy/vps/preflight.mjs deploy/vps/verify-db.mjs ./deploy/vps/
+COPY deploy/vps/preflight.mjs deploy/vps/preflight.test.mjs deploy/vps/verify-db.mjs ./deploy/vps/
 # Build uses a fictitious isolated database URL, never build-time secrets.
 ENV NEXT_TELEMETRY_DISABLED=1 VOCK_VPS_REHEARSAL=1 NODE_ENV=production ACCOUNT_EMAIL_MODE=off
-RUN npm test && node --test scripts/image-migration.test.mjs
+RUN npm test && node --test scripts/image-migration.test.mjs deploy/vps/preflight.test.mjs
 RUN DATABASE_URL=postgresql://vock_rehearsal_runtime:build-only@127.0.0.1:1/vock_vps_rehearsal ./node_modules/.bin/next build
 RUN chown -R node:node /app/.next
 USER node

@@ -30,3 +30,6 @@ Access via localhost:3080 or SSH tunnel only. Do not publish the rehearsal. Secu
 
 ## Backup design
 Use version-compatible pg_dump custom-format from a verified source; verify pg_restore --list, encrypt with independent recipient key, store off-server, restore on separate isolated DB and compare counts/fingerprints. Never log dump contents, passwords, or backup keys. Provider VM backups alone do not prove database consistency. No backup script scheduled yet; no quota-consuming operations in this preparation.
+
+## Verified offline results — 2026-12-09 Cairo
+Node 22.16.0: 11/11 preflight tests passed, zero failures. Exact local Git blob hashes matched the committed preflight implementation and test. Docker build now includes this test suite. This environment does not have Docker, Podman, or PostgreSQL executables, so container build, database restoration, runtime SQL checks, browser smoke tests, and load testing remain unexecuted. Production Vercel deployment was verified READY at unchanged main commit 81dfc18b27679718f860ac79ef7117c25b455ccb after preparation. No SQL, service provisioning, DNS edits or production deployment performed.
