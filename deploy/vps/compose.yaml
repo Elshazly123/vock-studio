@@ -12,7 +12,7 @@ services:
       - ./init-runtime.sh:/docker-entrypoint-initdb.d/10-runtime.sh:ro
     networks: [isolated]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U vock_rehearsal_owner -d vock_vps_rehearsal"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U vock_rehearsal_owner -d vock_vps_rehearsal"]
       interval: 10s
       timeout: 5s
       retries: 10

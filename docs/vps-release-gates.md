@@ -15,3 +15,5 @@ Remaining gates:
 4. Last operator actions: purchase approved VPS within $25 and grant secure access (no passwords/keys in chat). Test private staging and firewall, HTTPS, health, backups, and recovery. Approve release after real test results.
 5. Cutover with write freeze, final reconciliation and rollback preserving new bookings. No domain transfer or cancellation before success. Trust/YUVA migrations remain separate.
 No claim of 100% readiness/uptime until actual tests. No background work implied.
+
+Acceptance runner now includes a restricted synthetic owner, read-only DB readiness gate, actual concurrent exclusion-constraint test and adjacent-slot acceptance, cleanup of uniquely named fixtures, and loopback HTTP readiness. DB healthcheck waits for TCP to avoid temporary init server. These scripts are prepared, not executed without Docker/PostgreSQL. Manual browser and recovery tests remain mandatory. Rehearsal script is deliberately one-time on fresh local volumes; do not delete a partially initialized volume to retry without inspecting it.

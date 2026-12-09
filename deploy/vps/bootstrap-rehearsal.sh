@@ -20,5 +20,20 @@ node --test deploy/vps/check-isolation.test.mjs deploy/vps/preflight.test.mjs sr
 dc build app
 dc up -d --wait db
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U vock_rehearsal_owner -d vock_vps_rehearsal < deploy/vps/rehearsal-schema.sql
+# Verify schema and runtime grants before any synthetic inserts.
+dc run --rm -T --no-deps app node deploy/vps/verify-db.mjs
+mkdir -p -m 700 deploy/vps/private
+[[ ! -L deploy/vps/private ]] || exit 1
+(set -o noclobber; node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))' > deploy/vps/private/qa-owner-password)
+dc run --rm -T --no-deps app node deploy/vps/synthetic-owner.mjs < deploy/vps/private/qa-owner-password
+dc run --rm -T --no-deps app node deploy/vps/booking-acceptance.mjs
 dc up -d --no-build app
+ready=0
+for attempt in $(seq 1 30); do
+  if curl --noproxy '*' --fail --silent --max-time 3 http://127.0.0.1:3080/api/health >/dev/null; then ready=1; break; fi
+  sleep 2
+done
+[[ "$ready" == 1 ]] || { echo 'Local readiness failed; do not release.' >&2; exit 1; }
+curl --noproxy '*' --fail --silent --max-time 10 http://127.0.0.1:3080/ >/dev/null
+echo 'Synthetic login: qa-owner; password file deploy/vps/private/qa-owner-password (do not share).'
 echo 'Rehearsal started; verify health and browser workflows separately. No production approval.'
