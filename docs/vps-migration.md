@@ -49,3 +49,6 @@ Production blockers: verify source database identity, obtain consistent real pg_
 
 ## VPS security preparation
 See [VPS security baseline](vps-security.md). Rehearsal Compose is hardened and a structural isolation gate plus SSH template are added. 20 synthetic policy checks executed in the authoring runtime; real Docker/SQL/SSH/firewall tests remain pending. No server, other project, DNS, live credentials or production deployment changed.
+
+## Consolidated preparation
+See [release gates](vps-release-gates.md). Synthetic schema, bootstrap, catalog adapter, nginx template and host checks prepared. No real Docker/SQL/browser test or production activation.

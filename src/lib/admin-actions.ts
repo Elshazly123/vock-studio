@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/session";
 import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
+import { storeCatalogImage } from "@/lib/local-catalog";
 import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types";
 import {currentCancellationHours} from "./cancellation-policy";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
@@ -230,7 +231,7 @@ export async function addSetImage(setId: string, dataUrl: string) {
   const images = JSON.parse(set.images) as string[];
   const image = await normalizeReceipt(dataUrl);
   if (!image) throw new Error("صورة غير صالحة");
-  images.push("data:image/jpeg;base64," + image.toString("base64"));
+  images.push(await storeCatalogImage(image));
   await prisma.set.update({ where: { id: recordId.parse(setId) }, data: { images: JSON.stringify(images) } });
 }
 
@@ -405,7 +406,7 @@ export async function updateHeroImages(images: string[]) {
     if (previous.includes(value)) return value;
     const image = await normalizeReceipt(value);
     if (!image) throw new Error("صورة غير صالحة");
-    return "data:image/jpeg;base64," + image.toString("base64");
+    return storeCatalogImage(image);
   }));
   await prisma.siteSettings.upsert({
     where: { id: "main" },
