@@ -27,7 +27,9 @@ mkdir -p -m 700 deploy/vps/private
 (set -o noclobber; node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))' > deploy/vps/private/qa-owner-password)
 dc run --rm -T --no-deps app node deploy/vps/synthetic-owner.mjs < deploy/vps/private/qa-owner-password
 dc run --rm -T --no-deps app node deploy/vps/booking-acceptance.mjs
-dc up -d --no-build app
+dc up -d --no-build app gateway
+# Only the gateway publishes the loopback port; application and database remain internal.
+[[ "$(dc port gateway 3000)" == "127.0.0.1:3080" ]] || { echo "Gateway port is not loopback-only" >&2; exit 1; }
 ready=0
 for attempt in $(seq 1 30); do
   if curl --noproxy '*' --fail --silent --max-time 3 http://127.0.0.1:3080/api/health >/dev/null; then ready=1; break; fi
@@ -41,10 +43,15 @@ if [[ "$ready" != 1 ]]; then
   curl --noproxy '*' --silent --max-time 3 -o /dev/null -w 'Host health HTTP %{http_code}\n' http://127.0.0.1:3080/api/health || true
   if [[ "${GITHUB_ACTIONS:-}" == true && "${CI:-}" == true ]]; then
     # Only synthetic ephemeral CI data; suppress connection URLs and hex secrets.
-    dc logs --no-color --tail 40 app 2>&1 | sed -E 's#postgres(ql)?://[^[:space:]]+#[REDACTED URL]#g; s/[[:xdigit:]]{64}/[REDACTED]/g' || true
+    dc logs --no-color --tail 40 app gateway 2>&1 | sed -E 's#postgres(ql)?://[^[:space:]]+#[REDACTED URL]#g; s/[[:xdigit:]]{64}/[REDACTED]/g' || true
   fi
   exit 1
 fi
-curl --noproxy '*' --fail --silent --max-time 10 http://127.0.0.1:3080/ >/dev/null
+for path in / /sets /pricing /portfolio /admin/login /book/qa-set-a; do
+  curl --noproxy '*' --fail --silent --max-time 10 "http://127.0.0.1:3080$path" >/dev/null
+  echo "Smoke passed: $path"
+done
+# Verify the database cannot be resolved from the gateway network.
+dc exec -T gateway node -e 'require("node:dns").lookup("db",err=>{if(!err){console.error("Gateway must not resolve database");process.exitCode=1}else if(err.code!=="ENOTFOUND"){console.error("Unexpected DNS result");process.exitCode=1}else console.log("Gateway cannot resolve database")})'
 echo 'Synthetic login: qa-owner; password file deploy/vps/private/qa-owner-password (do not share).'
 echo 'Rehearsal started; verify health and browser workflows separately. No production approval.'

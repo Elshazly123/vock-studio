@@ -27,3 +27,6 @@ Use Bash or equivalent pipe failure handling. Never print, save or share expande
 - Load test VOCK app/database independently; verify other sandbox workloads remain responsive, disk reserve/alerts and encrypted restore. Containers share host CPU/disk/kernel; no claim of absolute isolation or availability. Do not launch until all tests pass and total monthly checkout including backup and tax is within user budget USD 25.
 
 References: https://docs.docker.com/engine/network/packet-filtering-firewalls/ ; https://docs.docker.com/engine/network/port-publishing/ ; https://ubuntu.com/server/docs/service-openssh/
+
+## Revised rehearsal networking
+Supersedes previous single internal network/loopback app port design. Only gateway binds 127.0.0.1:3080; app and DB publish no ports. DB network is internal, frontend network is internal, and gateway alone joins a dedicated ordinary ingress bridge to enable port publication. Gateway has no database credentials and cannot directly reach DB network; app retains internal-only networking. Gateway has its own limited egress, 128 MiB RAM, 0.25 CPU, read-only root and fixed TCP destination. This is rehearsal routing only, not a production firewall or TLS termination. Actual CI and live isolation tests required.

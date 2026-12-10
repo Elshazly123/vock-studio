@@ -40,9 +40,7 @@ services:
       DATABASE_URL: postgresql://vock_rehearsal_runtime:${VPS_DB_RUNTIME_PASSWORD:?generate runtime secret}@db:5432/vock_vps_rehearsal?schema=public&connection_limit=5
     volumes:
       - mediadata:/var/lib/vock-media
-    ports:
-      - "127.0.0.1:3080:3000"
-    networks: [isolated]
+    networks: [isolated, frontend]
     depends_on:
       db:
         condition: service_healthy
@@ -59,9 +57,40 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+  gateway:
+    profiles: ["app"]
+    image: node:22-bookworm-slim
+    command: ["node", "/gateway.mjs"]
+    user: "1000:1000"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 32
+    ports:
+      - "127.0.0.1:3080:3000"
+    networks: [frontend, ingress]
+    volumes:
+      - ./gateway.mjs:/gateway.mjs:ro
+    depends_on:
+      app:
+        condition: service_started
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 networks:
   isolated:
     internal: true
+  frontend:
+    internal: true
+  ingress:
+    driver: bridge
+    internal: false
 volumes:
   dbdata:
   mediadata:
