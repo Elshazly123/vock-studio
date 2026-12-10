@@ -46,6 +46,17 @@ jobs:
           set -euo pipefail
           curl --noproxy '*' --fail --silent --max-time 10 http://127.0.0.1:3080/api/health >/dev/null
           echo 'Local health passed'
+      - name: Actual desktop and mobile browser workflows
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null
+          test -x /usr/bin/google-chrome
+          npm install --prefix "$RUNNER_TEMP/vock-browser" --no-save --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ playwright@1.56.1
+          VOCK_PLAYWRIGHT_PATH="$RUNNER_TEMP/vock-browser/node_modules/playwright" node deploy/vps/browser-acceptance.cjs
+      - name: Bounded local smoke load
+        run: node deploy/vps/load-acceptance.mjs
+      - name: Restore real encrypted rehearsal database and media
+        run: bash deploy/vps/restore-acceptance.sh
       - name: Clean up only ephemeral runner volumes
         if: always()
         run: |
