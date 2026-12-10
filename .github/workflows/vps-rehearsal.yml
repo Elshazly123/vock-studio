@@ -37,13 +37,6 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Generate reviewed candidate dependency lock
-        run: |
-          set -euo pipefail
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
-          echo "LOCK_SHA $(git hash-object package-lock.json)"
-          base64 -w 256 package-lock.json | sed 's/^/LOCK_CHUNK /'
-          git diff --stat -- package-lock.json
       - name: Run offline encryption tests
         run: python3 -W error::ResourceWarning -m unittest discover -s deploy/vps -p test_backup_bundle.py
       - name: Build and test isolated Docker stack

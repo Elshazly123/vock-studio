@@ -33,7 +33,18 @@ for attempt in $(seq 1 30); do
   if curl --noproxy '*' --fail --silent --max-time 3 http://127.0.0.1:3080/api/health >/dev/null; then ready=1; break; fi
   sleep 2
 done
-[[ "$ready" == 1 ]] || { echo 'Local readiness failed; do not release.' >&2; exit 1; }
+if [[ "$ready" != 1 ]]; then
+  echo 'Local readiness failed; collecting bounded diagnostics.' >&2
+  dc ps --all
+  # Do not print environment, connection strings, or request bodies.
+  dc exec -T app node -e 'fetch("http://127.0.0.1:3000/api/health",{signal:AbortSignal.timeout(3000)}).then(r=>{console.log("Inside app health HTTP",r.status);if(!r.ok)process.exitCode=1}).catch(e=>{console.error("Inside app health failed",e.cause?.code??e.name);process.exitCode=1})' || true
+  curl --noproxy '*' --silent --max-time 3 -o /dev/null -w 'Host health HTTP %{http_code}\n' http://127.0.0.1:3080/api/health || true
+  if [[ "${GITHUB_ACTIONS:-}" == true && "${CI:-}" == true ]]; then
+    # Only synthetic ephemeral CI data; suppress connection URLs and hex secrets.
+    dc logs --no-color --tail 40 app 2>&1 | sed -E 's#postgres(ql)?://[^[:space:]]+#[REDACTED URL]#g; s/[[:xdigit:]]{64}/[REDACTED]/g' || true
+  fi
+  exit 1
+fi
 curl --noproxy '*' --fail --silent --max-time 10 http://127.0.0.1:3080/ >/dev/null
 echo 'Synthetic login: qa-owner; password file deploy/vps/private/qa-owner-password (do not share).'
 echo 'Rehearsal started; verify health and browser workflows separately. No production approval.'
