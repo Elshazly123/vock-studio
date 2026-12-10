@@ -30,3 +30,5 @@ References: https://docs.docker.com/engine/network/packet-filtering-firewalls/ ;
 
 ## Revised rehearsal networking
 Supersedes previous single internal network/loopback app port design. Only gateway binds 127.0.0.1:3080; app and DB publish no ports. DB network is internal, frontend network is internal, and gateway alone joins a dedicated ordinary ingress bridge to enable port publication. Gateway has no database credentials and cannot directly reach DB network; app retains internal-only networking. Gateway has its own limited egress, 128 MiB RAM, 0.25 CPU, read-only root and fixed TCP destination. This is rehearsal routing only, not a production firewall or TLS termination. Actual CI and live isolation tests required.
+
+Runtime isolation acceptance now verifies actual Docker network attachments and port mappings, and tests both successful app-to-DB and blocked gateway-to-DB TCP connections to the exact local synthetic database address. DNS negative results are supplemental, not proof of isolation. See deploy/vps/runtime-isolation.sh. This does not prove host firewall or cross-project isolation on a real server.

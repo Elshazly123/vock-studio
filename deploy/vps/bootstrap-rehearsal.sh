@@ -51,7 +51,6 @@ for path in / /sets /pricing /portfolio /admin/login /book/qa-set-a; do
   curl --noproxy '*' --fail --silent --max-time 10 "http://127.0.0.1:3080$path" >/dev/null
   echo "Smoke passed: $path"
 done
-# Verify the database cannot be resolved from the gateway network.
-dc exec -T gateway node -e 'require("node:dns").lookup("db",err=>{if(!err){console.error("Gateway must not resolve database");process.exitCode=1}else if(err.code!=="ENOTFOUND"){console.error("Unexpected DNS result");process.exitCode=1}else console.log("Gateway cannot resolve database")})'
+bash deploy/vps/runtime-isolation.sh
 echo 'Synthetic login: qa-owner; password file deploy/vps/private/qa-owner-password (do not share).'
 echo 'Rehearsal started; verify health and browser workflows separately. No production approval.'
