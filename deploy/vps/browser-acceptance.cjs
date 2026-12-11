@@ -37,8 +37,16 @@ async function main(){
   console.log(JSON.stringify({loginResponses,location:['/admin','/admin/login','/admin/account'].includes(pathname)?pathname:'other',sessionPresent:!!cookie,sessionSecure:cookie?.secure??null,alertCount:await p.getByRole('alert').count(),errorKind:error?.name==='TimeoutError'?'timeout':'other'}));
   throw error;
  }
- assert.equal((await ctx.cookies()).find(c=>c.name==='vock_session')?.httpOnly,true);
- assert.equal((await ctx.request.get(origin+'/admin/bookings/export')).status(),200);
+ phase='owner session cookie';
+ const ownerCookie=(await ctx.cookies()).find(c=>c.name==='vock_session');
+ console.log(JSON.stringify({sessionPresent:!!ownerCookie,httpOnly:ownerCookie?.httpOnly??null,secure:ownerCookie?.secure??null}));
+ assert.equal(ownerCookie?.httpOnly,true);
+ assert.equal(ownerCookie?.secure,true);
+ phase='owner authorized export';
+ // Use the actual browser cookie policy, not Playwright's separate HTTP client.
+ const ownerExportStatus=await p.evaluate(async()=>{const r=await fetch('/admin/bookings/export',{credentials:'same-origin'});await r.text();return r.status;});
+ console.log('Browser owner export HTTP '+ownerExportStatus);
+ assert.equal(ownerExportStatus,200);
  console.log('Browser: anonymous access denied, actual owner login and authorized export passed.');
  phase='portfolio upload';
  await section.getByRole('button',{name:'Portfolio',exact:true}).click();
@@ -98,7 +106,7 @@ async function main(){
  await mobile.locator('input[type=date]').fill(date);
  const slot=mobile.getByRole('button',{name:'10:00',exact:true});
  await slot.waitFor();await mobile.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='10:00'&&b.disabled));
- const exp=await ctx.request.get(origin+'/admin/bookings/export');assert.equal(exp.status(),200);assert.ok((await exp.text()).includes('Synthetic CI customer'));
+ const exp=await p.evaluate(async()=>{const r=await fetch('/admin/bookings/export',{credentials:'same-origin'});return {status:r.status,hasCustomer:(await r.text()).includes('Synthetic CI customer')};});assert.equal(exp.status,200);assert.ok(exp.hasCustomer);
  console.log('Browser: booking, cross-set availability and admin CSV passed.');
  phase='logout';
  await button('Sign out').click();await p.waitForURL('**/admin/login');
