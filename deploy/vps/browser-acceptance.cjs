@@ -24,8 +24,19 @@ async function main(){
  phase='owner sign-in';
  await p.locator('input[name=username]').fill('qa-owner');
  await p.locator('input[name=password]').fill(password);
- await p.locator('button[type=submit]').click();
- await p.waitForURL(origin+'/admin');await p.getByText('Rehearsal owner',{exact:true}).waitFor();
+ // Log only bounded, non-secret diagnostic metadata. Never log bodies, URLs with queries, or cookie values.
+ const loginResponses=[];
+ p.on('response',r=>{if(r.request().method()==='POST'&&new URL(r.url()).origin===origin&&loginResponses.length<10)loginResponses.push(r.status());});
+ try {
+  await p.locator('button[type=submit]').click();
+  await p.waitForURL(origin+'/admin');
+  await p.getByText('Rehearsal owner',{exact:true}).waitFor();
+ } catch(error) {
+  const cookie=(await ctx.cookies()).find(c=>c.name==='vock_session');
+  const pathname=new URL(p.url()).pathname;
+  console.log(JSON.stringify({loginResponses,location:['/admin','/admin/login','/admin/account'].includes(pathname)?pathname:'other',sessionPresent:!!cookie,sessionSecure:cookie?.secure??null,alertCount:await p.getByRole('alert').count(),errorKind:error?.name==='TimeoutError'?'timeout':'other'}));
+  throw error;
+ }
  assert.equal((await ctx.cookies()).find(c=>c.name==='vock_session')?.httpOnly,true);
  assert.equal((await ctx.request.get(origin+'/admin/bookings/export')).status(),200);
  console.log('Browser: anonymous access denied, actual owner login and authorized export passed.');
