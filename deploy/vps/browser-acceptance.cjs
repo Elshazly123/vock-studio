@@ -11,7 +11,7 @@ execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i'
 execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=blue:s=320x180','-frames:v','1','-threads','1',image],{stdio:'ignore'});
 let phase='launch';
 async function main(){
- const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-proxy-server']});
+ const browser=await chromium.launch({...(process.env.VOCK_BROWSER_EXECUTABLE?{executablePath:process.env.VOCK_BROWSER_EXECUTABLE}:{}),headless:true,args:['--no-proxy-server']});
  try{
  const ctx=await browser.newContext({viewport:{width:1440,height:900},locale:'en-US'});
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());

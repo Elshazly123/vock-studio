@@ -49,9 +49,23 @@ jobs:
       - name: Actual desktop and mobile browser workflows
         run: |
           set -euo pipefail
-          command -v ffmpeg >/dev/null
-          test -x /usr/bin/google-chrome
+          # Install missing tools on the disposable free runner, not on the app or production host.
+          if ! command -v ffmpeg >/dev/null; then
+            echo 'Installing missing FFmpeg on ephemeral runner'
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
           npm install --prefix "$RUNNER_TEMP/vock-browser" --no-save --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ playwright@1.56.1
+          if command -v google-chrome >/dev/null; then
+            export VOCK_BROWSER_EXECUTABLE="$(command -v google-chrome)"
+          elif command -v chromium >/dev/null; then
+            export VOCK_BROWSER_EXECUTABLE="$(command -v chromium)"
+          else
+            echo 'Installing Playwright Chromium and runtime dependencies'
+            "$RUNNER_TEMP/vock-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+          echo 'Browser prerequisites ready'
           VOCK_PLAYWRIGHT_PATH="$RUNNER_TEMP/vock-browser/node_modules/playwright" node deploy/vps/browser-acceptance.cjs
       - name: Bounded local smoke load
         run: node deploy/vps/load-acceptance.mjs
