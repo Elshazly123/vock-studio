@@ -8,14 +8,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
   if (!parsed.success) return new Response(null, { status: 404, headers });
   if(!allowPortfolioView(request.headers,"image"))return new Response(null,{status:403,headers});
-  const project = await prisma.portfolioProject.findUnique({
-    where: { id: parsed.data }, select: { publishedAt: true },
-  });
-  if (!project || (!project.publishedAt && !await canManagePortfolio())) return new Response(null, { status: 404, headers });
+  // Fetch the publication state and cover in the same database snapshot.
+  // Keep the authorization check before sending any bytes and never cache private previews.
   const row = await prisma.portfolioProject.findUnique({
-    where: { id: parsed.data, ...(project.publishedAt ? { publishedAt: { not: null } } : {}) },
-    select: { cover: true },
+    where: { id: parsed.data }, select: { publishedAt: true, cover: true },
   });
-  if (!row?.cover) return new Response(null, { status: 404, headers });
+  if (!row || (!row.publishedAt && !await canManagePortfolio()) || !row.cover) {
+    return new Response(null, { status: 404, headers });
+  }
   return new Response(new Uint8Array(row.cover), { headers: { ...headers, "Content-Type": "image/webp" } });
 }
