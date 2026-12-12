@@ -64,14 +64,20 @@ export function formatEGP(amount: number, locale: Locale = "ar"): string {
   return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
     style: "currency",
     currency: "EGP",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
 }
 
 export const DEPOSIT_PERCENT = 0.2;
+export type DepositPolicyData = { standardPercent: number; lowLocationPercent: number; locationThreshold: number; minimumAmount: number };
+export const DEFAULT_DEPOSIT_POLICY: DepositPolicyData = {standardPercent:20,lowLocationPercent:50,locationThreshold:1000,minimumAmount:0};
 
-export function depositFor(price: number): number {
-  return Math.round((price * DEPOSIT_PERCENT) / 50) * 50;
+export function depositFor(price: number, categoryKey: string = "", policy: DepositPolicyData = DEFAULT_DEPOSIT_POLICY): number {
+  if (!Number.isFinite(price) || price <= 0) return 0;
+  const cents = Math.round(price * 100);
+  const percent = categoryKey === "location" && price < policy.locationThreshold ? policy.lowLocationPercent : policy.standardPercent;
+  return Math.min(price, Math.max(Math.round(policy.minimumAmount * 100), Math.ceil(cents * percent / 100)) / 100);
 }
 
 // صيغة الجمع الصحيحة للساعات: عربي (1=ساعة، 2=ساعتين، 3-10=ساعات، 11+=ساعة تمييز) أو إنجليزي بسيط
@@ -152,9 +158,13 @@ export function toWhatsappLink(localNumber: string, message?: string): string {
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 
-export function cancellationPolicy(locale: Locale): string {
+export function cancellationPolicy(locale: Locale, hours=24): string {
   if (locale === "en") {
-    return "If you cancel or reschedule 24 hours or more before your session, we'll refund the full deposit. Cancelling less than 24 hours before is non-refundable.";
+    const notice=hours===0?"before your session starts":`at least ${hours} hours before your session`;
+    return `Cancel ${notice} to be eligible for a refund of the deposit actually paid. Late cancellations are non-refundable. Rescheduling within the notice period keeps payments towards the new booking. Refunds are handled by studio management.`;
   }
-  return "لو حبيت تلغي أو تأجل الحجز قبل الميعاد بـ 24 ساعة أو أكتر، بنرجعلك الديبوزيت كامل. الإلغاء في أقل من 24 ساعة من الميعاد، الديبوزيت مش قابل للاسترداد.";
+  const notice=hours===0?"قبل بداية الجلسة":`قبل الجلسة بـ ${hours} ساعة على الأقل`;
+  return `الإلغاء ${notice} يتيح استرداد العربون المدفوع فعليًا. بعد انتهاء المهلة العربون غير قابل للاسترداد. التأجيل خلال المهلة ينقل المدفوعات للحجز الجديد، والاسترداد عن طريق إدارة الاستوديو.`;
 }
+
+export function isHoursPackage(categoryKey:string,hours:number){return categoryKey==="location"&&hours>=20;}

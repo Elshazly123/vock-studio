@@ -1,19 +1,25 @@
+import { canAccessBooking } from "@/lib/booking-access";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import DepositPayment from "@/components/DepositPayment";
 import { hoursLabel } from "@/lib/types";
-import { getSettings } from "@/lib/settings";
+import { getPaymentSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 
-export default async function ConfirmBookingPage({ params }: { params: { bookingId: string } }) {
+export default async function ConfirmBookingPage({ params }: { params: Promise<{ bookingId: string }> }) {
+  const { bookingId } = await params;
+  if (!await canAccessBooking(bookingId)) notFound();
   const booking = await prisma.booking.findUnique({
-    where: { id: params.bookingId },
-    include: { set: true, category: true },
+    where: { id: bookingId },
+    select: {
+      id: true, date: true, customerName: true, tierHours: true, startTime: true, depositAmount: true, cancellationHours:true, status: true,
+      set: { select: { name: true, nameEn: true } }, category: { select: { label: true, labelEn: true } },
+    },
   });
   if (!booking) notFound();
 
-  const settings = await getSettings();
-  const locale = getLocale();
+  const settings = await getPaymentSettings();
+  const locale = await getLocale();
   const categoryLabel = locale === "ar" ? booking.category.label : booking.category.labelEn || booking.category.label;
   const packageName = `${categoryLabel} · ${booking.tierHours} ${hoursLabel(booking.tierHours, locale)}`;
   const setName = locale === "ar" ? booking.set.name : booking.set.nameEn || booking.set.name;
@@ -27,7 +33,7 @@ export default async function ConfirmBookingPage({ params }: { params: { booking
         date={booking.date.toISOString().slice(0, 10)}
         startTime={booking.startTime}
         durationHours={booking.tierHours}
-        depositAmount={booking.depositAmount}
+        depositAmount={booking.depositAmount} cancellationHours={booking.cancellationHours}
         customerName={booking.customerName}
         initialStatus={booking.status}
         transferNumber={settings.transferNumber}

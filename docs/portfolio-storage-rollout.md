@@ -1,0 +1,9 @@
+# Private portfolio media
+- Staging store: vock-portfolio-staging, store_KjiI4asl4cCsKN3P (private, Frankfurt).
+- Connect ONLY to Preview for vock-studio-xqfk. Enable BLOB_STORE_ID using Vercel-managed authentication; set VOCK_PORTFOLIO_STORE_ID to this exact store id on the vock-portfolio-v2 Preview branch. Never connect it to production or reuse its token in production.
+- Production requires a separate private store and matching production-only BLOB_STORE_ID / VOCK_PORTFOLIO_STORE_ID.
+- Apply reviewed staging-only SQL prisma/changes/20261204_portfolio_assets_staging.sql after backup. Install pinned @vercel/blob 2.6.1 and regenerate package-lock with npm install --package-lock-only in an authorized environment. 
+- Workflow: save draft with cover, Upload & manage files, choose originals, wait for successful verification, preview, publish. One video, 12 total media items, 100 MiB video, 10 MiB per image. File header validation is not full codec/decoding validation. Export H.264 + AAC fast-start MP4 for broad browser compatibility. No automatic transcoding.
+- Blob is private, read URL signed on demand after the database publication/permission check. Signed links expire (draft 5 minutes, published 30 minutes); previously issued links may still work until expiry. Never publish confidential or unapproved content.
+- Failed/partial upload reservations remain in the list. Finish verification or remove after 30-minute write window. Unpublish first to modify media. No deletion of project with attached assets. 
+- Acceptance: real browser upload JPEG + MP4, verify byte counts/mime/header, playback + seek, preview blocked for anonymous before publish, published project/gallery visible, unpublish blocks new read URL, removal and storage cleanup. Validate actual usage/billing. Use real permission-cleared VOCK work only for published portfolio.

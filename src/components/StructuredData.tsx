@@ -1,7 +1,7 @@
-import { getSettings } from "@/lib/settings";
+import { getContactSettings } from "@/lib/settings";
 
 export default async function StructuredData() {
-  const settings = await getSettings();
+  const settings = await getContactSettings();
 
   const data = {
     "@context": "https://schema.org",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import {fromZonedTime} from "date-fns-tz";
 import Link from "next/link";
 import { markTransferSent } from "@/lib/booking-actions";
 import { formatEGP, cancellationPolicy } from "@/lib/types";
@@ -14,9 +15,9 @@ function resizeImageFile(file: File, maxWidth = 900): Promise<string> {
       const img = new Image();
       img.onerror = reject;
       img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
+        const scale = Math.min(1, maxWidth / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
         const canvas = document.createElement("canvas");
         canvas.width = w;
         canvas.height = h;
@@ -31,9 +32,7 @@ function resizeImageFile(file: File, maxWidth = 900): Promise<string> {
 }
 
 function buildCalendarLink(input: { title: string; date: string; startTime: string; durationHours: number; location: string; details: string }) {
-  const [h, m] = input.startTime.split(":").map(Number);
-  const start = new Date(`${input.date}T00:00:00`);
-  start.setHours(h, m, 0, 0);
+  const start = fromZonedTime(input.date+"T"+input.startTime+":00","Africa/Cairo");
   const end = new Date(start.getTime() + input.durationHours * 60 * 60 * 1000);
   const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const params = new URLSearchParams({
@@ -54,6 +53,7 @@ export default function DepositPayment({
   startTime,
   durationHours,
   depositAmount,
+  cancellationHours,
   customerName,
   initialStatus,
   transferNumber,
@@ -67,6 +67,7 @@ export default function DepositPayment({
   startTime: string;
   durationHours: number;
   depositAmount: number;
+  cancellationHours:number;
   customerName: string;
   initialStatus: string;
   transferNumber: string;
@@ -81,9 +82,13 @@ export default function DepositPayment({
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
-    const dataUrl = await resizeImageFile(file);
-    setProofPreview(dataUrl);
-    setError(null);
+    try {
+      if (file.size > 15 * 1024 * 1024) throw new Error("Image too large");
+      setProofPreview(await resizeImageFile(file));
+      setError(null);
+    } catch {
+      setError(locale === "ar" ? "اختار صورة صالحة أقل من 15 ميجابايت" : "Choose a valid image smaller than 15 MB");
+    }
   }
 
   async function handleMarkSent() {
@@ -92,6 +97,8 @@ export default function DepositPayment({
       return;
     }
     setLoading(true);
+    setError(null);
+    try {
     const res = await markTransferSent(bookingId, proofPreview);
     if (res.error) {
       setError(res.error);
@@ -99,8 +106,11 @@ export default function DepositPayment({
       return;
     }
     setStatus("pending_verification");
-    setLoading(false);
+    } catch {setError(locale==="ar"?"تعذر إرسال الإثبات. راجع حالة الحجز وحاول مرة أخرى.":"Unable to submit proof. Check booking status before retrying.");}
+    finally {setLoading(false);}
   }
+
+  if(status==="cancelled") return <div className="text-center"><h1 className="text-2xl font-black text-neutral-50">{locale==="ar"?"الحجز ملغي":"Booking cancelled"}</h1><p className="mt-3 text-sm text-neutral-400">{locale==="ar"?"لا تحول أي مبلغ لهذا الحجز.":"Do not transfer money for this booking."}</p><Link href="/sets" className="btn-primary mt-5 inline-flex">{locale==="ar"?"احجز موعدًا جديدًا":"Book a new session"}</Link></div>;
 
   if (status === "confirmed") {
     return (
@@ -110,7 +120,7 @@ export default function DepositPayment({
           {s.confirmed_greeting} {customerName.split(" ")[0]}, {locale === "ar" ? "حجزك اتأكد" : "your booking is confirmed"}
         </h1>
         <p className="mt-3 text-sm text-neutral-400">{s.confirmed_body}</p>
-        <SummaryCard s={s} setName={setName} packageName={packageName} date={date} startTime={startTime} amount={depositAmount} amountLabel={locale === "ar" ? "الديبوزيت المدفوع" : "Deposit paid"} locale={locale} />
+        <SummaryCard s={s} setName={setName} packageName={packageName} date={date} startTime={startTime} amount={depositAmount} amountLabel={locale === "ar" ? "العربون المطلوب عند الحجز" : "Original deposit requirement"} locale={locale} />
         <a
           href={buildCalendarLink({
             title: `VOCK Studio Session — ${setName}`,
@@ -137,7 +147,7 @@ export default function DepositPayment({
       <div className="text-center">
         <p className="mb-3 text-3xl text-orange-500">⏳</p>
         <h1 className="font-black tracking-tight text-2xl text-neutral-50">{s.pending_verification_title}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-neutral-400">{s.pending_verification_body}</p>
+        <p className="mt-3 text-sm leading-relaxed text-neutral-400">{depositAmount === 0 ? (locale === "ar" ? "الحجز بدون عربون مستحق وفي انتظار تأكيد الإدارة." : "No deposit is due. Awaiting studio confirmation.") : s.pending_verification_body}</p>
         <SummaryCard s={s} setName={setName} packageName={packageName} date={date} startTime={startTime} amount={depositAmount} amountLabel={s.deposit_label} locale={locale} />
         <Link href="/" className="btn-secondary mt-6 inline-flex">{s.back_home}</Link>
       </div>
@@ -174,7 +184,7 @@ export default function DepositPayment({
           <label className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-sm border border-dashed border-neutral-700 text-neutral-500 hover:border-orange-500 hover:text-orange-500">
             <span className="text-2xl">+</span>
             <span className="text-xs">{s.upload_proof}</span>
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => handleFile(e.target.files?.[0])} />
           </label>
         )}
       </div>
@@ -185,7 +195,7 @@ export default function DepositPayment({
         {loading ? s.marking : s.mark_sent}
       </button>
       <p className="mt-3 font-mono text-[10px] text-neutral-600">{s.manual_review_note}</p>
-      <p className="mt-2 text-[11px] text-neutral-500">{cancellationPolicy(locale)}</p>
+      <p className="mt-2 text-[11px] text-neutral-500">{cancellationPolicy(locale,cancellationHours)}</p>
     </div>
   );
 }

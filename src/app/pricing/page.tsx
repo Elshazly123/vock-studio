@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { getDepositPolicy } from "@/lib/deposit-policy";
 import { parseCategory } from "@/lib/types";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
@@ -8,7 +9,7 @@ import PricingBrowser from "@/components/PricingBrowser";
 export const revalidate = 30;
 
 export async function generateMetadata() {
-  const locale = getLocale();
+  const locale = await getLocale();
   return { title: locale === "ar" ? "الأسعار | VOCK" : "Pricing | VOCK" };
 }
 
@@ -19,7 +20,7 @@ export default async function PricingPage() {
     include: { tiers: { orderBy: { hours: "asc" } } },
   });
   const categories = raw.map(parseCategory);
-  const locale = getLocale();
+  const locale = await getLocale();
   const s = t(locale);
 
   return (
@@ -29,7 +30,7 @@ export default async function PricingPage() {
       <p className="mt-2 max-w-xl text-sm text-neutral-400">{s.pricing_page_sub}</p>
 
       <div className="mt-8">
-        <PricingBrowser categories={categories} locale={locale} />
+        <PricingBrowser categories={categories} depositPolicy={await getDepositPolicy()} locale={locale} />
       </div>
 
       <div className="mt-10 text-center">

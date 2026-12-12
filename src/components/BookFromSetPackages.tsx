@@ -2,16 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
-import type { PricingCategoryData } from "@/lib/types";
+import type { PricingCategoryData, DepositPolicyData } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
 
 export default function BookFromSetPackages({
   setSlug,
   categories,
+  depositPolicy,
   locale,
 }: {
   setSlug: string;
   categories: PricingCategoryData[];
+  depositPolicy: DepositPolicyData;
   locale: Locale;
 }) {
   const router = useRouter();
@@ -24,5 +26,5 @@ export default function BookFromSetPackages({
     router.push(`/book/${setSlug}?${params.toString()}`);
   }
 
-  return <PackagePicker categories={categories} onSelect={handleSelect} locale={locale} />;
+  return <PackagePicker categories={categories} depositPolicy={depositPolicy} onSelect={handleSelect} locale={locale} />;
 }

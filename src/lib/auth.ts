@@ -1,9 +1,26 @@
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
-// ⚠️ SESSION_SECRET لازم يتحط كمتغير بيئة حقيقي وقوي وقت النشر الفعلي
-// (مش نفس القيمة الافتراضية دي). لو اتسرب السيكريت، أي حد يقدر يزوّر جلسة أدمن.
-const SESSION_SECRET = process.env.SESSION_SECRET || "dev-only-secret-change-me";
+export const SESSION_COOKIE_NAME = "vock_session";
+export const SESSION_TTL = 60 * 60 * 24 * 7;
+
+export const teamSelect = {
+  id: true, name: true, username: true, isOwner: true,
+  canBookings: true, canSets: true, canPricing: true, canTeam: true, canSettings: true, canPortfolio: true,
+} as const;
+
+export type SessionPayload = {
+  id: string;
+  name: string;
+  username: string;
+  isOwner: boolean;
+  canBookings: boolean;
+  canSets: boolean;
+  canPricing: boolean;
+  canTeam: boolean;
+  canSettings: boolean;
+  canPortfolio: boolean;
+};
 
 export async function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, 10);
@@ -13,42 +30,51 @@ export async function verifyPassword(plain: string, hash: string): Promise<boole
   return bcrypt.compare(plain, hash);
 }
 
-export type SessionPayload = {
-  id: string;
-  name: string;
-  username: string;
-  canBookings: boolean;
-  canSets: boolean;
-  canPricing: boolean;
-  canTeam: boolean;
-  canSettings: boolean;
-};
+type Purpose = "admin" | "booking" | "booking-recovery";
 
-// جلسة بسيطة: JSON + توقيع HMAC، مخزنة في كوكي httpOnly.
-// أبسط من نظام جلسات كامل (زي NextAuth) لكنها كافية وآمنة بما فيه الكفاية
-// طول ما SESSION_SECRET قوي وسري. لمشروع بيكبر، الأفضل الانتقال لـ NextAuth
-// أو Lucia مع جلسات في قاعدة البيانات قابلة للإلغاء الفوري.
-export function signSession(payload: SessionPayload): string {
-  const json = JSON.stringify(payload);
-  const base = Buffer.from(json).toString("base64url");
-  const sig = crypto.createHmac("sha256", SESSION_SECRET).update(base).digest("base64url");
-  return `${base}.${sig}`;
+export function assertSigningSecret() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || Buffer.byteLength(secret) < 32) {
+    throw new Error("SESSION_SECRET must contain at least 32 bytes of cryptographically random data");
+  }
+  return secret;
 }
 
-export function verifySession(token: string | undefined): SessionPayload | null {
-  if (!token) return null;
-  const [base, sig] = token.split(".");
-  if (!base || !sig) return null;
+function signature(purpose: Purpose, body: string) {
+  return createHmac("sha256", assertSigningSecret()).update(`v2:${purpose}:${body}`).digest();
+}
 
-  const expectedSig = crypto.createHmac("sha256", SESSION_SECRET).update(base).digest("base64url");
-  if (sig !== expectedSig) return null;
+export function signAccess(purpose: Purpose, id: string, ttl: number, version?: number): string {
+  const body = Buffer.from(JSON.stringify({ id, version, exp: Math.floor(Date.now() / 1000) + ttl })).toString("base64url");
+  return `${body}.${signature(purpose, body).toString("base64url")}`;
+}
 
+function readAccess(purpose: Purpose, token?: string): { id: string; version: number } | null {
+  if (typeof token !== "string" || token.length > 512 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const [body, mac] = token.split(".");
+  const supplied = Buffer.from(mac, "base64url");
+  if (supplied.length !== 32 || supplied.toString("base64url") !== mac ||
+      !timingSafeEqual(signature(purpose, body), supplied)) return null;
   try {
-    const json = Buffer.from(base, "base64url").toString("utf-8");
-    return JSON.parse(json) as SessionPayload;
+    const { id, exp, version = 0 } = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    return typeof id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(id) &&
+      Number.isSafeInteger(exp) && exp > Math.floor(Date.now() / 1000) &&
+      Number.isSafeInteger(version) && version >= 0 ? { id, version } : null;
   } catch {
     return null;
   }
 }
 
-export const SESSION_COOKIE_NAME = "vock_session";
+export function verifyAccess(purpose: Purpose, token?: string): string | null {
+  return readAccess(purpose, token)?.id ?? null;
+}
+
+export function verifyAdminAccess(token?: string) {
+  return readAccess("admin", token);
+}
+
+export const privateCookie = {
+  httpOnly: true,
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+} as const;

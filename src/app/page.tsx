@@ -1,8 +1,10 @@
+import { HomepageWork } from "@/components/PortfolioWorks";
+import { getHomepagePortfolio } from "@/lib/portfolio";
 import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { parseSet, toWhatsappLink } from "@/lib/types";
-import { getSettings } from "@/lib/settings";
+import { getHomeSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import BentoGrid from "@/components/BentoGrid";
@@ -12,11 +14,12 @@ import InstagramFeed from "@/components/InstagramFeed";
 export const revalidate = 30;
 
 export default async function HomePage() {
-  const raw = await prisma.set.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
-  const sets = raw.map(parseSet);
-  const settings = await getSettings();
+  const [raw,settings,work,locale]=await Promise.all([
+    prisma.set.findMany({where:{isActive:true},orderBy:{name:"asc"}}),
+    getHomeSettings(),getHomepagePortfolio(),getLocale()
+  ]);
+  const sets=raw.map(parseSet);
   const heroFrames = settings.heroImages.length > 0 ? settings.heroImages.slice(0, 12) : sets.flatMap((st) => st.images).slice(0, 12);
-  const locale = getLocale();
   const s = t(locale);
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";
 
@@ -36,7 +39,7 @@ export default async function HomePage() {
           <div className="grid grid-cols-3 gap-[2px] bg-neutral-800 sm:grid-cols-4 lg:grid-cols-6">
             {heroFrames.map((src, i) => (
               <div key={i} className="relative aspect-[4/5] overflow-hidden bg-neutral-900">
-                <Image src={src} alt="" fill sizes="20vw" className="object-cover" priority={i < 6} />
+                <Image src={src} alt="" fill sizes="(max-width: 639px) 33vw, (max-width: 1023px) 25vw, 17vw" className="object-cover" priority={i === 0} />
               </div>
             ))}
           </div>
@@ -99,6 +102,8 @@ export default async function HomePage() {
           </div>
         </Reveal>
       </section>
+
+      <HomepageWork {...work} locale={locale} />
 
       <InstagramFeed posts={settings.instagramPosts} locale={locale} />
 

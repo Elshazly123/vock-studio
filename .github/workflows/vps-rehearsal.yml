@@ -1,0 +1,80 @@
+name: VOCK isolated VPS acceptance
+on:
+  push:
+    branches: [vock-portfolio-v2]
+    paths:
+      - 'deploy/vps/**'
+      - 'src/**'
+      - 'prisma/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package*.json'
+      - 'next.config.js'
+      - '.github/workflows/vps-rehearsal.yml'
+permissions:
+  contents: read
+concurrency:
+  group: vock-vps-isolated-rehearsal
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    if: github.repository == 'Elshazly123/vock-studio' && github.ref == 'refs/heads/vock-portfolio-v2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact public commit without credentials
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch --depth=1 https://github.com/Elshazly123/vock-studio.git "$SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SHA"
+      - name: Set up Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run offline encryption tests
+        run: python3 -W error::ResourceWarning -m unittest discover -s deploy/vps -p test_backup_bundle.py
+      - name: Build and test isolated Docker stack
+        run: bash deploy/vps/bootstrap-rehearsal.sh
+      - name: Check health without public ingress
+        run: |
+          set -euo pipefail
+          curl --noproxy '*' --fail --silent --max-time 10 http://127.0.0.1:3080/api/health >/dev/null
+          echo 'Local health passed'
+      - name: Actual desktop and mobile browser workflows
+        run: |
+          set -euo pipefail
+          # Install missing tools on the disposable free runner, not on the app or production host.
+          if ! command -v ffmpeg >/dev/null; then
+            echo 'Installing missing FFmpeg on ephemeral runner'
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          npm install --prefix "$RUNNER_TEMP/vock-browser" --no-save --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ playwright@1.56.1
+          if command -v google-chrome >/dev/null; then
+            export VOCK_BROWSER_EXECUTABLE="$(command -v google-chrome)"
+          elif command -v chromium >/dev/null; then
+            export VOCK_BROWSER_EXECUTABLE="$(command -v chromium)"
+          else
+            echo 'Installing Playwright Chromium and runtime dependencies'
+            "$RUNNER_TEMP/vock-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+          echo 'Browser prerequisites ready'
+          VOCK_PLAYWRIGHT_PATH="$RUNNER_TEMP/vock-browser/node_modules/playwright" node deploy/vps/browser-acceptance.cjs
+      - name: Bounded local smoke load
+        run: node deploy/vps/load-acceptance.mjs
+      - name: Restore real encrypted rehearsal database and media
+        run: bash deploy/vps/restore-acceptance.sh
+      - name: Clean up only ephemeral runner volumes
+        if: always()
+        run: |
+          if test -f deploy/vps/.env.vps; then
+            docker compose --env-file deploy/vps/.env.vps -f deploy/vps/compose.yaml --profile app down --volumes --remove-orphans
+          fi
+          rm -f deploy/vps/.env.vps deploy/vps/private/qa-owner-password

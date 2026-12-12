@@ -6,7 +6,7 @@ export default function Header({ locale }: { locale: Locale }) {
   const s = t(locale);
   return (
     <header className="border-b border-neutral-800">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-4">
         <Link href="/" className="flex items-baseline gap-2">
           <span className="font-black tracking-tighter text-2xl text-neutral-50">
             VOCK<span className="text-orange-500">©</span>
@@ -15,7 +15,10 @@ export default function Header({ locale }: { locale: Locale }) {
             Visual Output Creators Kingdom
           </span>
         </Link>
-        <nav className="flex items-center gap-3">
+        <nav className="flex flex-wrap items-center gap-3">
+          <Link href="/portfolio" className="text-sm text-neutral-300 hover:text-orange-500">
+            {locale === "ar" ? "أعمالنا" : "Portfolio"}
+          </Link>
           <Link href="/sets" className="text-sm text-neutral-300 hover:text-orange-500">
             {s.nav_sets}
           </Link>

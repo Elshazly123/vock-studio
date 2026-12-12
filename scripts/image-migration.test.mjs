@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {planImages,verifyBytes,replacements} from './image-migration.mjs';
+const bytes=Buffer.from([255,216,255,224,0,255,217]);
+const inline='data:image/jpeg;base64,'+bytes.toString('base64');
+const row=(entries,field='Set.images',id='s1')=>({field,id,original:JSON.stringify(entries)});
+const budget=1000;
+test('deduplicates exact bytes across fields without losing order',()=>{const p=planImages([row([inline,'/images/old.jpg',inline]),row([inline],'SiteSettings.heroImages','main')],budget);assert.equal(p.assets.length,1);assert.equal(p.totalBytes,bytes.length);assert.equal(p.fields[0].entries.length,3);assert.equal(p.fields[0].entries[0].pathname,p.fields[0].entries[2].pathname);assert.equal(p.fields[0].original,row([inline,'/images/old.jpg',inline]).original)});
+test('rejects invalid base64 and header mismatch',()=>{for(const bad of ['data:image/jpeg;base64,abc','data:image/png;base64,'+bytes.toString('base64')])assert.throws(()=>planImages([row([bad])],budget))});
+test('rejects non-catalog fields and duplicate rows',()=>{assert.throws(()=>planImages([row([inline],'Booking.paymentProofUrl')],budget));assert.throws(()=>planImages([row([]),row([])],budget));assert.throws(()=>planImages([row([],'SiteSettings.heroImages','other')],budget))});
+test('rejects malformed arrays and nonstrings',()=>{assert.throws(()=>planImages([{...row([]),original:'{}'}],budget));assert.throws(()=>planImages([row([null])],budget))});
+test('stops at budget without truncation',()=>assert.throws(()=>planImages([row([inline])],bytes.length-1)));
+test('checks MIME size and SHA-256',()=>{const a=planImages([row([inline])],budget).assets[0];verifyBytes(a,bytes,'image/jpeg');assert.throws(()=>verifyBytes(a,Buffer.from([1]),'image/jpeg'));assert.throws(()=>verifyBytes(a,bytes,'image/png'));const changed=Buffer.from(bytes);changed[4]=1;assert.throws(()=>verifyBytes(a,changed,'image/jpeg'))});
+test('refuses incomplete proof and insecure origins',()=>{const p=planImages([row([inline])],budget);assert.throws(()=>replacements(p,new Set(),'https://images.example'));assert.throws(()=>replacements(p,new Set([p.assets[0].pathname]),'http://images.example'))});
+test('verified replacement preserves existing URL order and rollback value',()=>{const original=row([inline,'/images/old.jpg',inline]);const p=planImages([original],budget);const [r]=replacements(p,new Set([p.assets[0].pathname]),'https://images.example');assert.equal(r.original,original.original);assert.deepEqual(JSON.parse(r.replacement),['https://images.example/'+p.assets[0].pathname,'/images/old.jpg','https://images.example/'+p.assets[0].pathname]);assert.equal(r.expectedSha256,p.fields[0].originalSha256)});
