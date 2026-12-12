@@ -1,5 +1,8 @@
 "use server";
 
+import { bookingTransitionSelect } from "./read-projections";
+import { getSettings } from "./settings";
+
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { randomBytes } from "node:crypto";
@@ -84,7 +87,7 @@ export async function confirmBooking(bookingId: string) {
   const user=await requirePermission("canBookings");
   recordId.parse(bookingId);
   return serializable(async (tx) => {
-    const booking = await tx.booking.findUnique({ where: { id: bookingId } });
+    const booking = await tx.booking.findUnique({ where: { id: bookingId }, select: bookingTransitionSelect });
     if (!booking || !["pending_deposit", "pending_verification", "confirmed"].includes(booking.status)) {
       return { error: "الحجز غير موجود" };
     }
@@ -97,7 +100,7 @@ export async function confirmBooking(bookingId: string) {
       if ("error" in reserved) return {error:"مهلة الكوبون انتهت ولا يمكن إعادة استخدامه"};
       if (reserved.finalPrice !== booking.price) throw new Error("قيمة الكوبون اتغيرت، راجع الحجز");
     }
-    await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" } });
+    await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" }, select: { id: true } });
     await tx.bookingAudit.create({data:{bookingId,actorId:user.id,event:"booking.confirmed",previousStatus:booking.status}});
     return { ok: true };
   }).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};throw error;});
@@ -111,7 +114,7 @@ export async function deleteBooking(bookingId: string) {
     const old=await tx.booking.findUnique({where:{id},select:{id:true,status:true,date:true,startTime:true,cancellationHours:true}});
     if(!old)return {error:"الحجز غير موجود"};
     if(old.status==="cancelled")return {ok:true};
-    await tx.booking.update({where:{id},data:{status:"cancelled"}});
+    await tx.booking.update({where:{id},data:{status:"cancelled"},select:{id:true}});
     await restoreHours(tx,old,user.id,new Date(),old.cancellationHours);
     await tx.bookingAudit.create({data:{bookingId:id,actorId:user.id,event:"booking.cancelled",previousStatus:old.status}});
     return {ok:true};
@@ -437,6 +440,13 @@ export async function updateHeroVideo(url: string | null) {
 }
 
 // ---------- إعدادات الموقع العامة ----------
+
+// Fetch media/settings only when an authorized administrator opens the settings tab.
+export async function loadAdminSettings() {
+  await requirePermission("canSettings");
+  return getSettings();
+}
+
 
 export async function updateSettings(data: {
   whatsappNumber: string;

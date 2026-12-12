@@ -1,5 +1,7 @@
 "use server";
 
+import { bookingReplaySelect, bookingTransitionSelect } from "./read-projections";
+
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -57,7 +59,7 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
   assertSigningSecret();
   const replay = async (tx: Prisma.TransactionClient): Promise<{bookingId:string}|{error:string}|null> => {
     if(!requestKey)return null;
-    const old=await tx.booking.findUnique({where:{requestKey}});
+    const old=await tx.booking.findUnique({where:{requestKey},select:bookingReplaySelect});
     if(!old)return null;
     if(old.setId!==data.setId||old.categoryId!==data.categoryId||old.tierHours!==data.tierHours||
       old.date.toISOString().slice(0,10)!==date||old.startTime!==data.startTime||
@@ -151,7 +153,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
   const proof = await normalizeReceipt(paymentProofUrl);
   if (!proof) return { error: "ارفع صورة صحيحة بصيغة JPEG أو PNG أو WebP، بحد أقصى 512 كيلوبايت" };
   return serializable(async (tx) => {
-    const booking = await tx.booking.findUnique({ where: { id: bookingId } });
+    const booking = await tx.booking.findUnique({ where: { id: bookingId }, select: bookingTransitionSelect });
     if (!booking) return { error: "الحجز غير موجود" };
     if (booking.status === "cancelled") return {error:"الحجز ملغي"};
     if (booking.status !== "pending_deposit") return { ok: true };
@@ -167,6 +169,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
     await tx.booking.update({
       where: { id: bookingId },
       data: { status: "pending_verification", paymentProofUrl: "data:image/jpeg;base64," + proof.toString("base64") },
+      select: { id: true },
     });
     return { ok: true };
   }).then(result=>{operationalEvent("booking.proof","ok" in result&&result.ok?"ok":"rejected",started);return result;}).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));throw error;});

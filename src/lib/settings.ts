@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { prisma } from "./prisma";
 import type { SiteSettingsData } from "./types";
-import { publicContactSelect, homeMediaSelect, paymentSettingsSelect } from "./read-projections";
+import { publicContactSelect, homeMediaSelect, paymentSettingsSelect, adminSettingsSelect } from "./read-projections";
 
 export type ContactSettings = Pick<SiteSettingsData, keyof typeof publicContactSelect>;
 
@@ -80,7 +80,7 @@ export const getHomeSettings = cache(async () => {
 // React Server Component request-local memoization only. No cross-request cache:
 // changes remain visible on the next render; never cache bookings or authorization.
 export const getSettings = cache(async (): Promise<SiteSettingsData> => {
-  const row = await prisma.siteSettings.findUnique({ where: { id: "main" } });
+  const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: adminSettingsSelect });
   if (!row) return DEFAULTS;
   return { ...contactFrom(row), transferNumber: row.transferNumber, ...mediaFrom(row) };
 });

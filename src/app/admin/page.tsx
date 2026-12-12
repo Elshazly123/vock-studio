@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { teamSelect } from "@/lib/auth";
 import { getAccountSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { getSettings } from "@/lib/settings";
 import { bookingAdminSetSelect } from "@/lib/read-projections";
 import { getDepositPolicy } from "@/lib/deposit-policy";
 import {queryBookingPage,PAGE_SIZE} from "@/lib/booking-list";
@@ -33,7 +32,6 @@ export default async function AdminPage() {
     : [];
 
   const team = user.canTeam ? await prisma.teamMember.findMany({ orderBy: { createdAt: "asc" }, select: teamSelect }) : [];
-  const settings = user.canSettings ? await getSettings() : null;
 
   return (
     <AdminDashboard
@@ -46,19 +44,6 @@ export default async function AdminPage() {
       initialDepositPolicy={await getDepositPolicy()}
       initialTeam={team}
       initialBlockedSlots={blockedSlots.map((slot) => ({ ...slot, date: slot.date.toISOString() }))}
-      initialSettings={
-        settings ?? {
-          whatsappNumber: "",
-          address: "",
-          transferNumber: "",
-          instagramUrl: null,
-          facebookUrl: null,
-          tiktokUrl: null,
-          instagramPosts: [],
-          heroImages: [],
-          heroVideoUrl: null,
-        }
-      }
     />
   );
 }

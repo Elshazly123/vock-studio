@@ -41,6 +41,7 @@ import {
   removeWaitlistEntry,
   getStats,
   loadBookingPage,
+  loadAdminSettings,
   updateInstagramPosts,
   updateHeroImages,
   updateHeroVideo,
@@ -118,7 +119,6 @@ export default function AdminDashboard({
   initialDepositPolicy,
   initialTeam,
   initialBlockedSlots,
-  initialSettings,
   locale,
 }: {
   user: SessionPayload;
@@ -129,7 +129,6 @@ export default function AdminDashboard({
   initialDepositPolicy: DepositPolicyData;
   initialTeam: TeamRow[];
   initialBlockedSlots: BlockedSlotRow[];
-  initialSettings: SettingsRow;
   locale: Locale;
 }) {
   const router = useRouter();
@@ -205,9 +204,25 @@ export default function AdminDashboard({
       {tab === "coupons" && <CouponsTab />}
       {tab === "team" && <TeamTab team={initialTeam} />}
       {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
-      {tab === "settings" && <SettingsTab settings={initialSettings} />}
+      {tab === "settings" && user.canSettings && <DeferredSettingsTab locale={locale} />}
     </section>
   );
+}
+
+function DeferredSettingsTab({ locale }: { locale: Locale }) {
+  const [settings, setSettings] = useState<SettingsRow | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    loadAdminSettings().then(value => { if (active) setSettings(value); }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
+  const ar = locale === "ar";
+  if (failed) return <div role="alert" className="space-y-3"><p>{ar ? "تعذر تحميل الإعدادات" : "Could not load settings"}</p><button type="button" className="btn-secondary" onClick={() => setAttempt(v => v + 1)}>{ar ? "إعادة المحاولة" : "Retry"}</button></div>;
+  if (!settings) return <p role="status">{ar ? "جاري تحميل الإعدادات…" : "Loading settings…"}</p>;
+  return <SettingsTab settings={settings} />;
 }
 
 function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[] }) {
@@ -339,8 +354,8 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
                   <td className="py-2 pr-2">{formatEGP(b.depositAmount)}</td>
                   <td className="py-2 pr-2">
                     {b.paymentProofUrl ? (
-                      <button onClick={() => setLightbox(b.paymentProofUrl)}>
-                        <img src={b.paymentProofUrl} alt="إثبات" className="h-10 w-10 rounded-sm border border-neutral-800 object-cover hover:border-orange-500" />
+                      <button type="button" onClick={() => setLightbox(b.paymentProofUrl)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-orange-400 hover:border-orange-500">
+                        عرض الإثبات
                       </button>
                     ) : (
                       <span className="text-xs text-neutral-600">—</span>
