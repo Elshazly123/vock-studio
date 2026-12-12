@@ -190,6 +190,7 @@ export async function addSet() {
       amenities: "[]",
       images: "[]",
     },
+    select: { id: true },
   });
   return created.id;
 }
@@ -204,45 +205,51 @@ export async function updateSet(
   const data = z.object({
     name: label, tag: label, description, isActive: z.boolean(), nameEn: label, tagEn: label, descriptionEn: description,
   }).partial().strict().parse(fields);
-  await prisma.set.update({ where: { id: recordId.parse(id) }, data });
+  await prisma.set.update({ where: { id: recordId.parse(id) }, data, select: { id: true } });
 }
 
 export async function deleteSet(id: string) {
   await requirePermission("canSets");
   try {
-    await prisma.set.delete({ where: { id: recordId.parse(id) } });
+    await prisma.set.delete({ where: { id: recordId.parse(id) }, select: { id: true } });
     return { mode: "deleted" as const };
   } catch {
     // فيه حجوزات مرتبطة بالسيت ده، فمينفعش يتمسح نهائي (عشان محتفظين بسجل
     // الحجوزات القديمة). بدل كده بنخفيه من الموقع بس (isActive: false).
-    await prisma.set.update({ where: { id: recordId.parse(id) }, data: { isActive: false } });
+    await prisma.set.update({ where: { id: recordId.parse(id) }, data: { isActive: false }, select: { id: true } });
     return { mode: "archived" as const };
   }
 }
 
-// الصورة بتتخزن كـ data URL جوه عمود images (JSON array) بدل ملف على الديسك —
-// اختيار مقصود عشان يشتغل صح على استضافات serverless زي Vercel اللي نظام
-// الملفات فيها مؤقت. لو حجم الصور الكلي كبر أوي، الخطوة الجاية المنطقية هي
-// النقل لتخزين خارجي (S3 / Cloudinary) بدل الداتابيز.
+// Catalog images retain the current storage adapter. Normalize before the transaction;
+ // serialize concurrent appends, and return only the identifier rather than all images.
 export async function addSetImage(setId: string, dataUrl: string) {
   await requirePermission("canSets");
-  const set = await prisma.set.findUnique({ where: { id: recordId.parse(setId) } });
-  if (!set) throw new Error("السيت مش موجود");
-  const images = JSON.parse(set.images) as string[];
+  const id = recordId.parse(setId);
   const image = await normalizeReceipt(dataUrl);
   if (!image) throw new Error("صورة غير صالحة");
-  images.push(await storeCatalogImage(image));
-  await prisma.set.update({ where: { id: recordId.parse(setId) }, data: { images: JSON.stringify(images) } });
+  const stored = await storeCatalogImage(image);
+  await serializable(async tx => {
+    const set = await tx.set.findUnique({ where: { id }, select: { images: true } });
+    if (!set) throw new Error("السيت مش موجود");
+    const images = JSON.parse(set.images) as string[];
+    images.push(stored);
+    await tx.set.update({ where: { id }, data: { images: JSON.stringify(images) }, select: { id: true } });
+  });
 }
 
 export async function removeSetImage(setId: string, index: number) {
   await requirePermission("canSets");
-  const set = await prisma.set.findUnique({ where: { id: recordId.parse(setId) } });
+  const id = recordId.parse(setId);
+  const set = await prisma.set.findUnique({ where: { id }, select: { images: true } });
   if (!set) throw new Error("السيت مش موجود");
   const images = JSON.parse(set.images) as string[];
   if (!Number.isInteger(index) || index < 0 || index >= images.length) return;
   images.splice(index, 1);
-  await prisma.set.update({ where: { id: recordId.parse(setId) }, data: { images: JSON.stringify(images) } });
+  // Do not retry an index-based deletion against a changed array.
+  // A conflicting write must be refreshed by the caller, not silently overwritten.
+  const result = await prisma.set.updateMany({ where: { id, images: set.images }, data: { images: JSON.stringify(images) } });
+  if (result.count !== 1) throw new Error("الصور اتغيرت، حدّث الصفحة وحاول تاني");
 }
 
 // ---------- الأسعار ----------
@@ -392,6 +399,7 @@ export async function updateInstagramPosts(posts: string[]) {
     where: { id: "main" },
     update: { instagramPosts: JSON.stringify(posts) },
     create: { id: "main", instagramPosts: JSON.stringify(posts) },
+    select: { id: true },
   });
 }
 
@@ -412,6 +420,7 @@ export async function updateHeroImages(images: string[]) {
     where: { id: "main" },
     update: { heroImages: JSON.stringify(images) },
     create: { id: "main", heroImages: JSON.stringify(images) },
+    select: { id: true },
   });
 }
 
@@ -422,6 +431,7 @@ export async function updateHeroVideo(url: string | null) {
     where: { id: "main" },
     update: { heroVideoUrl: url },
     create: { id: "main", heroVideoUrl: url },
+    select: { id: true },
   });
 }
 
@@ -445,6 +455,7 @@ export async function updateSettings(data: {
     where: { id: "main" },
     update: data,
     create: { id: "main", ...data },
+    select: { id: true },
   });
 }
 

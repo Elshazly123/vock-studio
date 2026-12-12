@@ -4,7 +4,7 @@ import { WorkGrid, portfolioCopy } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
 import { portfolioCategorySelect, projectOrder, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
-import { getSettings } from "@/lib/settings";
+import { getContactSettings } from "@/lib/settings";
 import { toWhatsappLink } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,7 +19,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const [locale, categories, settings, query] = await Promise.all([
     getLocale(),
     prisma.portfolioCategory.findMany({ select: portfolioCategorySelect, orderBy: [{ position: "asc" }, { id: "asc" }] }),
-    getSettings(),
+    getContactSettings(),
     searchParams,
   ]);
   const current = categories.find(({ slug }) => slug === query.category);

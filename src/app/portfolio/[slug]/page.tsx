@@ -1,5 +1,6 @@
 import { isPreview, siteOrigin } from "@/lib/deployment";
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import PortfolioViewImage from "@/components/PortfolioViewImage";
 import { notFound } from "next/navigation";
@@ -10,14 +11,15 @@ import { prisma } from "@/lib/prisma";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> };
 
-async function getProject(slug: string, preview: boolean) {
+// Memoize only within this render, including authorization for a private preview.
+const getProject = cache(async (slug: string, preview: boolean) => {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80) return null;
   const internal = preview && await canManagePortfolio();
   if (preview && !internal) return null;
   return prisma.portfolioProject.findUnique({
     where: { slug, ...(internal ? {} : publicPortfolioWhere()) }, select: projectSelect,
   });
-}
+});
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const preview = (await searchParams).preview === "1";

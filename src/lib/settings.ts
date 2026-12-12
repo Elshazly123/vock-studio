@@ -68,7 +68,7 @@ export const getPaymentSettings = cache(async () => {
   return row ?? { transferNumber: DEFAULTS.transferNumber, address: DEFAULTS.address };
 });
 
-// Only the homepage needs hero media. The layout never reads this column.
+// Only the homepage needs hero media. The layout and public portfolio never read these columns.
 export const getHomeSettings = cache(async () => {
   const [contact, row] = await Promise.all([
     getContactSettings(),

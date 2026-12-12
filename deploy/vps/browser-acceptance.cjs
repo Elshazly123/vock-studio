@@ -66,7 +66,13 @@ async function main(){
  const listing=await mobile.goto(origin+'/portfolio');
  assert.equal(listing.status(),200);
  phase='mobile published title';
- await mobile.getByText(title,{exact:true}).first().waitFor();
+ // Diagnose publication without logging markup, credentials or response bodies.
+ try {
+   await mobile.getByRole('heading',{name:title,exact:true}).first().waitFor();
+ } catch(e) {
+   console.log(JSON.stringify({pageStatus:listing.status(),renderedWorkCount:await mobile.locator('.portfolio-grid > li').count(),expectedTitlePresent:await mobile.locator('h3').evaluateAll((nodes,title)=>nodes.some(n=>n.textContent?.trim()===title),title),emptyMessage:await mobile.locator('.portfolio-empty').count(),publicHeadingCount:await mobile.locator('h1').count()}));
+   throw e;
+ }
  phase='mobile project link';
  const projectPath=await mobile.locator('a[href^="/portfolio/work-"]').first().getAttribute('href');
  assert.match(projectPath,/^\/portfolio\/work-[a-f0-9-]+$/);
