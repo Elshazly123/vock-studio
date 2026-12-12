@@ -515,8 +515,9 @@ function SetsTab({ sets }: { sets: SetRow[] }) {
     router.refresh();
   }
 
-  async function handleRemoveImage(setId: string, index: number) {
-    await removeSetImage(setId, index);
+  async function handleRemoveImage(setId: string, index: number, expectedImage: string) {
+    try { await removeSetImage(setId, index, expectedImage); }
+    catch { window.alert("الصور اتغيرت أو تعذر الحذف. راجع الصور وحاول تاني."); }
     router.refresh();
   }
 
@@ -571,7 +572,7 @@ function SetsTab({ sets }: { sets: SetRow[] }) {
                     <div key={i} className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={img} alt="" className="h-20 w-20 rounded-sm border border-neutral-800 object-cover" />
-                      <button onClick={() => handleRemoveImage(s.id, i)} className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] text-white">
+                      <button onClick={() => handleRemoveImage(s.id, i, img)} className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] text-white">
                         ✕
                       </button>
                     </div>

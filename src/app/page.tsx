@@ -1,6 +1,7 @@
 import { HomepageWork } from "@/components/PortfolioWorks";
 import { getHomepagePortfolio } from "@/lib/portfolio";
 import Image from "next/image";
+import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { parseSet, toWhatsappLink } from "@/lib/types";
@@ -39,7 +40,7 @@ export default async function HomePage() {
           <div className="grid grid-cols-3 gap-[2px] bg-neutral-800 sm:grid-cols-4 lg:grid-cols-6">
             {heroFrames.map((src, i) => (
               <div key={i} className="relative aspect-[4/5] overflow-hidden bg-neutral-900">
-                <Image src={src} alt="" fill sizes="(max-width: 639px) 33vw, (max-width: 1023px) 25vw, 17vw" className="object-cover" priority={i === 0} />
+                <Image src={src} unoptimized={publicCatalogUrl(src)} alt="" fill sizes="(max-width: 639px) 33vw, (max-width: 1023px) 25vw, 17vw" className="object-cover" priority={i === 0} />
               </div>
             ))}
           </div>

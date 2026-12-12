@@ -4,6 +4,7 @@ import {open} from "node:fs/promises";
 import {mediaFile,writeMedia} from "./local-media.mjs";
 import {localPortfolioEnabled,localPortfolioReady} from "./local-portfolio";
 import {matchesMediaHeader} from "./portfolio-upload-rules";
+import {storePublicCatalogImage} from "./catalog-blob";
 const root="/var/lib/vock-media";
 const sha=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
 const valid=(b:Buffer)=>b.length>3&&b.length<=512*1024&&matchesMediaHeader("image/jpeg",b)&&b.at(-2)===255&&b.at(-1)===217;
@@ -13,7 +14,7 @@ async function load(id:string){
  try{const s=await h.stat();if(!s.isFile()||s.size<4||s.size>512*1024)throw Error("Invalid catalog file");const b=await h.readFile();if(!valid(b)||sha(b)!==id)throw Error("Catalog digest mismatch");return b;}finally{await h.close();}
 }
 export async function storeCatalogImage(image:Buffer){
- if(!localPortfolioEnabled())return "data:image/jpeg;base64,"+image.toString("base64");
+ if(!localPortfolioEnabled())return (await storePublicCatalogImage(image)) ?? ("data:image/jpeg;base64,"+image.toString("base64"));
  if(!localPortfolioReady()||!valid(image))throw Error("Catalog storage unavailable");
  const id=sha(image),pathname=pathFor(id);
  try{await writeMedia(root,pathname,"image/jpeg",image.length,Date.now()+30000,new Response(new Uint8Array(image)).body,(_mime,bytes)=>matchesMediaHeader("image/jpeg",bytes));}catch(e){try{await load(id);}catch{throw e;}}

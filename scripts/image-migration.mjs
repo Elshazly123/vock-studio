@@ -41,7 +41,7 @@ export function replacements(plan, verified, origin){
 }
 // Operator-only dry-run: no network or database access. Creates a new private directory.
 async function main(){
-  const [mode,input,dir,max]=process.argv.slice(2);if(mode!=='--plan'||!input||!dir||!max||process.env.VERCEL==='1'||process.env.CI==='true')throw Error('Usage: node scripts/catalog-image-migration.mjs --plan private-input.json new-private-dir MAX_BYTES');
+  const [mode,input,dir,max]=process.argv.slice(2);if(mode!=='--plan'||!input||!dir||!max||process.env.VERCEL==='1'||process.env.CI==='true')throw Error('Usage: node scripts/image-migration.mjs --plan private-input.json new-private-dir MAX_BYTES');
   const budget=Number(max);if(!Number.isSafeInteger(budget)||budget<1||budget>100*1024*1024)throw Error('Invalid budget');
   const raw=await readFile(input);if(raw.length>budget*4+1024*1024)throw Error('Input too large');
   const plan=planImages(JSON.parse(raw.toString('utf8')),budget);

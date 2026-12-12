@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
 import Link from "next/link";
 import { localizeSet, type SetSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
@@ -18,6 +19,7 @@ export default function SetCard({ s, index, big, locale }: { s: SetSummary; inde
       {s.images[0] ? (
         <Image
           src={s.images[0]}
+          unoptimized={publicCatalogUrl(s.images[0])}
           alt={l.name}
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"

@@ -238,13 +238,14 @@ export async function addSetImage(setId: string, dataUrl: string) {
   });
 }
 
-export async function removeSetImage(setId: string, index: number) {
+export async function removeSetImage(setId: string, index: number, expectedImage: string) {
   await requirePermission("canSets");
   const id = recordId.parse(setId);
   const set = await prisma.set.findUnique({ where: { id }, select: { images: true } });
   if (!set) throw new Error("السيت مش موجود");
   const images = JSON.parse(set.images) as string[];
   if (!Number.isInteger(index) || index < 0 || index >= images.length) return;
+  if (typeof expectedImage !== "string" || images[index] !== expectedImage) throw new Error("الصور اتغيرت، حدّث الصفحة وحاول تاني");
   images.splice(index, 1);
   // Do not retry an index-based deletion against a changed array.
   // A conflicting write must be refreshed by the caller, not silently overwritten.
