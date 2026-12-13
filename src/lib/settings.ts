@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { boundedPublicCache } from "./public-cache";
+import { PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG } from "./public-cache-policy";
 import { prisma } from "./prisma";
 import type { SiteSettingsData } from "./types";
 import { publicContactSelect, homeMediaSelect, paymentSettingsSelect, adminSettingsSelect } from "./read-projections";
@@ -57,27 +59,28 @@ function mediaFrom(row: { instagramPosts: string; heroImages: string; heroVideoU
   };
 }
 
-// Public layout and structured data share one small read per server render.
-export const getContactSettings = cache(async (): Promise<ContactSettings> => {
+// Shared anonymous cache plus request-local memoization; excludes transfer number and media.
+export const getContactSettings = cache(boundedPublicCache(async (): Promise<ContactSettings> => {
   const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: publicContactSelect });
   return contactFrom(row ?? DEFAULTS);
-});
+}, PUBLIC_CONTACT_TAG));
 
 export const getPaymentSettings = cache(async () => {
   const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: paymentSettingsSelect });
   return row ?? { transferNumber: DEFAULTS.transferNumber, address: DEFAULTS.address };
 });
 
-// Only the homepage needs hero media. The layout and public portfolio never read these columns.
+// Only the homepage needs hero media. Large or inline legacy data is never persisted in cache.
+const getPublicHomeMedia = boundedPublicCache(async () => {
+  const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: homeMediaSelect });
+  return row ? mediaFrom(row) : { instagramPosts: [], heroImages: [], heroVideoUrl: null };
+}, PUBLIC_HOME_MEDIA_TAG);
 export const getHomeSettings = cache(async () => {
-  const [contact, row] = await Promise.all([
-    getContactSettings(),
-    prisma.siteSettings.findUnique({ where: { id: "main" }, select: homeMediaSelect }),
-  ]);
-  return { ...contact, ...(row ? mediaFrom(row) : { instagramPosts: [], heroImages: [], heroVideoUrl: null }) };
+  const [contact, media] = await Promise.all([getContactSettings(), getPublicHomeMedia()]);
+  return { ...contact, ...media };
 });
 
-// React Server Component request-local memoization only. No cross-request cache:
+// Admin settings use request-local memoization only. No cross-request cache:
 // changes remain visible on the next render; never cache bookings or authorization.
 export const getSettings = cache(async (): Promise<SiteSettingsData> => {
   const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: adminSettingsSelect });

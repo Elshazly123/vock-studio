@@ -16,7 +16,8 @@ import { storeCatalogImage } from "@/lib/local-catalog";
 import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types";
 import {currentCancellationHours} from "./cancellation-policy";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { PUBLIC_CATALOG_TAG, PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG } from "./public-cache-policy";
 import {queryBookingPage} from "./booking-list";
 import {paymentInput,recordPaymentInTransaction,paymentTotals} from "./booking-finance";
 import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBookingInTransaction} from "./booking-management";
@@ -195,6 +196,7 @@ export async function addSet() {
     },
     select: { id: true },
   });
+  revalidateTag(PUBLIC_CATALOG_TAG);
   return created.id;
 }
 
@@ -209,19 +211,23 @@ export async function updateSet(
     name: label, tag: label, description, isActive: z.boolean(), nameEn: label, tagEn: label, descriptionEn: description,
   }).partial().strict().parse(fields);
   await prisma.set.update({ where: { id: recordId.parse(id) }, data, select: { id: true } });
+  revalidateTag(PUBLIC_CATALOG_TAG);
 }
 
 export async function deleteSet(id: string) {
   await requirePermission("canSets");
+  let mode: "deleted" | "archived";
   try {
     await prisma.set.delete({ where: { id: recordId.parse(id) }, select: { id: true } });
-    return { mode: "deleted" as const };
+    mode = "deleted";
   } catch {
     // فيه حجوزات مرتبطة بالسيت ده، فمينفعش يتمسح نهائي (عشان محتفظين بسجل
     // الحجوزات القديمة). بدل كده بنخفيه من الموقع بس (isActive: false).
     await prisma.set.update({ where: { id: recordId.parse(id) }, data: { isActive: false }, select: { id: true } });
-    return { mode: "archived" as const };
+    mode = "archived";
   }
+  revalidateTag(PUBLIC_CATALOG_TAG);
+  return { mode };
 }
 
 // Catalog images retain the current storage adapter. Normalize before the transaction;
@@ -239,6 +245,7 @@ export async function addSetImage(setId: string, dataUrl: string) {
     images.push(stored);
     await tx.set.update({ where: { id }, data: { images: JSON.stringify(images) }, select: { id: true } });
   });
+  revalidateTag(PUBLIC_CATALOG_TAG);
 }
 
 export async function removeSetImage(setId: string, index: number, expectedImage: string) {
@@ -254,6 +261,7 @@ export async function removeSetImage(setId: string, index: number, expectedImage
   // A conflicting write must be refreshed by the caller, not silently overwritten.
   const result = await prisma.set.updateMany({ where: { id, images: set.images }, data: { images: JSON.stringify(images) } });
   if (result.count !== 1) throw new Error("الصور اتغيرت، حدّث الصفحة وحاول تاني");
+  revalidateTag(PUBLIC_CATALOG_TAG);
 }
 
 // ---------- الأسعار ----------
@@ -405,6 +413,8 @@ export async function updateInstagramPosts(posts: string[]) {
     create: { id: "main", instagramPosts: JSON.stringify(posts) },
     select: { id: true },
   });
+  revalidateTag(PUBLIC_HOME_MEDIA_TAG);
+  revalidateTag(PUBLIC_CONTACT_TAG);
 }
 
 // ---------- وسائط الهيرو (صور/فيديو الصفحة الرئيسية) ----------
@@ -426,6 +436,8 @@ export async function updateHeroImages(images: string[]) {
     create: { id: "main", heroImages: JSON.stringify(images) },
     select: { id: true },
   });
+  revalidateTag(PUBLIC_HOME_MEDIA_TAG);
+  revalidateTag(PUBLIC_CONTACT_TAG);
 }
 
 export async function updateHeroVideo(url: string | null) {
@@ -437,6 +449,8 @@ export async function updateHeroVideo(url: string | null) {
     create: { id: "main", heroVideoUrl: url },
     select: { id: true },
   });
+  revalidateTag(PUBLIC_HOME_MEDIA_TAG);
+  revalidateTag(PUBLIC_CONTACT_TAG);
 }
 
 // ---------- إعدادات الموقع العامة ----------
@@ -468,6 +482,8 @@ export async function updateSettings(data: {
     create: { id: "main", ...data },
     select: { id: true },
   });
+  revalidateTag(PUBLIC_CONTACT_TAG);
+  revalidateTag(PUBLIC_HOME_MEDIA_TAG);
 }
 
 // ---------- الفريق ----------

@@ -3,8 +3,8 @@ import { getHomepagePortfolio } from "@/lib/portfolio";
 import Image from "next/image";
 import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { parseSet, toWhatsappLink } from "@/lib/types";
+import { getPublicCatalog } from "@/lib/public-catalog";
+import { toWhatsappLink } from "@/lib/types";
 import { getHomeSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
@@ -15,11 +15,10 @@ import InstagramFeed from "@/components/InstagramFeed";
 export const revalidate = 30;
 
 export default async function HomePage() {
-  const [raw,settings,work,locale]=await Promise.all([
-    prisma.set.findMany({where:{isActive:true},orderBy:{name:"asc"}}),
+  const [sets,settings,work,locale]=await Promise.all([
+    getPublicCatalog(),
     getHomeSettings(),getHomepagePortfolio(),getLocale()
   ]);
-  const sets=raw.map(parseSet);
   const heroFrames = settings.heroImages.length > 0 ? settings.heroImages.slice(0, 12) : sets.flatMap((st) => st.images).slice(0, 12);
   const s = t(locale);
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";

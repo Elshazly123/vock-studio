@@ -1,5 +1,4 @@
-import { prisma } from "@/lib/prisma";
-import { parseSet } from "@/lib/types";
+import { getPublicCatalog } from "@/lib/public-catalog";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import BentoGrid from "@/components/BentoGrid";
@@ -12,8 +11,7 @@ export async function generateMetadata() {
 }
 
 export default async function SetsPage() {
-  const raw = await prisma.set.findMany({ where: { isActive: true }, orderBy: { name: "asc" } });
-  const sets = raw.map(parseSet);
+  const sets = await getPublicCatalog();
   const locale = await getLocale();
   const s = t(locale);
 
