@@ -551,13 +551,7 @@ GRANT SELECT,INSERT,DELETE ON TABLE public."WaitlistEntry" TO vock_rehearsal_run
 GRANT SELECT (id) ON public."AccountAudit" TO vock_rehearsal_runtime;
 
 CREATE TABLE public."ConversionVisit" (
- id text PRIMARY KEY CHECK (id ~ '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12} OR (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped)<>208 THEN RAISE EXCEPTION 'Release schema incomplete'; END IF; END $final$;
-
-INSERT INTO public."Set"("id","slug","name","tag","address","description","amenities","images","nameEn","updatedAt") VALUES ('qa-set-a','qa-set-a','سيت تجريبي أ','QA','LOCAL QA','TEST ONLY','[]','[]','Test Set A',CURRENT_TIMESTAMP),('qa-set-b','qa-set-b','سيت تجريبي ب','QA','LOCAL QA','TEST ONLY','[]','[]','Test Set B',CURRENT_TIMESTAMP);
-INSERT INTO public."PricingCategory"("id","key","label","includes","labelEn") VALUES ('qa-location','location','لوكيشن تجريبي','[]','Test location');
-INSERT INTO public."PricingTier"("id","categoryId","hours","price","original") VALUES ('qa-hour','qa-location',1,400,400),('qa-two-hours','qa-location',2,750,750),('qa-package','qa-location',20,6000,8000);
-COMMIT;
-),
+ id text PRIMARY KEY CHECK (id ~ '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'),
  source text NOT NULL CHECK (source IN ('facebook','instagram','google','tiktok','whatsapp','direct','other')),
  "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
  "sawPortfolio" boolean NOT NULL DEFAULT false,
@@ -573,7 +567,7 @@ REVOKE ALL ON public."ConversionVisit",public."ConversionBooking" FROM PUBLIC,vo
 GRANT SELECT,INSERT,UPDATE,DELETE ON public."ConversionVisit" TO vock_rehearsal_runtime;
 GRANT SELECT,INSERT ON public."ConversionBooking" TO vock_rehearsal_runtime;
 
-DO $final$ BEGIN IF (SELECT count(*) FROM pg_tables WHERE schemaname='public')<>26 OR (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped)<>201 THEN RAISE EXCEPTION 'Release schema incomplete'; END IF; END $final$;
+DO $final$ BEGIN IF (SELECT count(*) FROM pg_tables WHERE schemaname='public')<>26 OR (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped)<>208 THEN RAISE EXCEPTION 'Release schema incomplete'; END IF; END $final$;
 
 INSERT INTO public."Set"("id","slug","name","tag","address","description","amenities","images","nameEn","updatedAt") VALUES ('qa-set-a','qa-set-a','سيت تجريبي أ','QA','LOCAL QA','TEST ONLY','[]','[]','Test Set A',CURRENT_TIMESTAMP),('qa-set-b','qa-set-b','سيت تجريبي ب','QA','LOCAL QA','TEST ONLY','[]','[]','Test Set B',CURRENT_TIMESTAMP);
 INSERT INTO public."PricingCategory"("id","key","label","includes","labelEn") VALUES ('qa-location','location','لوكيشن تجريبي','[]','Test location');
