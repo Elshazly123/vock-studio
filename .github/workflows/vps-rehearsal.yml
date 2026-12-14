@@ -53,6 +53,7 @@ jobs:
           try { data=JSON.parse(fs.readFileSync(path,'utf8')); } catch { throw Error('Audit response unavailable'); }
           if(data.error || !data.metadata || !data.vulnerabilities) throw Error('Audit did not return advisory details');
           console.log(JSON.stringify({scope,status:Number(status),counts:data.metadata.vulnerabilities,packages:Object.entries(data.vulnerabilities).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,advisories:v.via.filter(a=>typeof a==='object').map(a=>({title:a.title,url:a.url,range:a.range,severity:a.severity})),via:v.via.filter(a=>typeof a==='string')}))}));
+          if (data.metadata.vulnerabilities.high || data.metadata.vulnerabilities.critical) throw Error('High or critical dependency advisories remain: '+scope);
           NODE
           done
       - name: Run offline encryption tests
