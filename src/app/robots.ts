@@ -1,14 +1,6 @@
-import { isPreview, siteOrigin } from "@/lib/deployment";
-import type { MetadataRoute } from "next";
-
-export default function robots(): MetadataRoute.Robots {
-  if (isPreview() || process.env.VOCK_VPS_REHEARSAL === "1") return { rules: { userAgent: "*", disallow: "/" } };
-  return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: ["/admin"],
-    },
-    sitemap: `${siteOrigin()}/sitemap.xml`,
-  };
+import type {MetadataRoute} from "next";
+import {publicIndexing,OFFICIAL_ORIGIN} from "@/lib/seo";
+export default function robots():MetadataRoute.Robots{
+ if(!publicIndexing())return {rules:{userAgent:"*",disallow:"/"}};
+ return {rules:{userAgent:"*",allow:"/",disallow:["/api/","/portfolio/upload/"]},sitemap:OFFICIAL_ORIGIN+"/sitemap.xml"};
 }

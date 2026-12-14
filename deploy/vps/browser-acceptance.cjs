@@ -199,6 +199,22 @@ async function main(){
  assert.equal(await p.getByTestId('conversion-rate').innerText(),'100%');
  await p.getByRole('row').filter({hasText:'Instagram'}).waitFor();
  console.log('Browser: optional first-party Instagram visit attributed to real pending then confirmed booking.');
+ phase='SEO service pages and preview index protection';
+ for(const [url,lang,title] of [
+  ['/services/podcast-studio-cairo','ar','استوديو تصوير بودكاست في مدينة نصر، القاهرة'],
+  ['/en/services/podcast-studio-cairo','en','Podcast recording studio in Nasr City, Cairo'],
+  ['/services/reels-studio-cairo','ar','استوديو تصوير ريلز ومحتوى سوشيال ميديا في القاهرة'],
+  ['/en/services/photography-studio-cairo','en','Photography studio in Nasr City, Cairo']
+ ]){
+  const response=await mobile.goto(origin+url);assert.equal(response.status(),200);
+  assert.match(response.headers()['x-robots-tag']??'',/noindex/);
+  await mobile.locator('article[lang="'+lang+'"]').getByRole('heading',{name:title,exact:true}).waitFor();
+  assert.ok((await mobile.title()).includes(title));
+  assert.equal(await mobile.locator('link[rel=canonical]').count(),0);
+ }
+ assert.equal((await pub.request.get(origin+'/services/unknown')).status(),404);
+ assert.ok((await (await pub.request.get(origin+'/robots.txt')).text()).includes('Disallow: /'));
+ console.log('Browser: service pages, localized metadata, unknown slug 404 and preview noindex passed.');
  phase='home real core category content';
  await section.getByRole('button',{name:'Portfolio',exact:true}).click();
  const verticalVideo=path.join(process.env.RUNNER_TEMP,'vock-test-vertical.webm');
