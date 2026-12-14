@@ -37,6 +37,24 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Identify dependency advisories without installing or changing packages
+        run: |
+          set -euo pipefail
+          for scope in all runtime; do
+            args=()
+            if [[ "$scope" == runtime ]]; then args+=(--omit=dev); fi
+            report="$RUNNER_TEMP/vock-audit-$scope.json"
+            status=0
+            npm audit --package-lock-only --ignore-scripts --registry=https://registry.npmjs.org/ --json "${args[@]}" >"$report" || status=$?
+            node - "$report" "$scope" "$status" <<'NODE'
+          const fs=require('node:fs');
+          const [path,scope,status]=process.argv.slice(2);
+          let data;
+          try { data=JSON.parse(fs.readFileSync(path,'utf8')); } catch { throw Error('Audit response unavailable'); }
+          if(data.error || !data.metadata || !data.vulnerabilities) throw Error('Audit did not return advisory details');
+          console.log(JSON.stringify({scope,status:Number(status),counts:data.metadata.vulnerabilities,packages:Object.entries(data.vulnerabilities).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,advisories:v.via.filter(a=>typeof a==='object').map(a=>({title:a.title,url:a.url,range:a.range,severity:a.severity})),via:v.via.filter(a=>typeof a==='string')}))}));
+          NODE
+          done
       - name: Run offline encryption tests
         run: python3 -W error::ResourceWarning -m unittest discover -s deploy/vps -p test_backup_bundle.py
       - name: Build and test isolated Docker stack
