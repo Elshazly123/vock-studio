@@ -147,9 +147,17 @@ async function main(){
  phase='customer booking';
  await mobile.goto(origin+'/book/qa-set-a?categoryId=qa-location&hours=1');
  const date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
- await mobile.locator('input[type=date]').fill(date);
+ // Wait for hydration and the fresh availability response for the chosen day.
+ await mobile.locator('input[type=date]').waitFor();
+ await mobile.waitForFunction(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Next: your details');return b&& !document.querySelector('main')?.innerText.includes('Loading times');});
+ const dateField=mobile.locator('input[type=date]');
+ const slotResponse=mobile.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.startsWith('/book/qa-set-'));
+ await dateField.fill(date);assert.equal(await dateField.inputValue(),date);
+ assert.equal((await slotResponse).status(),200);
+ phase='selected day available slot';
  await mobile.getByRole('button',{name:'10:00',exact:true}).click();
  await mobile.getByRole('button',{name:'Next: your details',exact:true}).click();
+ phase='customer contact fields';
  await mobile.getByPlaceholder('Full name').fill('Synthetic CI customer');
  await mobile.getByPlaceholder('01xxxxxxxxx').fill('01000000000');
  await mobile.getByPlaceholder('name@email.com').fill('fixture@example.invalid');
@@ -168,9 +176,17 @@ async function main(){
  console.log('Browser: stale booking quote rejected after price change.');
  phase='fresh quote and customer booking';
  await mobile.goto(origin+'/book/qa-set-a?categoryId=qa-location&hours=1');
- await mobile.locator('input[type=date]').fill(date);
+ // Wait for hydration and the fresh availability response for the chosen day.
+ await mobile.locator('input[type=date]').waitFor();
+ await mobile.waitForFunction(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Next: your details');return b&& !document.querySelector('main')?.innerText.includes('Loading times');});
+ const dateField=mobile.locator('input[type=date]');
+ const slotResponse=mobile.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.startsWith('/book/qa-set-'));
+ await dateField.fill(date);assert.equal(await dateField.inputValue(),date);
+ assert.equal((await slotResponse).status(),200);
+ phase='selected day available slot';
  await mobile.getByRole('button',{name:'10:00',exact:true}).click();
  await mobile.getByRole('button',{name:'Next: your details',exact:true}).click();
+ phase='customer contact fields';
  await mobile.getByPlaceholder('Full name').fill('Synthetic CI customer');
  await mobile.getByPlaceholder('01xxxxxxxxx').fill('01000000000');
  await mobile.getByPlaceholder('name@email.com').fill('fixture@example.invalid');

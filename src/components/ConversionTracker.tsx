@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {usePathname} from "next/navigation";
 import Link from "next/link";
-import {recordConversionVisit} from "@/lib/conversion-actions";
+
 import {conversionEvent} from "@/lib/conversion-policy";
 import {analyticsChoice,chooseAnalytics,activeAnalyticsVisit,markConversionEvent,CONVERSION_PREF_EVENT} from "@/lib/conversion-client";
 import type {Locale} from "@/lib/i18n";
@@ -13,7 +13,8 @@ export default function ConversionTracker({locale}:{locale:Locale}){
  useEffect(()=>{
   const event=conversionEvent(path);if(choice!=="yes"||!event)return;
   const visit=activeAnalyticsVisit();if(!visit||visit.seen.includes(event))return;
-  void recordConversionVisit({id:visit.id,source:visit.source,event}).then(ok=>{if(ok)markConversionEvent(visit.id,event)}).catch(()=>{});
+  // Independent HTTP request: do not queue analytics with booking server actions.
+  void fetch("/api/conversions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:visit.id,source:visit.source,event}),credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok&&(await r.json()).ok)markConversionEvent(visit.id,event)}).catch(()=>{});
  },[choice,path]);
  if(choice!==null||!conversionEvent(path))return null;
  return <aside aria-label={ar?"تفضيلات التحليلات":"Analytics preferences"} className="fixed bottom-3 start-3 end-3 z-40 max-w-md rounded-lg border border-neutral-700 bg-neutral-950 p-4 text-sm text-neutral-200 shadow-xl sm:end-auto">
