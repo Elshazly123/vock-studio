@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import type {Prisma} from "@prisma/client";
-import {homepageVisibility,pinnedOrder,recentOrder,combineHomepageShowcase,missingHomeCategories,HOMEPAGE_WORK_LIMIT} from "./portfolio-homepage";
+import {homepageVisibility,pinnedOrder,recentOrder,combineHomepageShowcase,missingHomeCategories,HOMEPAGE_WORK_LIMIT,HOME_CORE_CATEGORIES} from "./portfolio-homepage";
 export function publicPortfolioWhere():{publishedAt:{not:null}}{return {publishedAt:{not:null}};}
 import { getCurrentUser } from "./session";
 import { parsePortfolioVideo } from "./portfolio-media";
@@ -25,7 +25,7 @@ export async function canManagePortfolio() {
 }
 
 export async function getHomepagePortfolio(tx:Prisma.TransactionClient=prisma) {
-  const [pinned, recent, settings] = await Promise.all([
+  const [pinned, recent, settings, categoryAvailability] = await Promise.all([
     tx.portfolioProject.findMany({
       where: {...homepageVisibility, featured:true}, orderBy:[...pinnedOrder], select:projectSelect,take:HOMEPAGE_WORK_LIMIT,
     }),
@@ -33,6 +33,8 @@ export async function getHomepagePortfolio(tx:Prisma.TransactionClient=prisma) {
       where: {...homepageVisibility, featured:false}, orderBy:[...recentOrder],select:projectSelect,take:HOMEPAGE_WORK_LIMIT,
     }),
     tx.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreel: { select: projectSelect } } }),
+    // Navigation remains accurate even if all six homepage slots are pinned or work is hidden from home.
+    tx.portfolioCategory.findMany({where:{slug:{in:[...HOME_CORE_CATEGORIES]},projects:{some:publicPortfolioWhere()}},select:{slug:true}}),
   ]);
   // Only query a missing category when the initial bounded reads did not find it.
   const fallback=await Promise.all(missingHomeCategories(pinned,recent).map(slug=>
@@ -42,7 +44,7 @@ export async function getHomepagePortfolio(tx:Prisma.TransactionClient=prisma) {
     })
   ));
   const reel = settings?.showreel;
-  return { featured:combineHomepageShowcase(pinned,recent,fallback.filter((project):project is NonNullable<typeof project>=>project!==null)), showreel: reel?.publishedAt && !reel.hiddenFromHome && projectVideo(reel) ? reel : null };
+  return { availableCategories:categoryAvailability.map(c=>c.slug), featured:combineHomepageShowcase(pinned,recent,fallback.filter((project):project is NonNullable<typeof project>=>project!==null)), showreel: reel?.publishedAt && !reel.hiddenFromHome && projectVideo(reel) ? reel : null };
 }
 
 export function coverPath(project: { id: string; coverVersion: number }) {

@@ -181,6 +181,38 @@ async function main(){
  await slot.waitFor();await mobile.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='10:00'&&b.disabled));
  const exp=await p.evaluate(async()=>{const r=await fetch('/admin/bookings/export',{credentials:'same-origin'});return {status:r.status,hasCustomer:(await r.text()).includes('Synthetic CI customer')};});assert.equal(exp.status,200);assert.ok(exp.hasCustomer);
  console.log('Browser: booking, cross-set availability and admin CSV passed.');
+ phase='home real core category content';
+ await section.getByRole('button',{name:'Portfolio',exact:true}).click();
+ const verticalVideo=path.join(process.env.RUNNER_TEMP,'vock-test-vertical.webm');
+ execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=orange:s=180x320:r=12','-t','2','-c:v','libvpx','-threads','1',verticalVideo],{stdio:'ignore'});
+ for(const [category,title,files] of [
+  ['podcast','Synthetic homepage podcast',[video]],
+  ['reels','Synthetic homepage reel',[verticalVideo]],
+  ['photography','Synthetic homepage photography',[image]],
+ ]){
+  await button('Upload new work').click();
+  const form=p.locator('section').filter({has:p.getByRole('heading',{name:'Add new work',exact:true})}).last();
+  await form.locator('input[type=file][multiple]').setInputFiles(files);
+  await form.getByPlaceholder('e.g. AI Podcast').fill(title);
+  await form.locator('select').selectOption('portfolio-'+category);
+  p.once('dialog',d=>d.accept());
+  await form.getByRole('button',{name:'Upload & publish',exact:true}).click();
+  await form.waitFor({state:'hidden',timeout:60000});
+  await p.getByText('Work uploaded and published',{exact:true}).waitFor({timeout:60000});
+ }
+ await mobile.goto(origin+'/');
+ const homeWork=mobile.locator('#home-portfolio');
+ for(const [category,label,title,layout] of [
+  ['podcast','Podcasts','Synthetic homepage podcast','wide'],
+  ['reels','Reels','Synthetic homepage reel','vertical'],
+  ['photography','Photography','Synthetic homepage photography','wide'],
+ ]){
+  const collection=homeWork.locator('section[aria-label="'+label+'"]');
+  await collection.locator('.portfolio-grid-'+layout).getByRole('heading',{name:title,exact:true}).waitFor();
+  assert.equal(await homeWork.locator('nav a[href="/portfolio?category='+category+'"]').count(),1);
+ }
+ assert.equal(await homeWork.locator('video,iframe').count(),0);
+ console.log('Browser: actual podcast, vertical reel and photo-only work displayed in homepage collections without autoplay.');
  phase='logout';
  await button('Sign out').click();await p.waitForURL('**/admin/login');
  assert.equal((await ctx.request.get(origin+'/admin/bookings/export')).status(),403);

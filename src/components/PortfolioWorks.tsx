@@ -99,7 +99,7 @@ const homeCategoryCopy={
  photography:{en:"Photography",ar:"تصوير فوتوغرافي",enDetail:"Still images, with attention to every detail.",arDetail:"صور تبرز كل تفصيلة في المشهد.",number:"03"},
 } as const;
 
-export function HomepageWork({ featured, showreel, locale }: { featured: Project[]; showreel: Project | null; locale: Locale }) {
+export function HomepageWork({ featured, showreel, availableCategories, locale }: { featured: Project[]; showreel: Project | null; availableCategories:string[]; locale: Locale }) {
   const ar=locale==="ar",strings=portfolioCopy[locale];
   const shown=featured.filter(p=>p.id!==showreel?.id);
   const groups=groupPortfolio(shown);
@@ -120,7 +120,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
       <nav aria-label={ar?"أقسام الأعمال الرئيسية":"Featured portfolio categories"} className="grid gap-3 sm:grid-cols-3">
         {HOME_CORE_CATEGORIES.map(slug=>{
           const copy=homeCategoryCopy[slug];
-          const hasWork=featured.some(p=>p.category.slug===slug)||showreel?.category.slug===slug;
+          const hasWork=availableCategories.includes(slug);
           return <Link key={slug} href={hasWork?`/portfolio?category=${slug}`:"/sets"} className="group rounded-lg border border-[#3a2b23] bg-[#191410] p-5 transition hover:border-orange-500 focus-visible:border-orange-500">
             <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs text-orange-400">{copy.number}</span><span aria-hidden="true" className="text-orange-400">{ar?"←":"→"}</span></div>
             <h3 className="mt-3 text-xl font-semibold text-neutral-50">{ar?copy.ar:copy.en}</h3>
