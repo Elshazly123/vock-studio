@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import type {Prisma} from "@prisma/client";
-import {homepageVisibility,pinnedOrder,recentOrder,combineHomepageWork,HOMEPAGE_WORK_LIMIT} from "./portfolio-homepage";
+import {homepageVisibility,pinnedOrder,recentOrder,combineHomepageShowcase,missingHomeCategories,HOMEPAGE_WORK_LIMIT} from "./portfolio-homepage";
 export function publicPortfolioWhere():{publishedAt:{not:null}}{return {publishedAt:{not:null}};}
 import { getCurrentUser } from "./session";
 import { parsePortfolioVideo } from "./portfolio-media";
@@ -34,8 +34,15 @@ export async function getHomepagePortfolio(tx:Prisma.TransactionClient=prisma) {
     }),
     tx.portfolioSettings.findUnique({ where: { id: "main" }, select: { showreel: { select: projectSelect } } }),
   ]);
+  // Only query a missing category when the initial bounded reads did not find it.
+  const fallback=await Promise.all(missingHomeCategories(pinned,recent).map(slug=>
+    tx.portfolioProject.findFirst({
+      where:{...homepageVisibility,featured:false,category:{slug}},
+      select:projectSelect,orderBy:[...recentOrder],
+    })
+  ));
   const reel = settings?.showreel;
-  return { featured:combineHomepageWork(pinned,recent), showreel: reel?.publishedAt && !reel.hiddenFromHome && projectVideo(reel) ? reel : null };
+  return { featured:combineHomepageShowcase(pinned,recent,fallback.filter((project):project is NonNullable<typeof project>=>project!==null)), showreel: reel?.publishedAt && !reel.hiddenFromHome && projectVideo(reel) ? reel : null };
 }
 
 export function coverPath(project: { id: string; coverVersion: number }) {

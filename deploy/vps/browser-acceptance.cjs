@@ -65,6 +65,16 @@ async function main(){
  const mobile=await pub.newPage();mobile.setDefaultTimeout(20000);
  const listing=await mobile.goto(origin+'/portfolio');
  assert.equal(listing.status(),200);
+ phase='home category navigation and real published work';
+ const home=await mobile.goto(origin+'/');assert.equal(home.status(),200);
+ const showcase=mobile.locator('#home-portfolio');
+ await showcase.getByRole('navigation',{name:'Featured portfolio categories'}).waitFor();
+ for(const label of ['Podcasts','Reels','Photography'])await showcase.getByRole('heading',{name:label,exact:true}).waitFor();
+ await showcase.getByRole('heading',{name:title,exact:true}).waitFor();
+ assert.equal(await showcase.locator('video,iframe').count(),0);
+ assert.equal(await showcase.locator('nav a[href="/sets"]').count(),3);
+ console.log('Browser: homepage showcases actual published work, service categories and no autoplay passed.');
+ await mobile.goto(origin+'/portfolio');
  phase='mobile published title';
  // Diagnose publication without logging markup, credentials or response bodies.
  try {
