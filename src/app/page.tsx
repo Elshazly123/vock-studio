@@ -1,4 +1,6 @@
 import { HomepageWork } from "@/components/PortfolioWorks";
+import {ServiceLinks} from "@/components/ServiceLanding";
+import {publicMetadata} from "@/lib/seo";
 import { getHomepagePortfolio } from "@/lib/portfolio";
 import Image from "next/image";
 import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
@@ -13,6 +15,7 @@ import Reveal from "@/components/Reveal";
 import InstagramFeed from "@/components/InstagramFeed";
 
 export const revalidate = 30;
+export async function generateMetadata(){const locale=await getLocale();return publicMetadata("/",locale==="ar"?"استوديو تصوير وبودكاست في مدينة نصر، القاهرة":"Photography & podcast studio in Nasr City, Cairo",locale==="ar"?"احجز سيت تصوير في VOCK Studio بمدينة نصر. شاهد أعمال البودكاست والريلز والتصوير الفوتوغرافي، وراجع الباقات والأسعار والمواعيد.":"Book a VOCK Studio set in Nasr City. Explore podcast, reels and photography projects, compare packages and check availability.",locale);}
 
 export default async function HomePage() {
   const [sets,settings,work,locale]=await Promise.all([
@@ -69,6 +72,7 @@ export default async function HomePage() {
       </section>
 
       <HomepageWork {...work} locale={locale} />
+      <ServiceLinks locale={locale}/>
 
       <section className="mx-auto max-w-5xl px-5 py-10">
         <Reveal>

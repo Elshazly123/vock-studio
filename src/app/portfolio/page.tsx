@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import {publicMetadata} from "@/lib/seo";
 import Link from "next/link";
 import { PortfolioCollections, portfolioCopy } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
@@ -8,11 +9,8 @@ import { getContactSettings } from "@/lib/settings";
 import { toWhatsappLink } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const strings = portfolioCopy[await getLocale()];
-  return {
-    title: strings.portfolio, description: strings.intro, alternates: { canonical: "/portfolio" },
-    openGraph: { title: `${strings.portfolio} | VOCK`, description: strings.intro, url: "/portfolio", type: "website" },
-  };
+  const locale=await getLocale(),strings=portfolioCopy[locale];
+  return publicMetadata("/portfolio",locale==="ar"?"أعمال تصوير بودكاست وريلز وصور في القاهرة":"Podcast, reels & photography portfolio in Cairo",strings.intro,locale);
 }
 
 export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ category?: string | string[] }> }) {

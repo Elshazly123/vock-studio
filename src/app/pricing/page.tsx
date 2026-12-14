@@ -5,12 +5,13 @@ import { parseCategory } from "@/lib/types";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import PricingBrowser from "@/components/PricingBrowser";
+import {publicMetadata} from "@/lib/seo";
 
 export const revalidate = 30;
 
 export async function generateMetadata() {
   const locale = await getLocale();
-  return { title: locale === "ar" ? "الأسعار | VOCK" : "Pricing | VOCK" };
+  return publicMetadata("/pricing",locale==="ar"?"أسعار حجز استوديو التصوير والبودكاست في القاهرة":"Studio rental, podcast & shooting packages in Cairo",locale==="ar"?"قارن باقات وأسعار VOCK Studio الحالية للتصوير وتأجير السيتات، واعرف قيمة العربون قبل الحجز.":"Compare current VOCK Studio packages for shooting and studio rental, and review deposits before booking.",locale);
 }
 
 export default async function PricingPage() {

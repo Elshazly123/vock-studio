@@ -2,12 +2,13 @@ import { getPublicCatalog } from "@/lib/public-catalog";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import BentoGrid from "@/components/BentoGrid";
+import {publicMetadata} from "@/lib/seo";
 
 export const revalidate = 30;
 
 export async function generateMetadata() {
   const locale = await getLocale();
-  return { title: locale === "ar" ? "السيتات | VOCK" : "Sets | VOCK" };
+  return publicMetadata("/sets",locale==="ar"?"سيتات ولوكيشنات تصوير للإيجار في القاهرة":"Photography studio sets for rent in Cairo",locale==="ar"?"شاهد صور سيتات VOCK Studio بمدينة نصر واختر لوكيشن التصوير والباقات والمواعيد المتاحة.":"Browse VOCK Studio sets in Nasr City, choose a shooting location and check packages and availability.",locale);
 }
 
 export default async function SetsPage() {

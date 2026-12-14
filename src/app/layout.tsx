@@ -1,4 +1,5 @@
-import { isPreview, siteOrigin } from "@/lib/deployment";
+import {siteOrigin} from "@/lib/deployment";
+import {publicIndexing,OFFICIAL_ORIGIN} from "@/lib/seo";
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
@@ -29,16 +30,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
   const origin = siteOrigin();
   return {
-    metadataBase: origin ? new URL(origin) : undefined,
-    ...((isPreview() || process.env.VOCK_VPS_REHEARSAL === "1") ? { robots: { index: false, follow: false } } : {}),
+    metadataBase: new URL(publicIndexing()?OFFICIAL_ORIGIN:origin??OFFICIAL_ORIGIN),
+    robots: {index:publicIndexing(),follow:publicIndexing()},
     title: {
-      default: isAr ? "VOCK | احجز سيتك في مدينة نصر" : "VOCK | Book your set in Nasr City",
-      template: "%s | VOCK",
+      default: isAr ? "استوديو تصوير في مدينة نصر، القاهرة | VOCK Studio" : "Photography & video studio in Nasr City, Cairo | VOCK Studio",
+      template: "%s | VOCK Studio",
     },
     description: isAr
       ? "استوديو VOCK في مدينة نصر — سيتات تصوير جاهزة (بودكاست، ريلز، فوتوغرافي)، احجز باقتك أونلاين بديبوزيت بسيط."
       : "VOCK Studio in Nasr City — ready-made shooting sets (podcast, reels, photography). Book your package online with a simple deposit.",
-    keywords: ["photography studio", "Nasr City", "podcast studio", "reels shoot", "studio booking", "VOCK", "استوديو تصوير", "مدينة نصر"],
     openGraph: {
       title: isAr ? "VOCK | استوديو تصوير في مدينة نصر" : "VOCK | Photography Studio in Nasr City",
       description: isAr ? "سيتات تصوير جاهزة — بودكاست، ريلز، فوتوغرافي." : "Ready-made shooting sets — podcast, reels, photography.",

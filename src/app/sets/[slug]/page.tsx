@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import {cache} from "react";
+import {publicMetadata} from "@/lib/seo";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getDepositPolicy } from "@/lib/deposit-policy";
@@ -9,9 +11,16 @@ import Gallery from "@/components/Gallery";
 import BookFromSetPackages from "@/components/BookFromSetPackages";
 
 export const revalidate = 30;
+const readSet=cache((slug:string)=>prisma.set.findUnique({where:{slug}}));
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}){
+ const [raw,locale]=await Promise.all([readSet((await params).slug),getLocale()]);
+ if(!raw?.isActive)return {robots:{index:false,follow:false}};
+ const set=parseSet(raw),l=localizeSet(set,locale);
+ return publicMetadata("/sets/"+encodeURIComponent(set.slug),locale==="ar"?l.name+" – لوكيشن تصوير بمدينة نصر":l.name+" – Studio set in Nasr City",l.description||(locale==="ar"?"شاهد تفاصيل السيت واحجز موعد التصوير في VOCK Studio.":"Explore this set and book a VOCK Studio session."),locale);
+}
 
 export default async function SetDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  const raw = await prisma.set.findUnique({ where: { slug: (await params).slug } });
+  const raw = await readSet((await params).slug);
   if (!raw?.isActive) notFound();
   const set = parseSet(raw);
   const locale = await getLocale();

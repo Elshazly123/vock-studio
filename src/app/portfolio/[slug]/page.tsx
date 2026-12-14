@@ -1,4 +1,4 @@
-import { isPreview, siteOrigin } from "@/lib/deployment";
+import {publicMetadata,publicIndexing,OFFICIAL_ORIGIN,jsonLd} from "@/lib/seo";
 import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
@@ -28,14 +28,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!project) return {};
   const text = projectText(project, locale);
   const canonical = `/portfolio/${project.slug}`;
-  return {
-    title: text.title, description: text.description || text.category,
-    alternates: { canonical },
-    openGraph: { title: text.title, description: text.description || text.category, url: canonical, type: "website",
-      images: project.coverVersion ? [{ url: coverPath(project), alt: text.title }] : [] },
-    twitter: { card: "summary_large_image", title: text.title,
-      images: project.coverVersion ? [coverPath(project)] : [] },
-  };
+  return publicMetadata(canonical,text.title+" – "+text.category,text.description||text.category+" | VOCK Studio",locale,{image:project.coverVersion?coverPath(project):undefined});
 }
 
 export default async function ProjectPage({ params, searchParams }: Props) {
@@ -47,17 +40,16 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const source = projectVideo(project);
   const photos=project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id));
   const ar=locale==="ar";
-  const site = isPreview() ? null : siteOrigin();
-  const structured = !preview && site && source && project.coverVersion && project.publishedAt && {
-    "@context": "https://schema.org", "@type": "VideoObject",
-    name: text.title, description: text.description || text.category,
-    thumbnailUrl: new URL(coverPath(project), site).href,
-    uploadDate: project.publishedAt.toISOString(),
-    ...(source.provider === "hosted" ? { embedUrl: new URL(`/portfolio/${project.slug}`,site).href } : { embedUrl: source.url }),
+  // Protected click-to-play media is not promised as a Google-indexable video.
+  const structured=!preview&&publicIndexing()&&project.publishedAt&&{
+    "@context":"https://schema.org","@type":"CreativeWork",
+    name:text.title,description:text.description||text.category,url:OFFICIAL_ORIGIN+"/portfolio/"+project.slug,
+    datePublished:project.publishedAt.toISOString(),creator:{"@id":OFFICIAL_ORIGIN+"/#studio"},
+    ...(project.coverVersion?{image:OFFICIAL_ORIGIN+coverPath(project)}:{})
   };
   return (
     <article className="portfolio-shell py-10 sm:py-16">
-      {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, "\\u003c") }} />}
+      {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
       <Link className="text-sm text-neutral-300 underline hover:text-orange-400" href="/portfolio">{strings.back}</Link>
       {preview && <p className="mt-5 w-fit rounded-sm border border-orange-500 px-3 py-1 text-sm text-orange-300">{strings.preview}</p>}
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.48fr)] lg:gap-14">

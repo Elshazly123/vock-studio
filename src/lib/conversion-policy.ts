@@ -8,7 +8,7 @@ export const conversionId=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{
 export function conversionEvent(path:string):ConversionEvent|null {
  if(path==="/portfolio"||/^\/portfolio\/[a-z0-9-]+$/.test(path))return "portfolio";
  if(/^\/book\/[a-z0-9-]+$/.test(path)&&path!=="/book/access"&&path!=="/book/confirm")return "booking";
- return path==="/"||path==="/sets"||path==="/pricing"||/^\/sets\/[a-z0-9-]+$/.test(path)?"visit":null;
+ return path==="/"||path==="/sets"||path==="/pricing"||/^\/sets\/[a-z0-9-]+$/.test(path)||/^(\/en)?\/services\/[a-z0-9-]+$/.test(path)?"visit":null;
 }
 export function conversionSource(utm:string|null,referrer:string,origin:string):ConversionSource {
  const value=(utm??"").trim().toLowerCase();
