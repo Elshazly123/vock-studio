@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {publicMetadata} from "@/lib/seo";
 import Link from "next/link";
 import { PortfolioCollections, portfolioCopy } from "@/components/PortfolioWorks";
+import {servicePages,servicePath} from "@/lib/seo-services";
 import { getLocale } from "@/lib/locale";
 import { portfolioCategorySelect, projectOrder, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
@@ -30,16 +31,16 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     slug: category.slug, label: locale === "ar" ? category.nameAr : category.nameEn,
   }))];
   return (
-    <div className="portfolio-shell">
+    <div className="portfolio-shell" id="portfolio-page">
       <header className="portfolio-masthead border-b border-neutral-800 pb-9 pt-12 sm:pt-20">
         <p className="mb-4 font-mono text-xs uppercase tracking-[0.3em] text-orange-400">VOCK / PORTFOLIO</p>
         <h1 className="portfolio-display text-5xl sm:text-7xl lg:text-8xl">{strings.title}</h1>
         <p className="mt-4 max-w-xl text-base text-neutral-300 sm:text-lg">{strings.intro}</p>
       </header>
-      <nav aria-label={strings.portfolio} className="my-7 flex flex-wrap gap-2">
+      <nav aria-label={locale==="ar"?"أقسام البورتفوليو":"Portfolio categories"} className="my-7 flex flex-wrap gap-2">
         {tabs.map(({ slug, label }) => {
           const active = slug === (current?.slug ?? "");
-          return <Link key={slug} href={slug ? `/portfolio?category=${slug}` : "/portfolio"}
+          return <Link key={slug} href={slug ? `/portfolio?category=${encodeURIComponent(slug)}` : "/portfolio"}
             aria-current={active ? "page" : undefined} className={`portfolio-filter ${active ? "portfolio-filter-active" : ""}`}>{label}</Link>;
         })}
       </nav>
@@ -49,6 +50,9 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
         <Link className="btn-primary" href="/sets">{strings.booking}</Link>
         <a className="btn-secondary" href={toWhatsappLink(settings.whatsappNumber)} rel="noreferrer" target="_blank">{strings.contact}</a>
       </div>
+      <nav aria-label={locale==="ar"?"خدمات التصوير":"Studio services"} className="flex flex-wrap gap-x-5 gap-y-2 py-6 text-sm text-neutral-400">
+        {servicePages.map(service=><Link className="hover:text-orange-300 hover:underline" key={service.slug} href={servicePath(service.slug,locale)}>{service[locale].name}</Link>)}
+      </nav>
     </div>
   );
 }

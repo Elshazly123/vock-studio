@@ -1,5 +1,4 @@
 import { HomepageWork } from "@/components/PortfolioWorks";
-import {ServiceLinks} from "@/components/ServiceLanding";
 import {publicMetadata} from "@/lib/seo";
 import { getHomepagePortfolio } from "@/lib/portfolio";
 import Image from "next/image";
@@ -71,9 +70,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <HomepageWork {...work} locale={locale} />
-      <ServiceLinks locale={locale}/>
-
       <section className="mx-auto max-w-5xl px-5 py-10">
         <Reveal>
           <div className="grid gap-6 sm:grid-cols-3">
@@ -108,6 +104,8 @@ export default async function HomePage() {
           </div>
         </Reveal>
       </section>
+
+      <HomepageWork {...work} locale={locale} />
 
       <InstagramFeed posts={settings.instagramPosts} locale={locale} />
 

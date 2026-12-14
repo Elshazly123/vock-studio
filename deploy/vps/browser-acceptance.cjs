@@ -70,12 +70,12 @@ async function main(){
  await mobile.getByRole('button',{name:'Allow analytics',exact:true}).click();
  await mobile.waitForFunction(()=>{const v=JSON.parse(sessionStorage.getItem('vock.analytics.visit.v1')||'null');return v?.seen?.includes('visit');});
  const showcase=mobile.locator('#home-portfolio');
- await showcase.getByRole('navigation',{name:'Featured portfolio categories'}).waitFor();
- for(const label of ['Podcasts','Reels','Photography'])await showcase.getByRole('heading',{name:label,exact:true}).waitFor();
  await showcase.getByRole('heading',{name:title,exact:true}).waitFor();
+ assert.equal(await showcase.locator('nav').count(),0);
  assert.equal(await showcase.locator('video,iframe').count(),0);
- assert.equal(await showcase.locator('nav a[href="/sets"]').count(),3);
- console.log('Browser: homepage showcases actual published work, service categories and no autoplay passed.');
+ assert.equal(await showcase.locator('a[href="/portfolio"]').count(),1);
+ await mobile.getByRole('heading',{name:'Every set, a different story.',exact:true}).waitFor();
+ console.log('Browser: restored homepage hero, compact selected work and single portfolio entry passed.');
  await mobile.goto(origin+'/portfolio');
  phase='mobile published title';
  // Diagnose publication without logging markup, credentials or response bodies.
@@ -254,19 +254,24 @@ async function main(){
   await form.waitFor({state:'hidden',timeout:60000});
   await p.getByText('Work uploaded and published',{exact:true}).waitFor({timeout:60000});
  }
- await mobile.goto(origin+'/');
- const homeWork=mobile.locator('#home-portfolio');
+ await mobile.goto(origin+'/portfolio');
+ const portfolio=mobile.locator('#portfolio-page');
  for(const [category,label,title,layout] of [
   ['podcast','Podcasts','Synthetic homepage podcast','wide'],
   ['reels','Reels','Synthetic homepage reel','vertical'],
   ['photography','Photography','Synthetic homepage photography','wide'],
  ]){
-  const collection=homeWork.locator('section[aria-label="'+label+'"]');
+  const collection=portfolio.locator('section[aria-label="'+label+'"]');
   await collection.locator('.portfolio-grid-'+layout).getByRole('heading',{name:title,exact:true}).waitFor();
-  assert.equal(await homeWork.locator('nav a[href="/portfolio?category='+category+'"]').count(),1);
+  const filter=portfolio.locator('nav a[href="/portfolio?category='+category+'"]');
+  assert.equal(await filter.count(),1);
  }
- assert.equal(await homeWork.locator('video,iframe').count(),0);
- console.log('Browser: actual podcast, vertical reel and photo-only work displayed in homepage collections without autoplay.');
+ assert.equal(await portfolio.locator('video,iframe').count(),0);
+ await portfolio.getByRole('navigation',{name:'Portfolio categories'}).getByRole('link',{name:'Reels',exact:true}).click();
+ await mobile.waitForURL('**/portfolio?category=reels');
+ assert.equal(await portfolio.locator('section[aria-label="Podcasts"]').count(),0);
+ await portfolio.locator('section[aria-label="Reels"]').getByRole('heading',{name:'Synthetic homepage reel',exact:true}).waitFor();
+ console.log('Browser: categories and filters confined to portfolio page; no autoplay.');
  phase='logout';
  await button('Sign out').click();await p.waitForURL('**/admin/login');
  assert.equal((await ctx.request.get(origin+'/admin/bookings/export')).status(),403);

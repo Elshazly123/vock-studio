@@ -16,7 +16,6 @@ export default function Header({ locale }: { locale: Locale }) {
           </span>
         </Link>
         <nav className="flex flex-wrap items-center gap-3">
-          <Link href={locale==="ar"?"/services/studio-rental-cairo":"/en/services/studio-rental-cairo"} className="text-sm text-neutral-300 hover:text-orange-500">{locale==="ar"?"خدماتنا":"Services"}</Link>
           <Link href="/portfolio" className="text-sm text-neutral-300 hover:text-orange-500">
             {locale === "ar" ? "أعمالنا" : "Portfolio"}
           </Link>

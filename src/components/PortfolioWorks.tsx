@@ -5,7 +5,6 @@ import { coverPath, projectVideo, type projectSelect } from "@/lib/portfolio";
 import PortfolioPlayer from "./PortfolioPlayer";
 import PortfolioViewImage from "./PortfolioViewImage";
 import {groupPortfolio,splitPortfolioFormat,projectFormat} from "@/lib/portfolio-display";
-import {HOME_CORE_CATEGORIES} from "@/lib/portfolio-homepage";
 
 export type Project = Prisma.PortfolioProjectGetPayload<{ select: typeof projectSelect }>;
 
@@ -93,67 +92,24 @@ export function PortfolioCollections({projects,locale}:{projects:Project[];local
  })}</div>;
 }
 
-const homeCategoryCopy={
- podcast:{en:"Podcasts",ar:"بودكاست",enDetail:"Studio conversations, captured with care.",arDetail:"حوارات بتصوير وإضاءة احترافية.",number:"01"},
- reels:{en:"Reels",ar:"ريلز",enDetail:"Vertical stories made for mobile.",arDetail:"محتوى رأسي مصمم للسوشيال ميديا.",number:"02"},
- photography:{en:"Photography",ar:"تصوير فوتوغرافي",enDetail:"Still images, with attention to every detail.",arDetail:"صور تبرز كل تفصيلة في المشهد.",number:"03"},
-} as const;
-
-export function HomepageWork({ featured, showreel, availableCategories, locale }: { featured: Project[]; showreel: Project | null; availableCategories:string[]; locale: Locale }) {
-  const ar=locale==="ar",strings=portfolioCopy[locale];
-  const shown=featured.filter(p=>p.id!==showreel?.id);
-  const groups=groupPortfolio(shown);
-  const ordered=[...groups].sort((a,b)=>{
-    const order=(slug:string)=>{const i=HOME_CORE_CATEGORIES.findIndex(x=>x===slug);return i<0?HOME_CORE_CATEGORIES.length:i;};
-    return order(a.category.slug)-order(b.category.slug);
-  });
-  return <section id="home-portfolio" aria-labelledby="home-portfolio-title" className="border-y border-neutral-800 bg-[#110e0c]">
-    <div className="portfolio-shell space-y-10 py-14 sm:space-y-14 sm:py-20">
-      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-neutral-800 pb-7">
-        <div className="max-w-2xl">
-          <p className="mb-3 font-mono text-xs uppercase tracking-[0.28em] text-orange-400">VOCK / PORTFOLIO</p>
-          <h2 id="home-portfolio-title" className="portfolio-display text-4xl sm:text-6xl">{strings.title}</h2>
-          <p className="mt-3 text-sm leading-relaxed text-neutral-400 sm:text-base">{ar?"شاهد أساليبنا في تصوير البودكاست والريلز والصور. اختار نوع العمل واستكشف المشاريع.":"Explore our approach to podcasts, reels and photography. Choose a format and discover the work."}</p>
+export function HomepageWork({ featured, showreel, locale }: { featured: Project[]; showreel: Project | null; locale: Locale }) {
+  const strings = portfolioCopy[locale];
+  return <section id="home-portfolio" aria-label={strings.title} className="border-y border-neutral-800 bg-[#110e0c]">
+    <div className="portfolio-shell space-y-14 py-14 sm:space-y-20 sm:py-20">
+      {showreel && <div>
+        <h2 className="portfolio-display mb-5 text-3xl sm:text-5xl">{strings.reel}</h2>
+        <div className="relative aspect-video overflow-hidden rounded-sm bg-neutral-900">
+          <ProjectCover project={showreel} />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+          <ProjectPlay project={showreel} locale={locale} />
         </div>
-        <Link className="btn-secondary" href="/portfolio">{strings.explore} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
-      </header>
-      <nav aria-label={ar?"أقسام الأعمال الرئيسية":"Featured portfolio categories"} className="grid gap-3 sm:grid-cols-3">
-        {HOME_CORE_CATEGORIES.map(slug=>{
-          const copy=homeCategoryCopy[slug];
-          const hasWork=availableCategories.includes(slug);
-          return <Link key={slug} href={hasWork?`/portfolio?category=${slug}`:"/sets"} className="group rounded-lg border border-[#3a2b23] bg-[#191410] p-5 transition hover:border-orange-500 focus-visible:border-orange-500">
-            <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs text-orange-400">{copy.number}</span><span aria-hidden="true" className="text-orange-400">{ar?"←":"→"}</span></div>
-            <h3 className="mt-3 text-xl font-semibold text-neutral-50">{ar?copy.ar:copy.en}</h3>
-            <p className="mt-2 text-sm text-neutral-400">{ar?copy.arDetail:copy.enDetail}</p>
-            <p className="mt-4 text-xs font-medium text-orange-300">{hasWork?(ar?"استكشف الأعمال":"Explore work"):(ar?"احجز جلسة":"Book a session")}</p>
-          </Link>;
-        })}
-      </nav>
-      {showreel&&<section aria-label={strings.reel} className="grid items-center gap-5 rounded-xl border border-neutral-800 bg-black/30 p-4 sm:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-black ${showreel.orientation==="portrait"?"max-w-[18rem] aspect-[9/16]":"aspect-video"}`}>
-          <ProjectCover project={showreel}/><ProjectPlay project={showreel} locale={locale}/>
+      </div>}
+      <div>
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div><p className="mb-2 font-mono text-xs uppercase tracking-widest text-orange-400">VOCK / PORTFOLIO</p><h2 className="portfolio-display text-3xl sm:text-5xl">{strings.title}</h2></div>
+          <Link className="btn-secondary" href="/portfolio">{strings.explore}</Link>
         </div>
-        <div><p className="font-mono text-xs uppercase tracking-widest text-orange-400">{strings.reel}</p>
-          <h3 className="portfolio-display mt-2 break-words text-3xl">{projectText(showreel,locale).title}</h3>
-          <Link className="mt-4 inline-flex text-sm text-orange-300 hover:underline" href={`/portfolio/${showreel.slug}`}>{ar?"تفاصيل العمل":"Project details"}</Link>
-        </div>
-      </section>}
-      {ordered.map(group=>{
-        const {wide,vertical}=splitPortfolioFormat(group.projects);
-        const title=ar?group.category.nameAr:group.category.nameEn;
-        return <section key={group.category.id} aria-label={title} className="space-y-5">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800 pb-4">
-            <h3 className="portfolio-display text-2xl sm:text-4xl">{title}</h3>
-            <Link href={`/portfolio?category=${encodeURIComponent(group.category.slug)}`} className="text-sm font-medium text-orange-300 hover:underline">{ar?"كل أعمال القسم":"View collection"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
-          </header>
-          {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide"/>}
-          {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical"/>}
-        </section>;
-      })}
-      {!shown.length&&!showreel&&<p className="text-sm text-neutral-400">{ar?"نعرض أعمالنا هنا فور نشرها. يمكنك الآن استكشاف السيتات وحجز جلسة التصوير.":"Published work will appear here. Explore the studio sets and book a session in the meantime."}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-neutral-800 pt-7">
-        <div><p className="text-xl font-semibold text-neutral-100">{ar?"خلّي مشروعك هو العمل القادم":"Make your next project with VOCK"}</p><p className="mt-1 text-sm text-neutral-400">{ar?"اختار السيت والموعد المناسبين ليك.":"Choose the set and time that work for you."}</p></div>
-        <Link className="btn-primary" href="/sets">{strings.booking}</Link>
+        {featured.length ? <WorkGrid projects={featured} locale={locale} /> : <p className="border-t border-neutral-800 pt-5 text-neutral-400">{strings.empty}</p>}
       </div>
     </div>
   </section>;

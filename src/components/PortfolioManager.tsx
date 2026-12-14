@@ -163,7 +163,7 @@ export default function PortfolioManager({ locale }: { locale: Locale }) {
         </div>}
         {mediaId&&data.projects.some(p=>p.id===mediaId)&&<PortfolioUploadPanel key={mediaId} projectId={mediaId} assets={data.projects.find(p=>p.id===mediaId)!.assets} published={!!data.projects.find(p=>p.id===mediaId)!.publishedAt} locale={locale} onClose={()=>setMediaId(null)} onRefresh={async()=>{setData(await loadPortfolioManager());}}/>}
         {data.projects.length === 0 && <p className="text-sm text-neutral-400">{s.empty}</p>}
-        <p className="text-xs text-neutral-400">{locale==="ar"?"الرئيسية تختار حتى 6 أعمال منشورة: الأولوية للمثبتة حسب ترتيبها، ثم تنوع البودكاست والريلز والصور، ثم أحدث الأعمال. العرض مجمّع حسب التصنيف والمقاس. اسحب المثبتة لترتيب أولوية اختيارها. الإخفاء من الرئيسية لا يلغي النشر.":"The homepage selects up to six published works: pinned priority in manual order, then podcast/reels/photography coverage, then recent work. Display is grouped by category and format. Drag pinned works to set selection priority. Hiding from home does not unpublish."}</p>
+        <p className="text-xs text-neutral-400">{locale==="ar"?"الرئيسية تعرض حتى 6 أعمال منشورة، المثبتة أولًا حسب ترتيبها ثم الأحدث. الأقسام والتصنيفات داخل البورتفوليو. الإخفاء من الرئيسية لا يلغي النشر.":"The homepage shows up to six published works: pinned first in manual order, then recent work. Category collections are inside the portfolio. Hiding from home does not unpublish."}</p>
         <fieldset disabled={quickBusy}><ol className="space-y-2">
           {data.projects.map((entry, index) => <li key={entry.id}
             onDragOver={(event) => { if (drag.current) event.preventDefault(); }}
