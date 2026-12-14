@@ -124,3 +124,24 @@
   .portfolio-grid-wide:not(:has(> :nth-child(3))) .portfolio-work:not(.portfolio-work-portrait) { @apply col-span-1; }
   .portfolio-grid-vertical .portfolio-play { @apply bottom-2 end-2 px-2.5 py-1.5 text-xs sm:bottom-4 sm:end-4 sm:px-4 sm:py-2; }
 }
+
+/* Internal collections only — keep the homepage layout unchanged. */
+@layer components {
+ .portfolio-category-nav .portfolio-filter {
+  @apply min-h-11 rounded-md border-neutral-800 bg-neutral-900/40 px-4 py-3 text-sm font-medium transition-colors;
+ }
+ .portfolio-category-nav .portfolio-filter-active {
+  @apply border-orange-500 bg-orange-500/10 text-orange-300;
+ }
+ .portfolio-collection-grid { @apply gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-9; }
+ .portfolio-collection-grid.portfolio-grid-wide { @apply grid-cols-1 sm:grid-cols-2; }
+ .portfolio-collection-grid.portfolio-grid-vertical { @apply grid-cols-2 sm:grid-cols-3 lg:grid-cols-4; }
+ .portfolio-collection-grid.portfolio-photo-grid { @apply grid-cols-2 lg:grid-cols-3; }
+ .portfolio-media-card { @apply bg-[#100e0d] transition-colors hover:border-orange-500/40; }
+ .portfolio-collection-grid .portfolio-work { @apply w-full min-w-0 max-w-none; }
+ .portfolio-collection-grid.portfolio-grid-vertical .portfolio-play,
+ .portfolio-photo-grid .portfolio-play { @apply max-w-[calc(100%-1rem)] bottom-2 end-2 px-2.5 py-2 text-xs sm:bottom-4 sm:end-4 sm:px-4; }
+ .portfolio-video-dialog { width:min(calc(100% - 1rem),64rem); }
+ .portfolio-playback-wide { width:min(100%,calc(74dvh * 16 / 9)); aspect-ratio:16 / 9; }
+ .portfolio-playback-portrait { width:min(100%,26rem,calc(74dvh * 9 / 16)); aspect-ratio:9 / 16; }
+}

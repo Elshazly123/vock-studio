@@ -3,6 +3,7 @@ import {publicMetadata} from "@/lib/seo";
 import Link from "next/link";
 import { PortfolioCollections, portfolioCopy } from "@/components/PortfolioWorks";
 import {servicePages,servicePath} from "@/lib/seo-services";
+import {orderedCollections} from "@/lib/portfolio-display";
 import { getLocale } from "@/lib/locale";
 import { portfolioCategorySelect, projectOrder, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
@@ -27,24 +28,24 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     select: projectSelect, orderBy: [...projectOrder],
   });
   const strings = portfolioCopy[locale];
-  const tabs = [{ slug: "", label: strings.all }, ...categories.map((category) => ({
+  const tabs = [{ slug: "", label: strings.all }, ...orderedCollections(categories).map((category) => ({
     slug: category.slug, label: locale === "ar" ? category.nameAr : category.nameEn,
   }))];
   return (
     <div className="portfolio-shell" id="portfolio-page">
-      <header className="portfolio-masthead border-b border-neutral-800 pb-9 pt-12 sm:pt-20">
+      <header className="portfolio-masthead border-b border-neutral-800 pb-7 pt-10 sm:pt-16">
         <p className="mb-4 font-mono text-xs uppercase tracking-[0.3em] text-orange-400">VOCK / PORTFOLIO</p>
-        <h1 className="portfolio-display text-5xl sm:text-7xl lg:text-8xl">{strings.title}</h1>
+        <h1 className="portfolio-display text-4xl sm:text-6xl lg:text-7xl">{strings.title}</h1>
         <p className="mt-4 max-w-xl text-base text-neutral-300 sm:text-lg">{strings.intro}</p>
       </header>
-      <nav aria-label={locale==="ar"?"أقسام البورتفوليو":"Portfolio categories"} className="my-7 flex flex-wrap gap-2">
+      <nav aria-label={locale==="ar"?"أقسام البورتفوليو":"Portfolio categories"} className="portfolio-category-nav my-7 flex flex-wrap gap-2 border-b border-neutral-800 pb-5">
         {tabs.map(({ slug, label }) => {
           const active = slug === (current?.slug ?? "");
           return <Link key={slug} href={slug ? `/portfolio?category=${encodeURIComponent(slug)}` : "/portfolio"}
             aria-current={active ? "page" : undefined} className={`portfolio-filter ${active ? "portfolio-filter-active" : ""}`}>{label}</Link>;
         })}
       </nav>
-      {projects.length ? <PortfolioCollections projects={projects} locale={locale} />
+      {projects.length ? <PortfolioCollections projects={projects} locale={locale} selected={Boolean(current)} />
         : <div className="portfolio-empty"><p>{strings.empty}</p></div>}
       <div className="mt-14 flex flex-wrap gap-3 border-y border-neutral-800 py-7 sm:mt-20">
         <Link className="btn-primary" href="/sets">{strings.booking}</Link>

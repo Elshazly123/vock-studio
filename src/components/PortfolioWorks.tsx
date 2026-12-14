@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import type { Locale } from "@/lib/i18n";
-import { coverPath, projectVideo, type projectSelect } from "@/lib/portfolio";
+import { coverPath, projectVideo, mediaPath, type projectSelect } from "@/lib/portfolio";
 import PortfolioPlayer from "./PortfolioPlayer";
 import PortfolioViewImage from "./PortfolioViewImage";
-import {groupPortfolio,splitPortfolioFormat,projectFormat} from "@/lib/portfolio-display";
+import PortfolioPhotoGallery from "./PortfolioPhotoGallery";
+import {groupPortfolio,collectionPreview,orderedCollections,projectFormat} from "@/lib/portfolio-display";
 
 export type Project = Prisma.PortfolioProjectGetPayload<{ select: typeof projectSelect }>;
 
@@ -46,26 +47,26 @@ export function ProjectPlay({ project, locale, overlay = true }: { project: Proj
     overlay={overlay} /> : null;
 }
 
-export function WorkGrid({ projects, locale, layout="mixed" }: { projects: Project[]; locale: Locale; layout?:"mixed"|"wide"|"vertical" }) {
+export function WorkGrid({ projects, locale, layout="mixed", collection=false, photoGrid=false }: { projects: Project[]; locale: Locale; layout?:"mixed"|"wide"|"vertical";collection?:boolean;photoGrid?:boolean }) {
   return (
-    <ul className={`portfolio-grid portfolio-grid-${layout}`}>
+    <ul className={`portfolio-grid portfolio-grid-${layout} ${collection?"portfolio-collection-grid":""} ${photoGrid?"portfolio-photo-grid":""}`}>
       {projects.map((project) => {
         const text = projectText(project, locale);
         const {portrait,photos}=projectFormat(project);
         const video=Boolean(projectVideo(project));
         const aspect=portrait?(video?"aspect-[9/16]":"aspect-[4/5]"):(video?"aspect-video":"aspect-[4/3]");
         return <li key={project.id} className={`portfolio-work ${portrait ? "portfolio-work-portrait" : ""}`}>
-          <div className={`relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect}`}>
+          <div className={`relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect} ${collection?"portfolio-media-card":""}`} data-aspect={video?(portrait?"9:16":"16:9"):(portrait?"4:5":"4:3")}>
             <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="group absolute inset-0">
               <ProjectCover project={project} className={`${!video?"!object-contain":""} motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]`} />
             </Link>
             <div className="pointer-events-none absolute start-3 top-3 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-xs font-medium text-white">{video?(portrait?"9:16":"16:9"):(locale==="ar"?photos+" صور":photos+" photos")}</div>
             <ProjectPlay project={project} locale={locale} />
-            {!video&&<Link href={`/portfolio/${project.slug}`} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>}
+            {!video&&(collection&&photos>0?<PortfolioPhotoGallery photos={project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id))} title={text.title} ar={locale==="ar"} overlay/>:<Link href={`/portfolio/${project.slug}`} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>)}
           </div>
           <div className="pt-4">
             <p className="text-xs font-medium text-orange-400">{text.category}{text.service && text.service !== text.category ? ` · ${text.service}` : ""}</p>
-            <h3 className="mt-1 break-words text-xl font-semibold leading-tight">
+            <h3 className={`mt-1 break-words font-semibold leading-tight ${collection?"text-base sm:text-lg":"text-xl"}`}>
               <Link className="hover:text-orange-400" href={`/portfolio/${project.slug}`}>{text.title}</Link>
             </h3>
             {project.client && <p className="mt-1 break-words text-sm text-neutral-400">{project.client}</p>}
@@ -76,18 +77,38 @@ export function WorkGrid({ projects, locale, layout="mixed" }: { projects: Proje
   );
 }
 
-export function PortfolioCollections({projects,locale}:{projects:Project[];locale:Locale}){
+const collectionCopy:Record<string,{en:string;ar:string;format:string}>={
+ podcast:{en:"Conversations and episodes",ar:"حوارات وحلقات البودكاست",format:"16:9"},
+ reels:{en:"Short-form vertical content",ar:"محتوى رأسي قصير",format:"9:16"},
+ photography:{en:"Photo stories and visual details",ar:"جلسات التصوير والتفاصيل البصرية",format:"PHOTO"},
+ commercial:{en:"Brand films and commercial work",ar:"أفلام البراندات والأعمال التجارية",format:"16:9"}
+};
+export function PortfolioCollections({projects,locale,selected=false}:{projects:Project[];locale:Locale;selected?:boolean}){
  const ar=locale==="ar";
- return <div className="space-y-14 sm:space-y-20">{groupPortfolio(projects).map(group=>{
-  const {wide,vertical}=splitPortfolioFormat(group.projects);
-  const title=ar?group.category.nameAr:group.category.nameEn;
-  return <section key={group.category.id} aria-label={title} className="space-y-6">
-   <div className="flex flex-wrap items-end justify-between gap-3 border-b border-neutral-800 pb-4">
-    <h2 className="portfolio-display text-2xl sm:text-4xl">{title}</h2>
-    <span className="font-mono text-xs text-neutral-400">{group.projects.length} {ar?"أعمال":"projects"}</span>
-   </div>
-   {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide"/>}
-   {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical"/>}
+ const groups=groupPortfolio(projects);
+ const categories=orderedCollections(groups.map(g=>g.category));
+ return <div className="space-y-14 sm:space-y-20">{categories.map((category,index)=>{
+  const group=groups.find(g=>g.category.id===category.id)!;
+  const {wide,vertical}=collectionPreview(group.projects,category.slug,selected);
+  const title=ar?category.nameAr:category.nameEn;
+  const copy=collectionCopy[category.slug];
+  const remaining=group.projects.length-wide.length-vertical.length;
+  const photoGrid=category.slug==="photography";
+  return <section key={category.id} aria-label={title} className="space-y-5 sm:space-y-7">
+   <header className="portfolio-collection-header flex flex-wrap items-end justify-between gap-4 border-b border-neutral-800 pb-5">
+    <div className="min-w-0">
+     <div className="mb-3 flex items-center gap-3 font-mono text-[11px] uppercase tracking-widest text-orange-400"><span>{String(index+1).padStart(2,"0")}</span><span className="h-px w-8 bg-orange-400/60"/><span>{copy?.format??"WORK"}</span></div>
+     <h2 className="portfolio-display text-3xl sm:text-4xl">{title}</h2>
+     {copy&&<p className="mt-2 text-sm text-neutral-400">{ar?copy.ar:copy.en}</p>}
+    </div>
+    <div className="flex flex-wrap items-center gap-3">
+     <span className="font-mono text-xs text-neutral-400">{group.projects.length} {ar?"أعمال":"projects"}</span>
+     {!selected&&<Link href={`/portfolio?category=${encodeURIComponent(category.slug)}`} aria-label={(ar?"كل أعمال ":"View all ")+title} className="btn-secondary !px-4 !py-2 text-xs">{ar?"عرض الكل":"View all"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>}
+    </div>
+   </header>
+   {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide" collection photoGrid={photoGrid}/>}
+   {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical" collection photoGrid={photoGrid}/>}
+   {remaining>0&&<Link href={`/portfolio?category=${encodeURIComponent(category.slug)}`} className="block text-sm text-orange-300 hover:underline">{ar?`شاهد ${remaining} أعمال إضافية`:`Explore ${remaining} more projects`}</Link>}
   </section>;
  })}</div>;
 }

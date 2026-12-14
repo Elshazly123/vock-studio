@@ -35,16 +35,16 @@ export default function PortfolioPlayer({ media, title, portrait, label, closeLa
         <span aria-hidden="true" dir="ltr" className="portfolio-play-icon" /> {label}
       </button>
       <dialog ref={dialog} aria-label={title} onClose={close}
-        className="portfolio-dialog overflow-auto border border-neutral-700 bg-neutral-950 p-4 text-neutral-100 shadow-2xl backdrop:bg-black/85">
+        className="portfolio-dialog portfolio-video-dialog overflow-auto border border-neutral-700 bg-neutral-950 p-4 text-neutral-100 shadow-2xl backdrop:bg-black/85">
         <div className="mb-3 flex items-center justify-between gap-5">
           <strong className="min-w-0 break-words">{title}</strong>
           <form method="dialog">
             <button className="btn-secondary whitespace-nowrap" aria-label={closeLabel}>{closeLabel}</button>
           </form>
         </div>
-        {open && <div className={portrait ? "portfolio-playback-portrait mx-auto" : "aspect-video w-full"}>
+        {open && <div className={portrait ? "portfolio-playback-portrait mx-auto" : "portfolio-playback-wide mx-auto"}>
           {media.provider === "hosted"
-            ? <video src={media.url} controls controlsList="nodownload noremoteplayback" disablePictureInPicture playsInline preload="metadata" onContextMenu={e=>e.preventDefault()} onDragStart={e=>e.preventDefault()} draggable={false} className="h-full w-full bg-black" aria-label={title} />
+            ? <video src={media.url} controls controlsList="nodownload noremoteplayback" disablePictureInPicture playsInline preload="metadata" onContextMenu={e=>e.preventDefault()} onDragStart={e=>e.preventDefault()} draggable={false} className="h-full w-full bg-black object-contain" aria-label={title} />
             : <iframe src={media.url} title={title} className="h-full w-full bg-black" loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}

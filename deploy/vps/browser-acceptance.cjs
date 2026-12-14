@@ -267,6 +267,15 @@ async function main(){
   assert.equal(await filter.count(),1);
  }
  assert.equal(await portfolio.locator('video,iframe').count(),0);
+ for(const [label,aspect] of [['Podcasts','16:9'],['Reels','9:16'],['Photography','4:3']]){
+  const card=portfolio.locator('section[aria-label="'+label+'"] [data-aspect="'+aspect+'"]').first();
+  const bounds=await card.boundingBox();assert.ok(bounds&&bounds.width>0&&bounds.height>0);
+  const [w,h]=aspect.split(':').map(Number);assert.ok(Math.abs(bounds.width/bounds.height-w/h)<0.06);
+ }
+ const photoCollection=portfolio.locator('section[aria-label="Photography"]');
+ await photoCollection.getByRole('button',{name:'View photos (1)',exact:true}).click();
+ const directGallery=portfolio.getByRole('dialog',{name:/Photo gallery — Synthetic homepage photography/});
+ await directGallery.locator('img').waitFor();await directGallery.getByRole('button',{name:'Close',exact:true}).click();
  await portfolio.getByRole('navigation',{name:'Portfolio categories'}).getByRole('link',{name:'Reels',exact:true}).click();
  await mobile.waitForURL('**/portfolio?category=reels');
  assert.equal(await portfolio.locator('section[aria-label="Podcasts"]').count(),0);
