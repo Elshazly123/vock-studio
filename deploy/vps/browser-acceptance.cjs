@@ -80,7 +80,7 @@ async function main(){
  const detail=await mobile.goto(origin+projectPath);assert.equal(detail.status(),200);
  await mobile.getByRole('heading',{name:title,exact:true}).waitFor();
  phase='mobile player open';
- await mobile.locator('button[aria-haspopup=dialog]').click();
+ await mobile.getByRole('button',{name:/^Play video/}).click();
  await mobile.locator('video').waitFor();
  phase='mobile video metadata';
  try { await mobile.waitForFunction(()=>{const v=document.querySelector('video');return v&&v.readyState>=1&&v.videoWidth>0;}); } catch(e) { console.log(JSON.stringify(await mobile.locator('video').evaluate(v=>({readyState:v.readyState,networkState:v.networkState,errorCode:v.error?.code??null,videoWidth:v.videoWidth}))));throw e; }
@@ -94,6 +94,14 @@ async function main(){
  assert.equal((await pub.request.get(origin+media,{headers:{'sec-fetch-site':'cross-site','sec-fetch-dest':'video'}})).status(),403);
  assert.equal((await pub.request.get(origin+media,{headers:{'sec-fetch-mode':'navigate','sec-fetch-dest':'document'}})).status(),403);
  console.log('Browser: public mobile project, video metadata, byte ranges and cross-site denial passed.');
+ phase='mixed project photo gallery';
+ await mobile.getByRole('button',{name:'Close',exact:true}).click();
+ await mobile.getByRole('button',{name:'View photos (1)',exact:true}).click();
+ const gallery=mobile.getByRole('dialog',{name:/Photo gallery/});
+ await gallery.locator('img').waitFor();
+ await mobile.waitForFunction(()=>{const img=document.querySelector('dialog[open] img');return img&&img.complete&&img.naturalWidth>0;});
+ await gallery.getByRole('button',{name:'Close',exact:true}).click();
+ console.log('Browser: mixed project photo gallery passed.');
  phase='unpublish';
  await button('Unpublish').click();await button('Publish').waitFor();
  assert.equal((await pub.request.get(origin+media)).status(),404);

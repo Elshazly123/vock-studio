@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { WorkGrid, portfolioCopy } from "@/components/PortfolioWorks";
+import { PortfolioCollections, portfolioCopy } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
 import { portfolioCategorySelect, projectOrder, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +34,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   return (
     <div className="portfolio-shell">
       <header className="portfolio-masthead border-b border-neutral-800 pb-9 pt-12 sm:pt-20">
+        <p className="mb-4 font-mono text-xs uppercase tracking-[0.3em] text-orange-400">VOCK / PORTFOLIO</p>
         <h1 className="portfolio-display text-5xl sm:text-7xl lg:text-8xl">{strings.title}</h1>
         <p className="mt-4 max-w-xl text-base text-neutral-300 sm:text-lg">{strings.intro}</p>
       </header>
@@ -44,7 +45,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
             aria-current={active ? "page" : undefined} className={`portfolio-filter ${active ? "portfolio-filter-active" : ""}`}>{label}</Link>;
         })}
       </nav>
-      {projects.length ? <WorkGrid projects={projects} locale={locale} />
+      {projects.length ? <PortfolioCollections projects={projects} locale={locale} />
         : <div className="portfolio-empty"><p>{strings.empty}</p></div>}
       <div className="mt-14 flex flex-wrap gap-3 border-y border-neutral-800 py-7 sm:mt-20">
         <Link className="btn-primary" href="/sets">{strings.booking}</Link>

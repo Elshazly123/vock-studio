@@ -2,7 +2,7 @@ import { isPreview, siteOrigin } from "@/lib/deployment";
 import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
-import PortfolioViewImage from "@/components/PortfolioViewImage";
+import PortfolioPhotoGallery from "@/components/PortfolioPhotoGallery";
 import { notFound } from "next/navigation";
 import { ProjectCover, ProjectPlay, portfolioCopy, projectText } from "@/components/PortfolioWorks";
 import { getLocale } from "@/lib/locale";
@@ -45,6 +45,8 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const strings = portfolioCopy[locale];
   const text = projectText(project, locale);
   const source = projectVideo(project);
+  const photos=project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id));
+  const ar=locale==="ar";
   const site = isPreview() ? null : siteOrigin();
   const structured = !preview && site && source && project.coverVersion && project.publishedAt && {
     "@context": "https://schema.org", "@type": "VideoObject",
@@ -59,9 +61,10 @@ export default async function ProjectPage({ params, searchParams }: Props) {
       <Link className="text-sm text-neutral-300 underline hover:text-orange-400" href="/portfolio">{strings.back}</Link>
       {preview && <p className="mt-5 w-fit rounded-sm border border-orange-500 px-3 py-1 text-sm text-orange-300">{strings.preview}</p>}
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.48fr)] lg:gap-14">
-        <div className={`relative w-full overflow-hidden rounded-sm bg-neutral-900 ${project.orientation === "portrait" ? "mx-auto max-w-[22rem] aspect-[9/16]" : "aspect-video"}`}>
-          <ProjectCover project={project} />
+        <div className={`relative w-full overflow-hidden rounded-sm bg-neutral-900 ${project.orientation === "portrait" ? (source?"mx-auto max-w-[22rem] aspect-[9/16]":"mx-auto max-w-[26rem] aspect-[4/5]") : (source?"aspect-video":"aspect-[4/3]")}`}>
+          <ProjectCover project={project} className={source?"":"!object-contain"}/>
           <ProjectPlay project={project} locale={locale} />
+          {!source&&<PortfolioPhotoGallery photos={photos} title={text.title} ar={ar} overlay/>}
         </div>
         <div className="min-w-0 space-y-4">
           <p className="text-sm font-medium text-orange-400">{text.category}{text.service && text.service !== text.category ? ` · ${text.service}` : ""}</p>
@@ -71,7 +74,10 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           <Link className="btn-primary" href="/sets">{strings.booking}</Link>
         </div>
       </div>
-      {project.assets.some(a=>a.kind==="image")&&<section className="mt-12 grid gap-4 sm:grid-cols-2">{project.assets.filter(a=>a.kind==="image").map(a=><PortfolioViewImage key={a.id} src={mediaPath(a.id)} alt={text.title} loading="lazy" decoding="async" className="h-auto w-full rounded-sm object-contain"/>)}</section>}
+      {source&&photos.length>0&&<section className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-800 bg-neutral-900/40 p-6">
+        <div><h2 className="portfolio-display text-2xl">{ar?"صور من المشروع":"Project gallery"}</h2><p className="mt-2 text-sm text-neutral-400">{photos.length} {ar?"صور":"photos"}</p></div>
+        <PortfolioPhotoGallery photos={photos} title={text.title} ar={ar}/>
+      </section>}
     </article>
   );
 }

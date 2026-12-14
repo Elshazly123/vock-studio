@@ -10,7 +10,7 @@ export const projectSelect = {
   id: true, slug: true, titleEn: true, titleAr: true, client: true, descriptionEn: true, descriptionAr: true,
   serviceEn: true, serviceAr: true, orientation: true, videoUrl: true, coverVersion: true, featured: true, hiddenFromHome:true,
   publishedAt: true, position: true, categoryId: true, category: { select: portfolioCategorySelect },
-  assets:{where:{readyAt:{not:null}},orderBy:{createdAt:"asc" as const},select:{id:true,kind:true}},
+  assets:{where:{readyAt:{not:null},deletingAt:null},orderBy:{createdAt:"asc" as const},select:{id:true,kind:true}},
 } as const;
 export const projectOrder = [{ position: "asc" }, { id: "asc" }] as const;
 

@@ -116,3 +116,11 @@
     @apply flex min-h-52 items-center rounded-sm border border-neutral-800 bg-neutral-900/40 p-8 text-neutral-300;
   }
 }
+
+@layer components {
+  .portfolio-grid-wide { @apply grid-cols-1 sm:grid-cols-2 lg:grid-cols-2; }
+  .portfolio-grid-vertical { @apply grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6; }
+  .portfolio-grid-wide > .portfolio-work, .portfolio-grid-vertical > .portfolio-work { @apply col-span-1 max-w-none; }
+  .portfolio-grid-wide:not(:has(> :nth-child(3))) .portfolio-work:not(.portfolio-work-portrait) { @apply col-span-1; }
+  .portfolio-grid-vertical .portfolio-play { @apply bottom-2 end-2 px-2.5 py-1.5 text-xs sm:bottom-4 sm:end-4 sm:px-4 sm:py-2; }
+}

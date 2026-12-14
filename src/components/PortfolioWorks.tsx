@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/i18n";
 import { coverPath, projectVideo, type projectSelect } from "@/lib/portfolio";
 import PortfolioPlayer from "./PortfolioPlayer";
 import PortfolioViewImage from "./PortfolioViewImage";
+import {groupPortfolio,splitPortfolioFormat,projectFormat} from "@/lib/portfolio-display";
 
 export type Project = Prisma.PortfolioProjectGetPayload<{ select: typeof projectSelect }>;
 
@@ -45,18 +46,22 @@ export function ProjectPlay({ project, locale, overlay = true }: { project: Proj
     overlay={overlay} /> : null;
 }
 
-export function WorkGrid({ projects, locale }: { projects: Project[]; locale: Locale }) {
+export function WorkGrid({ projects, locale, layout="mixed" }: { projects: Project[]; locale: Locale; layout?:"mixed"|"wide"|"vertical" }) {
   return (
-    <ul className="portfolio-grid">
+    <ul className={`portfolio-grid portfolio-grid-${layout}`}>
       {projects.map((project) => {
         const text = projectText(project, locale);
-        const portrait = project.orientation === "portrait";
+        const {portrait,photos}=projectFormat(project);
+        const video=Boolean(projectVideo(project));
+        const aspect=portrait?(video?"aspect-[9/16]":"aspect-[4/5]"):(video?"aspect-video":"aspect-[4/3]");
         return <li key={project.id} className={`portfolio-work ${portrait ? "portfolio-work-portrait" : ""}`}>
-          <div className={`relative overflow-hidden rounded-sm bg-neutral-900 ${portrait ? "aspect-[9/16]" : "aspect-video"}`}>
+          <div className={`relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect}`}>
             <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="group absolute inset-0">
-              <ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]" />
+              <ProjectCover project={project} className={`${!video?"!object-contain":""} motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]`} />
             </Link>
+            <div className="pointer-events-none absolute start-3 top-3 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-xs font-medium text-white">{video?(portrait?"9:16":"16:9"):(locale==="ar"?photos+" صور":photos+" photos")}</div>
             <ProjectPlay project={project} locale={locale} />
+            {!video&&<Link href={`/portfolio/${project.slug}`} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>}
           </div>
           <div className="pt-4">
             <p className="text-xs font-medium text-orange-400">{text.category}{text.service && text.service !== text.category ? ` · ${text.service}` : ""}</p>
@@ -69,6 +74,22 @@ export function WorkGrid({ projects, locale }: { projects: Project[]; locale: Lo
       })}
     </ul>
   );
+}
+
+export function PortfolioCollections({projects,locale}:{projects:Project[];locale:Locale}){
+ const ar=locale==="ar";
+ return <div className="space-y-14 sm:space-y-20">{groupPortfolio(projects).map(group=>{
+  const {wide,vertical}=splitPortfolioFormat(group.projects);
+  const title=ar?group.category.nameAr:group.category.nameEn;
+  return <section key={group.category.id} aria-label={title} className="space-y-6">
+   <div className="flex flex-wrap items-end justify-between gap-3 border-b border-neutral-800 pb-4">
+    <h2 className="portfolio-display text-2xl sm:text-4xl">{title}</h2>
+    <span className="font-mono text-xs text-neutral-400">{group.projects.length} {ar?"أعمال":"projects"}</span>
+   </div>
+   {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide"/>}
+   {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical"/>}
+  </section>;
+ })}</div>;
 }
 
 export function HomepageWork({ featured, showreel, locale }: { featured: Project[]; showreel: Project | null; locale: Locale }) {
@@ -85,7 +106,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
       </div>}
       <div>
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="portfolio-display text-3xl sm:text-5xl">{strings.title}</h2>
+          <div><p className="mb-2 font-mono text-xs uppercase tracking-widest text-orange-400">VOCK / PORTFOLIO</p><h2 className="portfolio-display text-3xl sm:text-5xl">{strings.title}</h2></div>
           <Link className="btn-secondary" href="/portfolio">{strings.explore}</Link>
         </div>
         {featured.length ? <WorkGrid projects={featured} locale={locale} /> : <p className="border-t border-neutral-800 pt-5 text-neutral-400">{strings.empty}</p>}
