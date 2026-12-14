@@ -48,6 +48,7 @@ import {
 } from "@/lib/admin-actions";
 
 const PortfolioManager = dynamic(() => import("./PortfolioManager"));
+const ConversionDashboard=dynamic(()=>import("./ConversionDashboard"));
 const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
 
 type BookingRow = {
@@ -143,6 +144,7 @@ export default function AdminDashboard({
     { id: "deposit", label: ar ? "إعدادات العربون" : "Deposit settings", show: user.isOwner || user.canPricing },
     { id: "coupons", label: ar ? "الكوبونات" : "Coupons", show: user.canPricing },
     { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & permissions", show: user.canTeam },
+    { id: "conversions", label: ar ? "تحويلات الموقع" : "Website conversions", show: user.isOwner },
     { id: "portfolio", label: ar ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
     { id: "settings", label: ar ? "الإعدادات العامة" : "General settings", show: user.canSettings },
   ].filter((t) => t.show);
@@ -203,6 +205,7 @@ export default function AdminDashboard({
       {tab === "deposit" && (user.isOwner || user.canPricing) && <><DepositPolicyPanel policy={initialDepositPolicy} locale={locale} />{user.isOwner&&<CancellationPolicyPanel/>}</>}
       {tab === "coupons" && <CouponsTab />}
       {tab === "team" && <TeamTab team={initialTeam} />}
+      {tab === "conversions" && user.isOwner && <ConversionDashboard locale={locale}/>}
       {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
       {tab === "settings" && user.canSettings && <DeferredSettingsTab locale={locale} />}
     </section>

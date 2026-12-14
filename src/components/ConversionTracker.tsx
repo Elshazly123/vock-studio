@@ -1,0 +1,36 @@
+"use client";
+import {useEffect,useState} from "react";
+import {usePathname} from "next/navigation";
+import Link from "next/link";
+import {recordConversionVisit} from "@/lib/conversion-actions";
+import {conversionEvent} from "@/lib/conversion-policy";
+import {analyticsChoice,chooseAnalytics,activeAnalyticsVisit,markConversionEvent,CONVERSION_PREF_EVENT} from "@/lib/conversion-client";
+import type {Locale} from "@/lib/i18n";
+export default function ConversionTracker({locale}:{locale:Locale}){
+ const path=usePathname(),ar=locale==="ar";
+ const [choice,setChoice]=useState<string|null|undefined>(undefined);
+ useEffect(()=>{const update=()=>setChoice(analyticsChoice());update();window.addEventListener(CONVERSION_PREF_EVENT,update);return()=>window.removeEventListener(CONVERSION_PREF_EVENT,update)},[]);
+ useEffect(()=>{
+  const event=conversionEvent(path);if(choice!=="yes"||!event)return;
+  const visit=activeAnalyticsVisit();if(!visit||visit.seen.includes(event))return;
+  void recordConversionVisit({id:visit.id,source:visit.source,event}).then(ok=>{if(ok)markConversionEvent(visit.id,event)}).catch(()=>{});
+ },[choice,path]);
+ if(choice!==null||!conversionEvent(path))return null;
+ return <aside aria-label={ar?"تفضيلات التحليلات":"Analytics preferences"} className="fixed bottom-3 start-3 end-3 z-40 max-w-md rounded-lg border border-neutral-700 bg-neutral-950 p-4 text-sm text-neutral-200 shadow-xl sm:end-auto">
+  <p>{ar?"تسمح لنا بقياس الزيارات والحجوزات لتحسين الموقع؟ اختياري، بدون أدوات إعلانات خارجية.":"Allow optional visit and booking measurement to improve our website? No external advertising trackers."}</p>
+  <div className="mt-3 flex flex-wrap items-center gap-2">
+   <button type="button" className="btn-primary !px-3 !py-2" onClick={()=>chooseAnalytics(true)}>{ar?"السماح بالتحليلات":"Allow analytics"}</button>
+   <button type="button" className="btn-secondary !px-3 !py-2" onClick={()=>chooseAnalytics(false)}>{ar?"رفض":"Decline"}</button>
+   <Link href="/policy" className="text-xs text-neutral-400 underline">{ar?"الخصوصية":"Privacy"}</Link>
+  </div>
+ </aside>;
+}
+export function ConversionPreferences({locale}:{locale:Locale}){
+ const ar=locale==="ar",[choice,setChoice]=useState<string|null>(null);
+ useEffect(()=>{const update=()=>setChoice(analyticsChoice());update();window.addEventListener(CONVERSION_PREF_EVENT,update);return()=>window.removeEventListener(CONVERSION_PREF_EVENT,update)},[]);
+ return <div className="mt-3 flex flex-wrap items-center gap-2">
+ <span className="text-xs text-neutral-400">{choice==="yes"?(ar?"مفعّل":"Enabled"):(ar?"غير مفعّل":"Disabled")}</span>
+ <button type="button" className="btn-secondary !px-3 !py-2" onClick={()=>chooseAnalytics(true)}>{ar?"السماح بالتحليلات":"Allow analytics"}</button>
+ <button type="button" className="btn-secondary !px-3 !py-2" onClick={()=>chooseAnalytics(false)}>{ar?"إيقاف التحليلات":"Disable analytics"}</button>
+ </div>;
+}

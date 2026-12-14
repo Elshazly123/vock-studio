@@ -347,3 +347,20 @@ model PortfolioAsset {
  project PortfolioProject @relation(fields:[projectId],references:[id],onDelete:Restrict)
  @@index([projectId,createdAt])
 }
+
+// Optional first-party analytics. No contact details or full URLs.
+model ConversionVisit {
+ id String @id
+ source String
+ createdAt DateTime @default(now())
+ sawPortfolio Boolean @default(false)
+ openedBooking Boolean @default(false)
+ bookings ConversionBooking[]
+ @@index([createdAt])
+}
+model ConversionBooking {
+ bookingId String @id
+ visitId String
+ visit ConversionVisit @relation(fields:[visitId],references:[id],onDelete:Cascade)
+ @@index([visitId])
+}

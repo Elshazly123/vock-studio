@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
+import ConversionTracker from "@/components/ConversionTracker";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import StructuredData from "@/components/StructuredData";
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-ink font-body text-neutral-100 antialiased">
         <StructuredData />
         <WhatsAppButton whatsappNumber={settings.whatsappNumber} />
+        <ConversionTracker locale={locale}/>
         <div className="flex min-h-screen flex-col">
           <Header locale={locale} />
           <main className="flex-1">{children}</main>

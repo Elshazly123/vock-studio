@@ -2,6 +2,7 @@ import { cancellationPolicy } from "@/lib/types";
 import { getSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
+import {ConversionPreferences} from "@/components/ConversionTracker";
 
 export async function generateMetadata() {
   const locale = await getLocale();
@@ -18,7 +19,7 @@ export default async function PolicyPage() {
     <section className="mx-auto max-w-2xl px-5 py-16">
       <p className="font-mono text-[11px] uppercase tracking-widest text-orange-500">VOCK</p>
       <h1 className="mt-2 font-black tracking-tight text-3xl text-neutral-50">{s.policy_title}</h1>
-      <p className="mt-2 text-xs text-neutral-500">{isAr ? "آخر تحديث: يوليو 2026" : "Last updated: July 2026"}</p>
+      <p className="mt-2 text-xs text-neutral-500">{isAr ? "آخر تحديث: ديسمبر 2026" : "Last updated: December 2026"}</p>
 
       <div className="mt-8 space-y-8 text-sm leading-relaxed text-neutral-300">
         <div>
@@ -28,6 +29,11 @@ export default async function PolicyPage() {
               ? "وقت ما تعمل حجز، بناخد الاسم بالكامل، رقم الموبايل، والإيميل، وصورة إثبات تحويل الديبوزيت، وأي ملاحظات تكتبها اختياريًا عن الجلسة. البيانات دي بتتستخدم بس عشان نأكد الحجز ونتواصل معاك بخصوصه."
               : "When you make a booking, we collect your full name, phone number, email, a proof-of-transfer screenshot, and any optional notes about the session. This data is used only to confirm your booking and contact you about it."}
           </p>
+        </div>
+        <div>
+          <h2 className="mb-2 font-semibold text-neutral-50">{isAr?"قياس أداء الموقع (اختياري)":"Optional website analytics"}</h2>
+          <p>{isAr?"بموافقتك فقط نستخدم معرّف جلسة عشوائي ومصدر زيارة عام وأحداث فتح البورتفوليو والحجز. نربط الحجز الناجح بمعرّف الجلسة لقياس التأكيد، دون نسخ الاسم أو رقم الهاتف أو البريد أو عنوان الصفحة الكامل للتحليلات. لا نرسل البيانات لأدوات تتبع إعلانية خارجية. التقارير لآخر 90 يومًا مع تنظيف دوري محدود عند تسجيل الزيارات. يمكنك إيقاف القياس مستقبلًا من هنا.":"Only with your permission, we record a random session ID, a coarse traffic source and portfolio/booking visits. Successful bookings are linked to the session to measure confirmation, without copying names, phone numbers, emails or full URLs into analytics. No external advertising trackers. Reports cover the last 90 days with bounded cleanup during visit recording. You can stop future measurement here."}</p>
+          <ConversionPreferences locale={locale}/>
         </div>
         <div>
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "إزاي بنحافظ على بياناتك" : "How we protect your data"}</h2>

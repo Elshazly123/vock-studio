@@ -1,6 +1,7 @@
 "use server";
 
 import { bookingReplaySelect, bookingTransitionSelect } from "./read-projections";
+import {linkConversionBooking} from "./conversion-db";
 
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -51,7 +52,7 @@ export async function validateBookingCoupon(code: string, categoryId: string, ho
   return {...quote,depositAmount:depositFor(quote.finalPrice,tier.category.key,await getDepositPolicy())};
 }
 
-export async function createBooking(input: BookingInput): Promise<{ error: string } | { bookingId: string }> {
+export async function createBooking(input: BookingInput,conversionVisitId?:string): Promise<{ error: string } | { bookingId: string }> {
   const parsed = customerBooking.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة" };
   const { date, couponCode: code, expectedPrice, expectedDeposit, expectedCancellationHours, requestKey, ...data } = parsed.data;
@@ -135,7 +136,10 @@ export async function createBooking(input: BookingInput): Promise<{ error: strin
     throw error;
   });
   operationalEvent("booking.create","bookingId" in result&&result.bookingId?"ok":"rejected",started);
-  if ("bookingId" in result && result.bookingId) await grantBookingAccess(result.bookingId);
+  if ("bookingId" in result && result.bookingId) {
+    await grantBookingAccess(result.bookingId);
+    await linkConversionBooking(result.bookingId,conversionVisitId);
+  }
   return result as { error: string } | { bookingId: string };
 }
 

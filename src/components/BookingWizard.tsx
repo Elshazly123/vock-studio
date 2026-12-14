@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
+import {analyticsVisitId} from "@/lib/conversion-client";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
 import { createBooking, getAvailableSlots, joinWaitlist, validateBookingCoupon, type SlotStatus } from "@/lib/booking-actions";
 import { cancellationPolicy, hoursLabel, formatEGP, depositFor, isHoursPackage, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
@@ -151,7 +152,7 @@ export default function BookingWizard({
     };
     const signature=JSON.stringify(input);
     if(lastRequest.current?.signature!==signature)lastRequest.current={signature,key:crypto.randomUUID()};
-    const res=await createBooking({...input,requestKey:lastRequest.current.key});
+    const res=await createBooking({...input,requestKey:lastRequest.current.key},analyticsVisitId());
 
     if ("error" in res) {
       setError(res.error);
