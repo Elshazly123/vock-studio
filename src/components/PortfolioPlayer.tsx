@@ -3,13 +3,14 @@
 import { useRef, useState } from "react";
 import type { PortfolioMedia } from "@/lib/portfolio-media";
 
-export default function PortfolioPlayer({ media, title, portrait, label, closeLabel, overlay = false }: {
+export default function PortfolioPlayer({ media, title, portrait, label, closeLabel, overlay = false, compact=false }: {
   media: PortfolioMedia;
   title: string;
   portrait: boolean;
   label: string;
   closeLabel: string;
   overlay?: boolean;
+  compact?:boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -29,10 +30,10 @@ export default function PortfolioPlayer({ media, title, portrait, label, closeLa
     <>
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={`${label} — ${title}`}
         className={overlay
-          ? "portfolio-play absolute bottom-4 end-4 z-10"
+          ? `portfolio-play absolute bottom-4 end-4 z-10 ${compact?"portfolio-compact-open":""}`
           : "portfolio-play"}
         onClick={show}>
-        <span aria-hidden="true" dir="ltr" className="portfolio-play-icon" /> {label}
+        <span aria-hidden="true" dir="ltr" className="portfolio-play-icon" /> <span className={compact?"sr-only":undefined}>{label}</span>
       </button>
       <dialog ref={dialog} aria-label={title} onClose={close}
         className="portfolio-dialog portfolio-video-dialog overflow-auto border border-neutral-700 bg-neutral-950 p-4 text-neutral-100 shadow-2xl backdrop:bg-black/85">

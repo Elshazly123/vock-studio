@@ -32,13 +32,13 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
     slug: category.slug, label: locale === "ar" ? category.nameAr : category.nameEn,
   }))];
   return (
-    <div className="portfolio-shell" id="portfolio-page">
-      <header className="portfolio-masthead border-b border-neutral-800 pb-7 pt-10 sm:pt-16">
-        <p className="mb-4 font-mono text-xs uppercase tracking-[0.3em] text-orange-400">VOCK / PORTFOLIO</p>
-        <h1 className="portfolio-display text-4xl sm:text-6xl lg:text-7xl">{strings.title}</h1>
-        <p className="mt-4 max-w-xl text-base text-neutral-300 sm:text-lg">{strings.intro}</p>
+    <div className="portfolio-shell portfolio-compact-page" id="portfolio-page">
+      <header className="portfolio-masthead border-b border-neutral-800 pb-4 pt-5 sm:pb-5 sm:pt-8">
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-orange-400">VOCK / PORTFOLIO</p>
+        <h1 className="portfolio-display text-3xl sm:text-4xl">{strings.title}</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-400">{strings.intro}</p>
       </header>
-      <nav aria-label={locale==="ar"?"أقسام البورتفوليو":"Portfolio categories"} className="portfolio-category-nav my-7 flex flex-wrap gap-2 border-b border-neutral-800 pb-5">
+      <nav aria-label={locale==="ar"?"أقسام البورتفوليو":"Portfolio categories"} className="portfolio-category-nav portfolio-compact-tabs my-4 flex gap-2 border-b border-neutral-800 pb-3">
         {tabs.map(({ slug, label }) => {
           const active = slug === (current?.slug ?? "");
           return <Link key={slug} href={slug ? `/portfolio?category=${encodeURIComponent(slug)}` : "/portfolio"}
@@ -47,7 +47,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       </nav>
       {projects.length ? <PortfolioCollections projects={projects} locale={locale} selected={Boolean(current)} />
         : <div className="portfolio-empty"><p>{strings.empty}</p></div>}
-      <div className="mt-14 flex flex-wrap gap-3 border-y border-neutral-800 py-7 sm:mt-20">
+      <div className="mt-8 flex flex-wrap gap-3 border-y border-neutral-800 py-5 sm:mt-10">
         <Link className="btn-primary" href="/sets">{strings.booking}</Link>
         <a className="btn-secondary" href={toWhatsappLink(settings.whatsappNumber)} rel="noreferrer" target="_blank">{strings.contact}</a>
       </div>
