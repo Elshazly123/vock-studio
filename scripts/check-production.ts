@@ -1,17 +1,22 @@
 import {Prisma,PrismaClient} from "@prisma/client";
-import {verifyProductionEnvironment} from "../src/lib/deployment";
+import {verifyProductionEnvironment,applicationDatabaseUrl} from "../src/lib/deployment";
+import {verifyDatabaseTransport} from "./verify-database-transport";
 
 export async function checkProductionReadiness(){
  if(process.env.VERCEL_ENV!=="production")return;
  verifyProductionEnvironment();
- const db=new PrismaClient();
+ const url=applicationDatabaseUrl();
+ if(!url)throw Error("Dedicated Production database URL missing");
+ await verifyDatabaseTransport(url);
+ const db=new PrismaClient({datasourceUrl:url});
  try{
   const [identity]=await db.$queryRaw<{db:string;role:string;branch_id:string;tls:boolean;privileged:boolean}[]>`
    SELECT current_database() AS db,current_user AS role,current_setting('neon.branch_id',true) AS branch_id,
    coalesce((SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()),false) AS tls,
    (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls FROM pg_roles WHERE rolname=current_user) AS privileged
   `;
-  if(!identity||identity.db!==process.env.PRODUCTION_DATABASE_NAME||identity.role!==process.env.PRODUCTION_DATABASE_USER||identity.branch_id!==process.env.PRODUCTION_DATABASE_BRANCH_ID||!identity.tls||identity.privileged)throw Error("Production identity, TLS or role privileges failed");
+  if(!identity||identity.db!==process.env.PRODUCTION_DATABASE_NAME||identity.role!==process.env.PRODUCTION_DATABASE_USER||identity.branch_id!==process.env.PRODUCTION_DATABASE_BRANCH_ID||identity.privileged)throw Error("Production identity or role privileges failed");
+  // Neon terminates client TLS at its proxy. pg_stat_ssl observes the backend hop, not the client. The independent verified TLS handshake above and strict Prisma connection options are mandatory.
   const columns=await db.$queryRaw<{table_name:string;column_name:string}[]>`
     SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'
   `;

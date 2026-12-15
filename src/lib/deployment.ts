@@ -43,6 +43,13 @@ export function verifyPreviewEnvironment(env: Record<string, string | undefined>
   }
 }
 
+/** Dedicated credential, never fall back to the legacy owner in production. */
+export function applicationDatabaseUrl(env: Record<string, string | undefined> = process.env): string | undefined {
+  if (env.VERCEL_ENV !== "production") return env.DATABASE_URL;
+  if (!env.VOCK_PRODUCTION_DATABASE_URL) throw new Error("Dedicated Production database connection is missing.");
+  return env.VOCK_PRODUCTION_DATABASE_URL;
+}
+
 /** Fail closed before building a new Production deployment. Never migrate here. */
 export function verifyProductionEnvironment(env: Record<string, string | undefined> = process.env) {
   if (env.VERCEL_ENV !== "production") return;
@@ -58,7 +65,7 @@ export function verifyProductionEnvironment(env: Record<string, string | undefin
     throw new Error("Production cannot use staging, recovery or privileged database credentials.");
   }
   try {
-    const url = new URL(env.DATABASE_URL ?? "");
+    const url = new URL(applicationDatabaseUrl(env) ?? "");
     const allowed = new Set(["sslmode","sslaccept","connection_limit","connect_timeout","pool_timeout","pgbouncer"]);
     if (!["postgresql:","postgres:"].includes(url.protocol) || !url.password || url.hash ||
         url.host !== env.PRODUCTION_DATABASE_HOST ||
@@ -66,7 +73,7 @@ export function verifyProductionEnvironment(env: Record<string, string | undefin
         decodeURIComponent(url.username) !== env.PRODUCTION_DATABASE_USER ||
         url.searchParams.get("sslmode") !== "require" || url.searchParams.get("sslaccept") !== "strict" ||
         [...url.searchParams.keys()].some(k=>!allowed.has(k)||url.searchParams.getAll(k).length!==1)) throw new Error();
-  } catch { throw new Error("Production DATABASE_URL must match verified identity and strict TLS."); }
+  } catch { throw new Error("Dedicated Production database URL must match verified identity and strict TLS."); }
   if (Buffer.byteLength(env.SESSION_SECRET ?? "") < 32) throw new Error("Production SESSION_SECRET is missing or too short.");
   if (env.ACCOUNT_EMAIL_MODE !== "live" || env.ACCOUNT_RECOVERY_ORIGIN !== productionSite ||
       !env.ACCOUNT_EMAIL_FROM || !env.ACCOUNT_EMAIL_API_KEY) {
