@@ -33,6 +33,13 @@ export async function checkProductionReadiness(){
    (has_table_privilege(current_user,'public."BookingPayment"','UPDATE,DELETE') OR has_table_privilege(current_user,'public."HoursEntry"','UPDATE,DELETE')) AS ledger_write
   `;
   if(!guard||!guard.constraint_ok||!guard.trigger_ok||guard.guard_write||Number(guard.owned_tables)!==0||guard.ledger_write)throw Error("Production booking capacity or ledger permissions failed");
+  const [conversion]=await db.$queryRaw<{grants_ok:boolean;excess_grants:boolean;link_fk_ok:boolean}[]>`
+   SELECT
+    (has_table_privilege(current_user,'public."ConversionVisit"','SELECT') AND has_table_privilege(current_user,'public."ConversionVisit"','INSERT') AND has_table_privilege(current_user,'public."ConversionVisit"','UPDATE') AND has_table_privilege(current_user,'public."ConversionVisit"','DELETE') AND has_table_privilege(current_user,'public."ConversionBooking"','SELECT') AND has_table_privilege(current_user,'public."ConversionBooking"','INSERT')) AS grants_ok,
+    (has_table_privilege(current_user,'public."ConversionBooking"','UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_table_privilege(current_user,'public."ConversionVisit"','TRUNCATE,REFERENCES,TRIGGER')) AS excess_grants,
+    EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public."ConversionBooking"') AND confrelid=to_regclass('public."ConversionVisit"') AND contype='f' AND confdeltype='c' AND convalidated) AS link_fk_ok
+  `;
+  if(!conversion?.grants_ok||conversion.excess_grants||!conversion.link_fk_ok)throw Error("Production conversion schema or runtime privileges failed");
   const [policy,portfolio]=await Promise.all([db.depositPolicy.findUnique({where:{id:"main"},select:{id:true}}),db.portfolioProject.count({where:{publishedAt:{not:null}}})]);
   if(!policy||portfolio===0)throw Error("Production policy or published portfolio is not initialized");
   console.log("Production read-only readiness checks passed.");
