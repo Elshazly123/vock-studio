@@ -7,7 +7,8 @@ const origin="https://vockstudio.com";
 const env={
  VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",
  PRODUCTION_DATABASE_BRANCH_ID:"br-example-live",PRODUCTION_DATABASE_HOST:host,PRODUCTION_DATABASE_NAME:"neondb",PRODUCTION_DATABASE_USER:"vock_production_runtime",
- DATABASE_URL:"postgresql://vock_production_runtime:example-password@"+host+"/neondb?sslmode=require&sslaccept=strict",
+ DATABASE_URL:"postgresql://neondb_owner:example-password@"+host+"/neondb?sslmode=require&sslaccept=strict",
+ VOCK_PRODUCTION_DATABASE_URL:"postgresql://vock_production_runtime:example-password@"+host+"/neondb?sslmode=require&sslaccept=strict",
  SESSION_SECRET:"a".repeat(64),ACCOUNT_EMAIL_MODE:"live",ACCOUNT_RECOVERY_ORIGIN:origin,
  ACCOUNT_EMAIL_FROM:"VOCK <account@example.com>",ACCOUNT_EMAIL_API_KEY:"example",VOCK_PORTFOLIO_STORE_ID:"store_example_production"
 };
@@ -27,9 +28,11 @@ test("production rejects unsafe branch, DB identity, TLS, email and storage sett
   {PRODUCTION_DATABASE_NAME:"vock_recovery"},
   {PRODUCTION_DATABASE_USER:"neondb_owner"},
   {PRODUCTION_DATABASE_HOST:"ep-gentle-pond-betbuasj.c-9.us-east-2.aws.neon.tech"},
-  {DATABASE_URL:env.DATABASE_URL.replace(host,"different.example.com")},
-  {DATABASE_URL:env.DATABASE_URL.replace("sslaccept=strict","sslaccept=accept_invalid_certs")},
-  {DATABASE_URL:env.DATABASE_URL+"&sslmode=disable"},
+  {VOCK_PRODUCTION_DATABASE_URL:env.VOCK_PRODUCTION_DATABASE_URL.replace(host,"different.example.com")},
+  {VOCK_PRODUCTION_DATABASE_URL:env.VOCK_PRODUCTION_DATABASE_URL.replace("sslaccept=strict","sslaccept=accept_invalid_certs")},
+  {VOCK_PRODUCTION_DATABASE_URL:env.VOCK_PRODUCTION_DATABASE_URL+"&sslmode=disable"},
+  {VOCK_PRODUCTION_DATABASE_URL:undefined},
+  {VOCK_PRODUCTION_DATABASE_URL:env.DATABASE_URL},
   {SESSION_SECRET:"too-short"},
   {ACCOUNT_RECOVERY_ORIGIN:"https://example.com"},
   {ACCOUNT_EMAIL_MODE:"test"},
