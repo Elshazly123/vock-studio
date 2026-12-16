@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { isAdminHost } from "@/lib/admin-host";
 import MobileBooking from "@/components/MobileBooking";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import Link from "next/link";
 import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
@@ -66,7 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-ink font-body text-neutral-100 antialiased">
         {!admin&&<><StructuredData /><WhatsAppButton whatsappNumber={settings.whatsappNumber} /><ConversionTracker locale={locale}/><MobileBooking ar={locale==="ar"}/></>}
         <div className="flex min-h-screen flex-col">
-          {!admin&&<Header locale={locale} />}
+          {admin?<header className="border-b border-neutral-800"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3"><Link href="/admin" className="font-black text-lg">VOCK <span className="text-xs font-medium text-orange-400">{locale==="ar"?"الإدارة":"Management"}</span></Link><LanguageSwitcher locale={locale}/></div></header>:<Header locale={locale} />}
           <main className="flex-1">{children}</main>
           {!admin&&<Footer settings={settings} locale={locale} />}
         </div>

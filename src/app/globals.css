@@ -187,9 +187,9 @@
 .vock-rail {min-width:0; max-width:100%;}
 .vock-rail-track {overflow-x:auto; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; scrollbar-width:thin; scrollbar-color:#534135 transparent; padding:3px 2px 12px;}
 .vock-rail-track:focus-visible {outline:2px solid #f97316;outline-offset:2px;}
-.vock-rail .vock-card-row, #portfolio-page .vock-rail .vock-card-row {display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(68vw,270px);gap:12px;align-items:start;overflow:visible;}
+.vock-rail .vock-card-row, #portfolio-page .vock-rail .vock-card-row {display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(58vw,208px);gap:12px;align-items:start;overflow:visible;}
 .vock-rail .vock-card-row > li, #portfolio-page .vock-rail .vock-card-row > li {grid-column:auto;min-width:0;width:100%;max-width:none;margin:0;scroll-snap-align:start;}
-.vock-rail-vertical .vock-card-row, #portfolio-page .vock-rail-vertical .vock-card-row {grid-auto-columns:min(40vw,164px);}
+.vock-rail-vertical .vock-card-row, #portfolio-page .vock-rail-vertical .vock-card-row {grid-auto-columns:min(37vw,146px);}
 .vock-rail-locations .vock-card-row {grid-auto-columns:min(70vw,310px);}
 .rail-arrow {display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid #524033;border-radius:999px;color:#fdba74;font-size:20px;}
 .rail-arrow:hover {border-color:#f97316;background:#24180f;}
@@ -200,8 +200,8 @@
 #home-portfolio .portfolio-compact-open {width:44px;height:44px;justify-content:center;padding:0;inset-block-end:6px;inset-inline-end:6px;}
 .mobile-booking {display:none;}
 @media (min-width:640px){
- .vock-rail .vock-card-row,#portfolio-page .vock-rail .vock-card-row {grid-auto-columns:calc((100% - 24px)/3);}
- .vock-rail-vertical .vock-card-row,#portfolio-page .vock-rail-vertical .vock-card-row {grid-auto-columns:calc((100% - 48px)/5);}
+ .vock-rail .vock-card-row,#portfolio-page .vock-rail .vock-card-row {grid-auto-columns:min(280px,calc((100% - 24px)/3));}
+ .vock-rail-vertical .vock-card-row,#portfolio-page .vock-rail-vertical .vock-card-row {grid-auto-columns:min(164px,calc((100% - 48px)/5));}
  .vock-rail-locations .vock-card-row {grid-auto-columns:calc((100% - 24px)/3);}
  #home-portfolio .portfolio-photo-grid {grid-template-columns:repeat(4,minmax(0,1fr));}
 }
@@ -210,4 +210,12 @@
  body:has(.mobile-booking) a[title="راسلنا على واتساب"]{bottom:calc(88px + env(safe-area-inset-bottom));}
  .mobile-booking{display:block;position:fixed;inset-inline:0;bottom:0;z-index:40;background:#100e0df5;border-top:1px solid #3d3026;padding:8px 16px calc(8px + env(safe-area-inset-bottom));}
  body:has(dialog[open]) .mobile-booking{display:none;}
+ body:has(.mobile-booking) aside[aria-label="Analytics preferences"],body:has(.mobile-booking) aside[aria-label="تفضيلات التحليلات"]{bottom:calc(82px + env(safe-area-inset-bottom));z-index:55;}
+ #portfolio-page .portfolio-photo-grid,#home-portfolio .portfolio-photo-grid{grid-template-columns:repeat(2,minmax(0,156px));}
 }
+
+.vock-rail-track.is-dragging{scroll-snap-type:none;cursor:grabbing;user-select:none;}
+.rail-arrow:disabled{opacity:.32;cursor:default;}
+.vock-rail-instagram .vock-card-row{grid-auto-columns:min(100%,340px);}
+.vock-instagram-card{min-width:0;overflow:hidden;border:1px solid #292524;border-radius:8px;min-height:120px;}
+.vock-instagram-card .instagram-media{min-width:0!important;max-width:100%!important;}

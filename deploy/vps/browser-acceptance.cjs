@@ -75,6 +75,9 @@ async function main(){
  assert.equal(await showcase.locator('video,iframe').count(),0);
  assert.equal(await showcase.locator('a[href="/portfolio"]').count(),1);
  await mobile.getByRole('heading',{name:'Every set, a different story.',exact:true}).waitFor();
+ assert.equal(await mobile.locator('.vock-rail-locations .vock-rail-track').count(),1);
+ assert.equal(await mobile.locator('.mobile-booking').isVisible(),true);
+ assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  console.log('Browser: restored homepage hero, compact selected work and single portfolio entry passed.');
  await mobile.goto(origin+'/portfolio');
  phase='mobile published title';
@@ -275,7 +278,7 @@ async function main(){
  phase='responsive compact portfolio sizing';
  const mobileSizes=await portfolio.evaluate(el=>({
   pageOverflow:document.documentElement.scrollWidth>innerWidth+1,
-  rail:getComputedStyle(el.querySelector('.portfolio-preview-rail')).overflowX,
+  rail:getComputedStyle(el.querySelector('.vock-rail-track')).overflowX,
   podcast:el.querySelector('section[aria-label="Podcasts"] [data-aspect="16:9"]').getBoundingClientRect().width,
   reel:el.querySelector('section[aria-label="Reels"] [data-aspect="9:16"]').getBoundingClientRect().width,
   photo:el.querySelector('section[aria-label="Photography"] [data-aspect="4:3"]').getBoundingClientRect().width
@@ -288,14 +291,14 @@ async function main(){
   await desktopPortfolio.locator('#portfolio-page section[aria-label="Podcasts"] [data-aspect="16:9"]').waitFor();
   const sizes=await desktopPortfolio.locator('#portfolio-page').evaluate(el=>({
    pageOverflow:document.documentElement.scrollWidth>innerWidth+1,
-   columns:getComputedStyle(el.querySelector('section[aria-label="Podcasts"] .portfolio-grid')).gridTemplateColumns.split(' ').length,
-   reelColumns:getComputedStyle(el.querySelector('section[aria-label="Reels"] .portfolio-grid')).gridTemplateColumns.split(' ').length,
+   columns:getComputedStyle(el.querySelector('section[aria-label="Podcasts"] .portfolio-grid')).gridAutoColumns,
+   reelColumns:getComputedStyle(el.querySelector('section[aria-label="Reels"] .portfolio-grid')).gridAutoColumns,
    photoColumns:getComputedStyle(el.querySelector('section[aria-label="Photography"] .portfolio-grid')).gridTemplateColumns.split(' ').length,
    podcast:el.querySelector('section[aria-label="Podcasts"] [data-aspect="16:9"]').getBoundingClientRect().width,
    reel:el.querySelector('section[aria-label="Reels"] [data-aspect="9:16"]').getBoundingClientRect().width,
    photo:el.querySelector('section[aria-label="Photography"] [data-aspect="4:3"]').getBoundingClientRect().width
   }));
-  assert.equal(sizes.pageOverflow,false);assert.equal(sizes.columns,3);assert.equal(sizes.reelColumns,5);assert.equal(sizes.photoColumns,4);
+  assert.equal(sizes.pageOverflow,false);assert.ok(sizes.columns.includes('280px')||sizes.podcast<=282);assert.ok(sizes.reelColumns.includes('164px')||sizes.reel<=166);assert.equal(sizes.photoColumns,4);
   assert.ok(sizes.podcast<=282&&sizes.reel<=166&&sizes.photo<=212);
   console.log('Browser: compact responsive portfolio widths and desktop columns passed.');
  }finally{await desktopPortfolio.close();}
@@ -307,7 +310,7 @@ async function main(){
  await mobile.waitForURL('**/portfolio?category=reels');
  assert.equal(await portfolio.locator('section[aria-label="Podcasts"]').count(),0);
  await portfolio.locator('section[aria-label="Reels"]').getByRole('heading',{name:'Synthetic homepage reel',exact:true}).waitFor();
- assert.equal(await portfolio.locator('.portfolio-preview-rail').count(),0);
+ assert.equal(await portfolio.locator('.vock-rail-track').count(),0);
  const filteredReels=portfolio.locator('section[aria-label="Reels"] .portfolio-grid');
  assert.equal(await filteredReels.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
  console.log('Browser: categories and filters confined to portfolio page; no autoplay.');
