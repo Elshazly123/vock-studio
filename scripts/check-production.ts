@@ -45,6 +45,11 @@ export async function checkProductionReadiness(){
     EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public."ConversionBooking"') AND confrelid=to_regclass('public."ConversionVisit"') AND contype='f' AND confdeltype='c' AND convalidated) AS link_fk_ok
   `;
   if(!conversion?.grants_ok||conversion.excess_grants||!conversion.link_fk_ok)throw Error("Production conversion schema or runtime privileges failed");
+  const [quotation]=await db.$queryRaw<{grants_ok:boolean;excess_grants:boolean}[]>`
+   SELECT (has_table_privilege(current_user,'public."Quotation"','SELECT') AND has_table_privilege(current_user,'public."Quotation"','INSERT') AND has_table_privilege(current_user,'public."Quotation"','UPDATE')) AS grants_ok,
+   has_table_privilege(current_user,'public."Quotation"','DELETE,TRUNCATE,REFERENCES,TRIGGER') AS excess_grants
+  `;
+  if(!quotation?.grants_ok||quotation.excess_grants)throw Error("Production quotation permissions failed");
   const [policy,portfolio]=await Promise.all([db.depositPolicy.findUnique({where:{id:"main"},select:{id:true}}),db.portfolioProject.count({where:{publishedAt:{not:null}}})]);
   if(!policy||portfolio===0)throw Error("Production policy or published portfolio is not initialized");
   console.log("Production read-only readiness checks passed.");

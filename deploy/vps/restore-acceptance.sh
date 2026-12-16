@@ -46,6 +46,6 @@ SQL
 }
 fingerprint vock_vps_rehearsal > "$tmp/source.rows"
 fingerprint vock_vps_restore_check > "$tmp/restored.rows"
-[[ "$(wc -l < "$tmp/source.rows")" -eq 26 ]] || { echo 'Expected 26 public table fingerprints, including conversion tables'; exit 1; }
+[[ "$(wc -l < "$tmp/source.rows")" -eq 27 ]] || { echo 'Expected 27 public table fingerprints, including quotations'; exit 1; }
 cmp -s "$tmp/source.rows" "$tmp/restored.rows" || { echo 'Restored data fingerprint mismatch'; exit 1; }
-echo 'Actual pg_restore: 26 table fingerprints, schema/ACLs and media hashes match.'
+echo 'Actual pg_restore: 27 table fingerprints, schema/ACLs and media hashes match.'
