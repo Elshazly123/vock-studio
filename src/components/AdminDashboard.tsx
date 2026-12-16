@@ -100,6 +100,7 @@ type TeamRow = {
   canTeam: boolean;
   canSettings: boolean;
   canPortfolio: boolean;
+  canQuotations: boolean;
 };
 
 type BlockedSlotRow = { id: string; date: string; setId: string | null; reason: string | null };
@@ -169,7 +170,7 @@ export default function AdminDashboard({
       </div>
 
       <nav aria-label={ar ? "أقسام لوحة التحكم" : "Dashboard sections"} className="mb-8 flex flex-wrap gap-2">
-        {(user.isOwner || user.canPricing) && <Link href="/admin/quotations" className="inline-flex min-h-10 items-center rounded-sm border border-orange-500/50 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/10">{ar ? "عروض الأسعار" : "Quotations"}</Link>}
+        {(user.isOwner || user.canQuotations) && <Link href="/admin/quotations" className="inline-flex min-h-10 items-center rounded-sm border border-orange-500/50 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/10">{ar ? "عروض الأسعار" : "Quotations"}</Link>}
         <Link href="/admin/account" className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-orange-500 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
@@ -878,6 +879,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   canTeam: "إدارة الفريق (صلاحية حساسة)",
   canSettings: "تعديل الإعدادات العامة",
   canPortfolio: "إدارة معرض الأعمال",
+  canQuotations: "إنشاء عروض الأسعار",
 };
 
 function TeamTab({ team }: { team: TeamRow[] }) {
@@ -892,9 +894,10 @@ function TeamTab({ team }: { team: TeamRow[] }) {
     canTeam: false,
     canSettings: false,
     canPortfolio: false,
+    canQuotations: false,
   });
 
-  async function handleToggle(id: string, key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio", value: boolean) {
+  async function handleToggle(id: string, key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio" | "canQuotations", value: boolean) {
     await toggleTeamPermission(id, key, value);
     router.refresh();
   }
@@ -907,7 +910,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
   async function handleAdd() {
     if (!newMember.name || !newMember.username || !newMember.password) return;
     await addTeamMember(newMember);
-    setNewMember({ name: "", username: "", password: "", canBookings: true, canSets: false, canPricing: false, canTeam: false, canSettings: false, canPortfolio: false });
+    setNewMember({ name: "", username: "", password: "", canBookings: true, canSets: false, canPricing: false, canTeam: false, canSettings: false, canPortfolio: false, canQuotations: false });
     router.refresh();
   }
 
@@ -930,7 +933,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
               )}
             </div>
             <div className="mt-3 flex flex-wrap gap-3">
-              {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"] as const).map((key) => (
+              {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio", "canQuotations"] as const).map((key) => (
                 <label key={key} className="flex items-center gap-2 text-xs text-neutral-300">
                   <input
                     type="checkbox"
@@ -954,7 +957,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
           <input type="password" autoComplete="new-password" placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         </div>
         <div className="mt-3 flex flex-wrap gap-3">
-          {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"] as const).map((key) => (
+          {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio", "canQuotations"] as const).map((key) => (
             <label key={key} className="flex items-center gap-2 text-xs text-neutral-300">
               <input
                 type="checkbox"

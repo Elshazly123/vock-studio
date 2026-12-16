@@ -25,7 +25,7 @@ import { hoursRedemptionInput,redeemHoursInTransaction,restoreHours } from "./ho
 import { fromZonedTime } from "date-fns-tz";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
 
-const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio"]);
+const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio", "canQuotations"]);
 type Permission = z.infer<typeof permission>;
 
 async function requirePermission(key: Permission) {
@@ -499,12 +499,13 @@ export async function addTeamMember(input: {
   canTeam: boolean;
   canSettings: boolean;
   canPortfolio: boolean;
+  canQuotations: boolean;
 }) {
   const actor = await requirePermission("canTeam");
   input = credentials.extend({
     name: z.string().trim().min(1).max(150),
     password: credentials.shape.password.refine((value) => value.length >= 12),
-    canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(), canSettings: z.boolean(), canPortfolio: z.boolean().default(false),
+    canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(), canSettings: z.boolean(), canPortfolio: z.boolean().default(false), canQuotations: z.boolean().default(false),
   }).strict().parse(input);
   if (!actor.isOwner && permission.options.some((key) => input[key] && !actor[key])) {
     throw new Error("مش مسموحلك تمنح صلاحية مش عندك");
@@ -521,6 +522,7 @@ export async function addTeamMember(input: {
       canTeam: input.canTeam,
       canSettings: input.canSettings,
       canPortfolio: input.canPortfolio,
+      canQuotations: input.canQuotations,
     },
   });
 }
@@ -537,7 +539,7 @@ export async function removeTeamMember(id: string) {
 
 export async function toggleTeamPermission(
   id: string,
-  key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio",
+  key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio" | "canQuotations",
   value: boolean
 ) {
   const actor = await requirePermission("canTeam");

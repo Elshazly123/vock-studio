@@ -6,7 +6,7 @@ export const SESSION_TTL = 60 * 60 * 24 * 7;
 
 export const teamSelect = {
   id: true, name: true, username: true, isOwner: true,
-  canBookings: true, canSets: true, canPricing: true, canTeam: true, canSettings: true, canPortfolio: true,
+  canBookings: true, canSets: true, canPricing: true, canTeam: true, canSettings: true, canPortfolio: true, canQuotations: true,
 } as const;
 
 export type SessionPayload = {
@@ -20,6 +20,7 @@ export type SessionPayload = {
   canTeam: boolean;
   canSettings: boolean;
   canPortfolio: boolean;
+  canQuotations: boolean;
 };
 
 export async function hashPassword(plain: string): Promise<string> {
