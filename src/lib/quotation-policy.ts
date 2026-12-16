@@ -9,8 +9,8 @@ export const PACKAGE_PRESETS = [
   {name:"Podcast – 10 hours",standard:4380000,offer:2142000},
   {name:"Podcast – 15 hours",standard:6570000,offer:2520000},
   {name:"Podcast – 20 hours",standard:8760000,offer:2754000},
-  {name:"Reels – 40 hours",standard:4044000,offer:3235200},
-  {name:"Podcast – 40 hours",standard:5508000,offer:4406400},
+  {name:"Reels – 40 hours",standard:7560000,offer:3235200},
+  {name:"Podcast – 40 hours",standard:12200000,offer:4406400},
 ] as const;
 function integer(n:number,min:number,max:number) {
   if (!Number.isSafeInteger(n)||n<min||n>max) throw new Error("Invalid quotation amount or quantity");

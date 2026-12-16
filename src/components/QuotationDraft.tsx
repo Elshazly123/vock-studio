@@ -1,26 +1,37 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { saveQuotation } from "@/lib/quotation-actions";
 import { calculateQuote, PACKAGE_PRESETS, type QuoteTemplate } from "@/lib/quotation-policy";
 
 type Row={id:number;name:string;quantity:string;price:string};
 const format=(n:number)=>new Intl.NumberFormat("en-EG",{style:"currency",currency:"EGP",maximumFractionDigits:2}).format(n/100);
 function money(v:string){if(!/^\d+(\.\d{1,2})?$/.test(v)) return NaN;return Math.round(Number(v)*100);}
 const field="w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2.5 text-white";
-export default function QuotationDraft({defaultDeposit}:{defaultDeposit:number}){
- const [template,setTemplate]=useState<QuoteTemplate>("customized");
- const [client,setClient]=useState("");
- const [project,setProject]=useState("");
- const [reference,setReference]=useState("");
- const [validUntil,setValidUntil]=useState("");
- const [terms,setTerms]=useState("");
- const [rows,setRows]=useState<Row[]>([{id:1,name:"",quantity:"1",price:"0"}]);
- const [nextId,setNextId]=useState(2);
- const [discount,setDiscount]=useState("0");
- const [deposit,setDeposit]=useState(String(defaultDeposit));
+type SavedDraft={id:string;reference:string;template:QuoteTemplate;client:string;project:string;validUntil:string;terms:string;rows:Row[];discount:string;deposit:string};
+export default function QuotationDraft({defaultDeposit,initial}:{defaultDeposit:number;initial?:SavedDraft}){
+ const router=useRouter();
+ const [savedId,setSavedId]=useState(initial?.id); const [share,setShare]=useState(""); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState("");
+ const [template,setTemplate]=useState<QuoteTemplate>(initial?.template??"customized");
+ const [client,setClient]=useState(initial?.client??"");
+ const [project,setProject]=useState(initial?.project??"");
+ const [reference,setReference]=useState(initial?.reference??"");
+ const [validUntil,setValidUntil]=useState(initial?.validUntil??"");
+ const [terms,setTerms]=useState(initial?.terms??"");
+ const [rows,setRows]=useState<Row[]>(initial?.rows??[{id:1,name:"",quantity:"1",price:"0"}]);
+ const [nextId,setNextId]=useState((initial?.rows.length??1)+1);
+ const [discount,setDiscount]=useState(initial?.discount??"0");
+ const [deposit,setDeposit]=useState(initial?.deposit??String(defaultDeposit));
  const [preset,setPreset]=useState("");
  let totals:ReturnType<typeof calculateQuote>|null=null;
  try{totals=calculateQuote(rows.map(r=>({quantity:Number(r.quantity),unitPrice:money(r.price)})),money(discount),deposit===""?NaN:Number(deposit));}catch{}
- const valid=!!totals&&!!client.trim()&&!!project.trim()&&!!reference.trim()&&!!validUntil&&rows.every(r=>r.name.trim());
+ const valid=!!totals&&!!client.trim()&&!!project.trim()&&!!validUntil&&rows.every(r=>r.name.trim());
+ async function persist(send:boolean){
+ if(!valid||busy||share)return;setBusy(true);setNotice("");
+ try{const out=await saveQuotation({id:savedId,template,client,project,validUntil,terms,lines:rows.map(r=>({name:r.name,quantity:Number(r.quantity),unitPrice:money(r.price)})),discount:money(discount),depositPercent:Number(deposit),send});
+ setSavedId(out.id);setReference(out.reference);if(out.path)setShare(window.location.origin+out.path);setNotice(send?"تم إصدار العرض":"تم حفظ المسودة");router.refresh();
+ }catch{setNotice("تعذر حفظ العرض، راجع البيانات والصلاحية ثم أعد المحاولة");}finally{setBusy(false);}
+ }
  function patch(id:number,part:Partial<Row>){setRows(old=>old.map(r=>r.id===id?{...r,...part}:r));}
  function applyPreset(i:string){
   setPreset(i); if(i==="")return;
@@ -32,20 +43,24 @@ export default function QuotationDraft({defaultDeposit}:{defaultDeposit:number})
  <div className="mx-auto max-w-6xl">
  <a href="/admin" className="text-orange-400">← لوحة الإدارة</a>
  <h1 className="my-3 text-2xl font-bold">VOCK Quotation Manager</h1>
- <p className="mb-5 text-sm text-neutral-400">مسودة تجريبية: الطباعة متاحة، الحفظ والإرسال الإلكتروني غير متاحين في هذه النسخة.</p>
+ <p className="mb-5 text-sm text-neutral-400">أنشئ العرض واحفظه أو أصدر رابطاً خاصاً للعميل. العرض المرسل لا يتغير.</p>
  <div className="grid gap-6 lg:grid-cols-2">
- <section className="space-y-4 rounded-xl border border-neutral-800 p-4" dir="rtl">
+ <section className="space-y-4 rounded-xl border border-neutral-800 p-4" dir="rtl"><fieldset disabled={!!share||busy} className="space-y-4">
  <label className="block">نوع العرض<select className={field} value={template} onChange={e=>setTemplate(e.target.value as QuoteTemplate)}><option value="customized">Customized Offer</option><option value="official">Official Quotation</option></select></label>
  <label className="block">اسم العميل أو الشركة<input className={field} value={client} onChange={e=>setClient(e.target.value)} maxLength={120}/></label>
  <label className="block">المشروع<input className={field} value={project} onChange={e=>setProject(e.target.value)} maxLength={120}/></label>
- <div className="grid grid-cols-2 gap-3"><label>رقم العرض<input className={field} value={reference} onChange={e=>setReference(e.target.value)} maxLength={60}/></label><label>صالح حتى<input type="date" className={field} value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label></div>
+ <div className="grid grid-cols-2 gap-3"><label>رقم العرض<input className={field} value={reference||"تلقائي عند الحفظ"} readOnly/></label><label>صالح حتى<input type="date" className={field} value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label></div>
  <label className="block">اختيار باكدج (يستبدل البنود الحالية)<select className={field} value={preset} onChange={e=>applyPreset(e.target.value)}><option value="">Custom</option>{PACKAGE_PRESETS.map((p,i)=><option key={p.name} value={i}>{p.name}</option>)}</select></label>
  {rows.map(r=><div key={r.id} className="space-y-2 rounded-lg border border-neutral-700 p-2"><label className="block">الخدمة<input className={field} value={r.name} onChange={e=>patch(r.id,{name:e.target.value})} maxLength={160}/></label><div className="grid grid-cols-2 gap-2"><label>العدد<input type="number" min="1" max="1000" step="1" className={field} value={r.quantity} onChange={e=>patch(r.id,{quantity:e.target.value})}/></label><label>سعر الوحدة EGP<input type="number" min="0" step=".01" className={field} value={r.price} onChange={e=>patch(r.id,{price:e.target.value})}/></label></div><button type="button" disabled={rows.length===1} className="text-sm text-red-400 disabled:opacity-30" onClick={()=>setRows(old=>old.filter(x=>x.id!==r.id))}>حذف البند</button></div>)}
  <button type="button" disabled={rows.length>=100} className="text-orange-400" onClick={()=>{setRows(old=>[...old,{id:nextId,name:"",quantity:"1",price:"0"}]);setNextId(n=>n+1);}}>+ إضافة خدمة</button>
  <div className="grid grid-cols-2 gap-2"><label>الخصم بالجنيه<input type="number" min="0" step=".01" className={field} value={discount} onChange={e=>setDiscount(e.target.value)}/></label><label>العربون %<input type="number" min="0" max="100" step="1" className={field} value={deposit} onChange={e=>setDeposit(e.target.value)}/></label></div>
  <label className="block">الشروط والتسليم<textarea className={field} rows={4} value={terms} onChange={e=>setTerms(e.target.value)} maxLength={2000}/></label>
+ </fieldset>
  {!valid&&<p className="text-sm text-orange-300">أكمل بيانات العميل والعرض والبنود وتأكد من صحة الحسابات.</p>}
- <button disabled={!valid} onClick={()=>window.print()} className="w-full rounded-lg bg-orange-500 p-3 font-bold text-black disabled:opacity-40">طباعة / حفظ PDF</button>
+ <button disabled={!valid||!reference||busy} onClick={()=>window.print()} className="w-full rounded-lg bg-orange-500 p-3 font-bold text-black disabled:opacity-40">طباعة / حفظ PDF</button>
+ <div className="flex gap-2"><button disabled={!valid||busy||!!share} onClick={()=>persist(false)} className="btn-secondary disabled:opacity-40">حفظ مسودة</button><button disabled={!valid||busy||!!share} onClick={()=>persist(true)} className="rounded bg-orange-600 p-2 disabled:opacity-40">إصدار رابط العميل</button></div>
+ {notice&&<p role="status">{notice}</p>}
+ {share&&<div className="space-y-2"><input readOnly value={share} className={field} dir="ltr"/><button onClick={()=>navigator.clipboard.writeText(share).then(()=>setNotice("تم نسخ الرابط")).catch(()=>setNotice("انسخ الرابط يدوياً"))}>نسخ الرابط</button></div>}
  </section>
  <article id="vock-quote" className="self-start rounded-xl border border-orange-500/50 bg-neutral-900 p-6 text-white shadow-xl" dir="ltr">
  <header className="border-b border-orange-500 pb-5"><div className="flex items-center justify-between gap-4"><strong className="text-4xl font-black tracking-tighter">VOCK</strong><span className="text-xs font-bold uppercase tracking-widest text-orange-500">{template==="customized"?"Exclusive offer":"Official quotation"}</span></div><p className="quote-muted mt-1 text-xs tracking-wide text-neutral-400">Visual Output Creators Kingdom</p></header>

@@ -365,3 +365,28 @@ model ConversionBooking {
  visit ConversionVisit @relation(fields:[visitId],references:[id],onDelete:Cascade)
  @@index([visitId])
 }
+
+model Quotation {
+  id String @id
+  reference String @unique
+  token String @unique
+  template String
+  client String
+  project String
+  lines Json
+  terms String
+  subtotal Int
+  discount Int
+  total Int
+  depositPercent Int
+  deposit Int
+  balance Int
+  status String @default("draft")
+  createdBy String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  viewedAt DateTime?
+  acceptedAt DateTime?
+  @@index([createdAt])
+}
