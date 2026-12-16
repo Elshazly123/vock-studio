@@ -169,6 +169,7 @@ export default function AdminDashboard({
       </div>
 
       <nav aria-label={ar ? "أقسام لوحة التحكم" : "Dashboard sections"} className="mb-8 flex flex-wrap gap-2">
+        {(user.isOwner || user.canPricing) && <Link href="/admin/quotations" className="inline-flex min-h-10 items-center rounded-sm border border-orange-500/50 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/10">{ar ? "عروض الأسعار" : "Quotations"}</Link>}
         <Link href="/admin/account" className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-orange-500 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
