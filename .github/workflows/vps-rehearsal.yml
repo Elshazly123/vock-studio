@@ -71,8 +71,12 @@ jobs:
           # Install missing tools on the disposable free runner, not on the app or production host.
           if ! command -v ffmpeg >/dev/null; then
             echo 'Installing missing FFmpeg on ephemeral runner'
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
+            # Use only Ubuntu's signed distribution repositories; unrelated vendor mirrors
+            # on the disposable runner may be unavailable.
+            test -f /etc/apt/sources.list.d/ubuntu.sources
+            apt_opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+            sudo apt-get "${apt_opts[@]}" update -qq
+            sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends ffmpeg
           fi
           ffmpeg -version | head -n 1
           npm install --prefix "$RUNNER_TEMP/vock-browser" --no-save --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/ playwright@1.56.1
