@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { cookies, headers } from "next/headers";
+import { adminHostAllowed } from "./admin-host";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { hashPassword, verifyPassword, SESSION_COOKIE_NAME } from "./auth";
@@ -43,6 +44,7 @@ async function authenticate(currentPassword: string, allowForced = false) {
 }
 
 export async function requestPasswordReset(email: string) {
+  if (!adminHostAllowed((await headers()).get("host"))) return ok;
   const input = emailInput.safeParse(email);
   if (!input.success || !await allow("recovery-link", input.data, 4)) return ok;
   // Defer lookup and provider I/O for every syntactically valid request so
@@ -65,6 +67,7 @@ export async function requestPasswordReset(email: string) {
 }
 
 export async function resetPassword(input: { token?: string; username?: string; backupCode?: string; password: string }) {
+  if (!adminHostAllowed((await headers()).get("host"))) return invalid;
   const parsed = z.object({
     token: resetTokenInput.optional(), username: usernameInput.optional(), backupCode: z.string().max(35).optional(),
     password: passwordInput,

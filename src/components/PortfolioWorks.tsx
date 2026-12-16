@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import type { Locale } from "@/lib/i18n";
 import { coverPath, projectVideo, mediaPath, type projectSelect } from "@/lib/portfolio";
 import PortfolioPlayer from "./PortfolioPlayer";
+import ContentRail from "./ContentRail";
 import PortfolioViewImage from "./PortfolioViewImage";
 import PortfolioPhotoGallery from "./PortfolioPhotoGallery";
 import {groupPortfolio,collectionPreview,orderedCollections,projectFormat} from "@/lib/portfolio-display";
@@ -48,9 +49,9 @@ export function ProjectPlay({ project, locale, overlay = true, compact=false }: 
 }
 
 export function WorkGrid({ projects, locale, layout="mixed", collection=false, photoGrid=false, preview=false }: { projects: Project[]; locale: Locale; layout?:"mixed"|"wide"|"vertical";collection?:boolean;photoGrid?:boolean;preview?:boolean }) {
-  return (
-    <ul className={`portfolio-grid portfolio-grid-${layout} ${collection?"portfolio-collection-grid portfolio-compact-grid":""} ${photoGrid?"portfolio-photo-grid":""} ${preview?"portfolio-preview-rail":""}`}
-      {...(preview&&projects.length>1?{tabIndex:0,"aria-label":locale==="ar"?"معاينة الأعمال، مرر للمزيد":"Project previews, scroll for more"}:{})}>
+  const cards = (
+    <ul className={`portfolio-grid portfolio-grid-${layout} ${collection?"portfolio-collection-grid portfolio-compact-grid":""} ${photoGrid?"portfolio-photo-grid":""} ${preview&&!photoGrid?"vock-card-row":""}`}
+      >
       {projects.map((project) => {
         const text = projectText(project, locale);
         const {portrait,photos}=projectFormat(project);
@@ -76,6 +77,7 @@ export function WorkGrid({ projects, locale, layout="mixed", collection=false, p
       })}
     </ul>
   );
+  return preview&&!photoGrid?<ContentRail ar={locale==="ar"} label={locale==="ar"?"معاينة الأعمال":"Project previews"} kind={layout==="vertical"?"vertical":"wide"}>{cards}</ContentRail>:cards;
 }
 
 const collectionCopy:Record<string,{en:string;ar:string;format:string}>={
@@ -113,10 +115,10 @@ export function PortfolioCollections({projects,locale,selected=false}:{projects:
 export function HomepageWork({ featured, showreel, locale }: { featured: Project[]; showreel: Project | null; locale: Locale }) {
   const strings = portfolioCopy[locale];
   return <section id="home-portfolio" aria-label={strings.title} className="border-y border-neutral-800 bg-[#110e0c]">
-    <div className="portfolio-shell space-y-14 py-14 sm:space-y-20 sm:py-20">
+    <div className="portfolio-shell space-y-8 py-10 sm:space-y-12 sm:py-14">
       {showreel && <div>
         <h2 className="portfolio-display mb-5 text-3xl sm:text-5xl">{strings.reel}</h2>
-        <div className="relative aspect-video overflow-hidden rounded-sm bg-neutral-900">
+        <div className="relative mx-auto aspect-video max-w-3xl overflow-hidden rounded-sm bg-neutral-900">
           <ProjectCover project={showreel} />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
           <ProjectPlay project={showreel} locale={locale} />
@@ -127,7 +129,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
           <div><p className="mb-2 font-mono text-xs uppercase tracking-widest text-orange-400">VOCK / PORTFOLIO</p><h2 className="portfolio-display text-3xl sm:text-5xl">{strings.title}</h2></div>
           <Link className="btn-secondary" href="/portfolio">{strings.explore}</Link>
         </div>
-        {featured.length ? <WorkGrid projects={featured} locale={locale} /> : <p className="border-t border-neutral-800 pt-5 text-neutral-400">{strings.empty}</p>}
+        {featured.length ? <PortfolioCollections projects={featured} locale={locale} /> : <p className="border-t border-neutral-800 pt-5 text-neutral-400">{strings.empty}</p>}
       </div>
     </div>
   </section>;

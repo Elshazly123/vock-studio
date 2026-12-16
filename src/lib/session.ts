@@ -1,8 +1,10 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { adminHostAllowed } from "./admin-host";
 import { prisma } from "./prisma";
 import { verifyAdminAccess, SESSION_COOKIE_NAME, teamSelect } from "./auth";
 
 export async function getAccountSession() {
+  if (!adminHostAllowed((await headers()).get("host"))) return null;
   const token = verifyAdminAccess((await cookies()).get(SESSION_COOKIE_NAME)?.value);
   if (!token) return null;
   return prisma.teamMember.findUnique({

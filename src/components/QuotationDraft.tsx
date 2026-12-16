@@ -29,7 +29,7 @@ export default function QuotationDraft({defaultDeposit,initial}:{defaultDeposit:
  async function persist(send:boolean){
  if(!valid||busy||share)return;setBusy(true);setNotice("");
  try{const out=await saveQuotation({id:savedId,template,client,project,validUntil,terms,lines:rows.map(r=>({name:r.name,quantity:Number(r.quantity),unitPrice:money(r.price)})),discount:money(discount),depositPercent:Number(deposit),send});
- setSavedId(out.id);setReference(out.reference);if(out.path)setShare(window.location.origin+out.path);setNotice(send?"تم إصدار العرض":"تم حفظ المسودة");router.refresh();
+ setSavedId(out.id);setReference(out.reference);if(out.path)setShare((window.location.hostname==="manage.vockstudio.com"?"https://vockstudio.com":window.location.origin)+out.path);setNotice(send?"تم إصدار العرض":"تم حفظ المسودة");router.refresh();
  }catch{setNotice("تعذر حفظ العرض، راجع البيانات والصلاحية ثم أعد المحاولة");}finally{setBusy(false);}
  }
  function patch(id:number,part:Partial<Row>){setRows(old=>old.map(r=>r.id===id?{...r,...part}:r));}

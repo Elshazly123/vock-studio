@@ -258,7 +258,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
     try {
       const token = await issueBookingRecovery(id);
       if (!token) return;
-      await navigator.clipboard.writeText(`${window.location.origin}/book/access#${token}`);
+      await navigator.clipboard.writeText(`${window.location.hostname === "manage.vockstudio.com" ? "https://vockstudio.com" : window.location.origin}/book/access#${token}`);
       window.alert("تم نسخ رابط صالح لمدة ساعة. أرسله للعميل بعد التحقق من هويته.");
     } catch {
       window.alert("تعذّر نسخ رابط الحجز");

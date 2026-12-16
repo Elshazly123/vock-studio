@@ -38,7 +38,7 @@ export default function PackagePicker({
 
   return (
     <div>
-      <div className="mb-5 flex gap-2">
+      <div className="mb-5 flex flex-wrap gap-2">
         {categories.map((cat) => {
           const l = localizeCategory(cat, locale);
           return (
@@ -66,7 +66,7 @@ export default function PackagePicker({
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         {category.tiers.length === 0 && (
           <p className="text-sm text-neutral-500">{locale === "ar" ? "لسه مفيش مدد متاحة لهذه الفئة." : "No durations available for this category yet."}</p>
         )}
@@ -78,9 +78,9 @@ export default function PackagePicker({
           return (
             <div
               key={tier.id}
-              className={"rounded-sm border p-4 " + (isSelected ? "border-orange-500 bg-neutral-900" : "border-neutral-800 bg-neutral-900")}
+              className={ "min-w-0 rounded-sm border p-2.5 sm:p-4 " + (isSelected ? "border-orange-500 bg-neutral-900" : "border-neutral-800 bg-neutral-900")}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1">
                 <h3 className="font-semibold text-neutral-50">
                   {tier.hours} {hoursLabel(tier.hours, locale)}
                 </h3>

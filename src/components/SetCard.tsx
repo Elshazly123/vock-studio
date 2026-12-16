@@ -13,7 +13,7 @@ export default function SetCard({ s, index, big, locale }: { s: SetSummary; inde
       href={`/sets/${s.slug}`}
       className={
         "group relative block w-full overflow-hidden rounded-sm border border-neutral-800 bg-neutral-900 transition-colors hover:border-orange-500 " +
-        (big ? "aspect-video" : "aspect-square")
+        "aspect-[16/10]"
       }
     >
       {s.images[0] ? (
@@ -22,7 +22,7 @@ export default function SetCard({ s, index, big, locale }: { s: SetSummary; inde
           unoptimized={publicCatalogUrl(s.images[0])}
           alt={l.name}
           fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          sizes="(max-width: 639px) 70vw, (max-width: 1023px) 45vw, 33vw"
           className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         />
       ) : (
@@ -41,9 +41,9 @@ export default function SetCard({ s, index, big, locale }: { s: SetSummary; inde
         </span>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 p-4">
-        <p className="font-mono text-[11px] uppercase tracking-widest text-orange-400">{l.tag}</p>
-        <h3 className={"mt-1 font-black tracking-tight text-neutral-50 " + (big ? "text-2xl" : "text-lg")}>
+      <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-4">
+        <p className="font-mono text-[11px] uppercase tracking-wide text-orange-400">{l.tag}</p>
+        <h3 className={"mt-1 font-black tracking-tight text-neutral-50 " + (big ? "text-lg" : "text-sm sm:text-lg")}>
           {l.name}
         </h3>
         <p

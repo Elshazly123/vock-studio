@@ -1,6 +1,9 @@
 import {siteOrigin} from "@/lib/deployment";
 import {publicIndexing,OFFICIAL_ORIGIN} from "@/lib/seo";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { isAdminHost } from "@/lib/admin-host";
+import MobileBooking from "@/components/MobileBooking";
 import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
@@ -56,17 +59,16 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [settings,locale]=await Promise.all([getContactSettings(),getLocale()]);
   const strings = t(locale);
+  const admin = process.env.VERCEL_ENV==="production" && isAdminHost((await headers()).get("host"));
 
   return (
     <html lang={locale} dir={strings.dir} className={`${body.variable} ${mono.variable}`}>
       <body className="bg-ink font-body text-neutral-100 antialiased">
-        <StructuredData />
-        <WhatsAppButton whatsappNumber={settings.whatsappNumber} />
-        <ConversionTracker locale={locale}/>
+        {!admin&&<><StructuredData /><WhatsAppButton whatsappNumber={settings.whatsappNumber} /><ConversionTracker locale={locale}/><MobileBooking ar={locale==="ar"}/></>}
         <div className="flex min-h-screen flex-col">
-          <Header locale={locale} />
+          {!admin&&<Header locale={locale} />}
           <main className="flex-1">{children}</main>
-          <Footer settings={settings} locale={locale} />
+          {!admin&&<Footer settings={settings} locale={locale} />}
         </div>
       </body>
     </html>

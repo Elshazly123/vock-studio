@@ -1,3 +1,5 @@
+import { ADMIN_ORIGIN, PUBLIC_ORIGIN } from "./admin-host";
+
 type DeliveryEnv = Record<string, string | undefined>;
 
 export function accountEmailConfig(recipient: string, env: DeliveryEnv = process.env) {
@@ -11,7 +13,7 @@ export function accountEmailConfig(recipient: string, env: DeliveryEnv = process
   try {
     const origin = new URL(env.ACCOUNT_RECOVERY_ORIGIN);
     if (origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) return null;
-    return { origin: origin.origin, apiKey: env.ACCOUNT_EMAIL_API_KEY, from: env.ACCOUNT_EMAIL_FROM };
+    return { origin: mode === "live" && origin.origin === PUBLIC_ORIGIN ? ADMIN_ORIGIN : origin.origin, apiKey: env.ACCOUNT_EMAIL_API_KEY, from: env.ACCOUNT_EMAIL_FROM };
   } catch { return null; }
 }
 

@@ -3,7 +3,8 @@
 import { bookingTransitionSelect } from "./read-projections";
 import { getSettings } from "./settings";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { adminHostAllowed } from "./admin-host";
 import { prisma } from "@/lib/prisma";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -45,7 +46,7 @@ let dummyHash: Promise<string> | undefined;
 export async function login(username: string, password: string) {
   const parsed = credentials.safeParse({ username, password });
   const invalid = { error: "اسم المستخدم أو كلمة السر غلط أو الحساب مقفول مؤقتًا" };
-  if (!parsed.success) return invalid;
+  if (!adminHostAllowed((await headers()).get("host")) || !parsed.success) return invalid;
   const memberSession = await serializable(async (tx) => {
     const member = await tx.teamMember.findUnique({
       where: { username: parsed.data.username },

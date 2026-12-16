@@ -35,7 +35,7 @@ export default async function HomePage() {
             loop
             muted
             playsInline
-            className="h-[60vh] w-full object-cover sm:h-[70vh]"
+            className="h-[48vh] min-h-[300px] w-full object-cover sm:h-[58vh] sm:max-h-[580px]"
           />
         ) : (
           <div className="grid grid-cols-3 gap-[2px] bg-neutral-800 sm:grid-cols-4 lg:grid-cols-6">
@@ -90,7 +90,7 @@ export default async function HomePage() {
 
       <section className="mx-auto max-w-5xl px-5 pb-14">
         <Reveal>
-          <h2 className="mb-5 font-black tracking-tight text-2xl text-neutral-50">{s.pick_your_set}</h2>
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-black tracking-tight text-2xl text-neutral-50">{s.pick_your_set}</h2><Link href="/sets" className="text-sm font-semibold text-orange-300 hover:underline">{locale==="ar"?"عرض الكل":"View all"}</Link></div>
           <BentoGrid sets={sets} limit={6} locale={locale} />
         </Reveal>
       </section>
