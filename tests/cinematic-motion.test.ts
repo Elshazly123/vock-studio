@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {alternateHeroFrames,isAlternateReady,hoverVideoUrl,canAnimatePointer,MAX_HOVER_VIDEO_BYTES} from "../src/lib/cinematic-motion";
+import {filmstripLayout,filmstripReady,hoverVideoUrl,canAnimatePointer,MAX_HOVER_VIDEO_BYTES} from "../src/lib/cinematic-motion";
 
-test("cinematic alternate preserves all original images while changing the mobile view",()=>{
- const original=[1,2,3,4,5,6];
- assert.deepEqual(alternateHeroFrames(original),[4,5,6,1,2,3]);
- assert.deepEqual(original,[1,2,3,4,5,6]);
- assert.deepEqual(alternateHeroFrames([1]),[1]);
- assert.deepEqual(alternateHeroFrames([]),[]);
+test("filmstrip has identical halves, consistent panel widths and constant speed per photo",()=>{
+ assert.deepEqual(filmstripLayout(6,true),{desktopWidth:"200%",compactWidth:"400%",columns:12,compactColumns:3,duration:"19.2s"});
+ assert.equal(filmstripLayout(3,true).compactWidth,"200%");
+ assert.equal(filmstripLayout(2,false).desktopWidth,"100%");
+ assert.equal(filmstripLayout(0,false).columns,1);
 });
-test("crossfade never starts before the visible alternate images are ready",()=>{
- assert.equal(isAlternateReady(6,new Set([0,1,2]),true),true);
- assert.equal(isAlternateReady(6,new Set([0,1,2]),false),false);
- assert.equal(isAlternateReady(6,new Set([0,1,2,3,4,5]),false),true);
- assert.equal(isAlternateReady(6,new Set([0,2,3]),true),false);
+test("filmstrip only moves when every unique image is loaded",()=>{
+ assert.equal(filmstripReady(6,new Set([0,1,2])),false);
+ assert.equal(filmstripReady(6,new Set([0,1,2,3,4,5])),true);
+ assert.equal(filmstripReady(1,new Set([0])),false);
 });
 test("hover video uses only small explicitly hosted portfolio assets",()=>{
  const asset={id:"first",expectedBytes:MAX_HOVER_VIDEO_BYTES};

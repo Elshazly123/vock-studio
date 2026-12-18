@@ -105,7 +105,7 @@ export function PortfolioCollections({projects,locale,selected=false,homepage=fa
      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><h2 className="portfolio-display text-xl sm:text-2xl">{title}</h2><span className="text-xs text-neutral-500">{group.projects.length} {ar?"أعمال":"projects"}</span></div>
      {copy&&<p className="mt-1 text-xs text-neutral-400">{ar?copy.ar:copy.en}</p>}
     </div>
-    {!selected&&<Link href={`/portfolio?category=${encodeURIComponent(category.slug)}`} aria-label={(ar?"كل أعمال ":"View all ")+title} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-orange-300 hover:underline">{ar?"عرض الكل":"View all"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>}
+    {!selected&&<Link href={`/portfolio?category=${encodeURIComponent(category.slug)}`} aria-label={(ar?"كل أعمال ":"View all ")+title} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-orange-300 hover:underline">{ar?"عرض الكل":"View all"}</Link>}
    </header>
    {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide" collection photoGrid={photoGrid} preview={!selected&&!homepage}/>}
    {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical" collection photoGrid={photoGrid} preview={!selected&&!homepage}/>}
@@ -125,7 +125,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
     <div className="vock-home-shell">
       <div className="vock-section-heading" data-vock-reveal>
         <h2 id="home-work-title">{strings.portfolio}</h2>
-        <Link className="vock-inline-link" href="/portfolio">{ar?"كل الأعمال":"View all work"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
+        <Link className="vock-inline-link" href="/portfolio">{ar?"كل الأعمال":"View all work"}</Link>
       </div>
       <ContentRail ar={ar} label={ar?"مختارات من كل أعمالنا":"Selected work"} kind="wide">
         <ul className="vock-home-work-row">

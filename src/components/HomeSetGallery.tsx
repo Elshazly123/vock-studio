@@ -27,7 +27,6 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
               <h3>{text.name}</h3>
               {text.tag&&<p>{text.tag}</p>}
             </div>
-            <span className="vock-set-arrow" aria-hidden="true">{ar?"←":"→"}</span>
           </div>
         </Link>
       </li>;

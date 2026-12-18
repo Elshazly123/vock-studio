@@ -1,12 +1,14 @@
 // Shared presentation rules; no data writes and no new media files.
 export const MAX_HOVER_VIDEO_BYTES=10*1024*1024;
-export function alternateHeroFrames<T>(frames:readonly T[]):T[]{
-  const half=Math.ceil(frames.length/2);
-  return [...frames.slice(half),...frames.slice(0,half)];
+/** Same frames twice, so a half-width translation loops with no visible seam. */
+export function filmstripLayout(count:number,repeat:boolean){
+  const total=Math.max(1,count);
+  const compact=Math.min(total,3);
+  const copies=repeat?2:1;
+  return { desktopWidth:copies*100+"%",compactWidth:copies*total/compact*100+"%",columns:total*copies,compactColumns:compact, duration:(total*3.2).toFixed(1)+"s" };
 }
-export function isAlternateReady(count:number,loaded:ReadonlySet<number>,compact:boolean){
-  const visible=Math.min(count,compact?3:count);
-  return visible>1&&Array.from({length:visible},(_,i)=>i).every(i=>loaded.has(i));
+export function filmstripReady(count:number,loaded:ReadonlySet<number>){
+  return count>1&&Array.from({length:count},(_,i)=>i).every(i=>loaded.has(i));
 }
 export function hoverVideoUrl(asset:{id:string;expectedBytes:number}|undefined,source:{provider:string;url:string}|null){
   if(!asset||!Number.isFinite(asset.expectedBytes)||asset.expectedBytes<=0||asset.expectedBytes>MAX_HOVER_VIDEO_BYTES)return null;

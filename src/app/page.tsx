@@ -39,7 +39,7 @@ export default async function HomePage() {
           <p className="vock-hero-eyebrow font-mono">{s.hero_eyebrow}</p>
           <h1 id="hero-title">{s.hero_title_1} <span>{s.hero_title_2}</span></h1>
           <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{s.hero_sub}</p>
-          <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{s.hero_cta} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
+          <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{s.hero_cta}</Link>
           <Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
         </div>
       </section>
@@ -47,11 +47,11 @@ export default async function HomePage() {
       <HomeMotion />
       <nav className="vock-service-strip" aria-label={ar?"خدماتنا":"Services"}>
         {servicePages.map(service=><Link key={service.slug} href={servicePath(service.slug,locale)} className="vock-service-link">
-          <span>{service[locale].name}</span><span aria-hidden="true">{ar?"↖":"↗"}</span>
+          <span>{service[locale].name}</span>
         </Link>)}
       </nav>
       <section className="vock-home-shell vock-locations-section" aria-labelledby="home-sets-title">
-        <div className="vock-section-heading" data-vock-reveal><h2 id="home-sets-title">{s.pick_your_set}</h2><Link href="/sets" className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"} <span aria-hidden="true">{ar?"←":"→"}</span></Link></div>
+        <div className="vock-section-heading" data-vock-reveal><h2 id="home-sets-title">{s.pick_your_set}</h2><Link href="/sets" className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"}</Link></div>
         <HomeSetGallery sets={sets} locale={locale} />
       </section>
 
@@ -77,7 +77,7 @@ export default async function HomePage() {
               <div><h3>{step.t}</h3><p>{step.b}</p></div>
             </li>)}
           </ol>
-          <Link href="/pricing" className="vock-inline-link">{ar?"قارن الباقات والأسعار":"Compare packages"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
+          <Link href="/pricing" className="vock-inline-link">{ar?"قارن الباقات والأسعار":"Compare packages"}</Link>
         </div>
       </section>
 

@@ -1,28 +1,30 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
-import {alternateHeroFrames,isAlternateReady} from "@/lib/cinematic-motion";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { filmstripLayout, filmstripReady } from "@/lib/cinematic-motion";
 
 type Frame={src:string;unoptimized:boolean};
 
 export default function CinematicHeroMedia({frames,videoSrc,ar}:{frames:Frame[];videoSrc:string|null;ar:boolean}){
   const stage=useRef<HTMLDivElement>(null);
   const video=useRef<HTMLVideoElement>(null);
-  const alternateLoaded=useRef(new Set<number>());
+  const loaded=useRef(new Set<number>());
   const [allowed,setAllowed]=useState(false);
   const [inView,setInView]=useState(false);
   const [visible,setVisible]=useState(false);
   const [paused,setPaused]=useState(false);
-  const [scene,setScene]=useState(0);
+  const [ready,setReady]=useState(false);
   const [videoReady,setVideoReady]=useState(false);
   const [videoFailed,setVideoFailed]=useState(false);
   const running=allowed&&!paused&&inView&&visible;
+  const repeated=allowed&&frames.length>1;
+  const layout=filmstripLayout(frames.length,repeated);
 
   useEffect(()=>{
     const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
     const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
-    const motion=()=>{const permitted=!preference.matches&&!connection?.saveData;setAllowed(permitted);if(!permitted){setVideoReady(false);setScene(0);}};
+    const motion=()=>{const permitted=!preference.matches&&!connection?.saveData;setAllowed(permitted);if(!permitted){setVideoReady(false);setReady(false);loaded.current.clear();}};
     const visibility=()=>setVisible(!document.hidden);
     motion();visibility();
     preference.addEventListener("change",motion);
@@ -33,12 +35,14 @@ export default function CinematicHeroMedia({frames,videoSrc,ar}:{frames:Frame[];
     return()=>{preference.removeEventListener("change",motion);document.removeEventListener("visibilitychange",visibility);observer?.disconnect();};
   },[]);
 
-  // Keep the headline stable. Change the image composition very slowly, only while visible.
+  // The visible filmstrip moves continuously, only after both copies of every frame are available.
+  // A cached image may finish before hydration; read its completed state too.
   useEffect(()=>{
-    if(!running||frames.length<2||(videoSrc&&!videoFailed))return;
-    const timer=window.setInterval(()=>{if(isAlternateReady(frames.length,alternateLoaded.current,window.matchMedia("(max-width:680px)").matches))setScene(s=>1-s);},8500);
-    return()=>window.clearInterval(timer);
-  },[running,frames.length,videoSrc,videoFailed]);
+    if(!repeated)return;
+    const images=stage.current?.querySelectorAll<HTMLImageElement>(".vock-cinematic-frame img");
+    images?.forEach((img,i)=>{if(img.complete&&img.naturalWidth>0)loaded.current.add(i);});
+    if(filmstripReady(frames.length*2,loaded.current))setReady(true);
+  },[repeated,frames.length]);
 
   useEffect(()=>{
     const el=video.current;
@@ -48,18 +52,15 @@ export default function CinematicHeroMedia({frames,videoSrc,ar}:{frames:Frame[];
     return()=>el.pause();
   },[running,allowed,videoSrc,videoFailed]);
 
-  const shifted=alternateHeroFrames(frames);
-  const layer=(items:Frame[],alternate=false)=>(
-    <div className={"vock-film vock-cinematic-track"+(alternate?" vock-cinematic-alt":"")} style={{gridTemplateColumns:`repeat(${Math.max(1,items.length)}, minmax(0, 1fr))`}}>
-      {items.map((frame,i)=><div className="relative overflow-hidden" key={i}>
-        <Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes="(max-width:680px) 34vw, 17vw" priority={!alternate&&i===Math.min(2,items.length-1)} onLoad={alternate?()=>alternateLoaded.current.add(i):undefined} className="object-cover" />
-      </div>)}
-    </div>
-  );
+  const items=repeated?[...frames,...frames]:frames;
+  const style={"--vock-film-width":layout.desktopWidth,"--vock-film-compact-width":repeated?layout.compactWidth:"100%","--vock-film-columns":layout.columns,"--vock-film-compact-columns":repeated?layout.columns:layout.compactColumns,"--vock-film-duration":layout.duration} as CSSProperties;
   return <>
-    <div ref={stage} aria-hidden="true" className="vock-cinematic-media" data-scene={allowed?scene:0} data-running={running?"yes":"no"}>
-      {layer(frames)}
-      {allowed&&frames.length>1&&layer(shifted,true)}
+    <div ref={stage} aria-hidden="true" className="vock-cinematic-media" data-loop={repeated&&ready&&!videoReady?"yes":"no"} data-repeat={repeated?"yes":"no"} data-running={running?"yes":"no"} style={style}>
+      <div className="vock-cinematic-film">
+        {items.map((frame,i)=><div className="vock-cinematic-frame" key={i}>
+          <Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes="(max-width:680px) 34vw, 17vw" loading={repeated&&i!==Math.min(2,frames.length-1)?"eager":undefined} priority={i===Math.min(2,frames.length-1)} onLoad={()=>{loaded.current.add(i);if(repeated&&filmstripReady(frames.length*2,loaded.current))setReady(true);}} className="object-cover" />
+        </div>)}
+      </div>
       {allowed&&videoSrc&&!videoFailed&&<video ref={video} className={"vock-hero-video vock-cinematic-video"+(videoReady?" is-ready":"")} src={videoSrc} muted playsInline loop preload="metadata" onPlaying={()=>setVideoReady(true)} onError={()=>{setVideoReady(false);setVideoFailed(true);}}/>}
       <div className="vock-cinematic-light"/>
     </div>
