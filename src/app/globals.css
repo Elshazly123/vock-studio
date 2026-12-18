@@ -479,3 +479,23 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-home-work-row>li{width:calc(var(--work-height)*1.55)}
  .vock-home-work-row>.vock-home-work-portrait{width:calc(var(--work-height)*.75)}
 }
+
+
+/* Equal, short cover tiles fill the desktop rail. These are only previews;
+   the project page and playback still use the original media proportions. */
+.vock-home-work-row{display:grid;width:100%;min-width:0;grid-auto-flow:column;grid-auto-columns:max(168px,calc((100% - 56px)/5));grid-template-columns:none}
+.vock-home-work-row>li,.vock-home-work-row>.vock-home-work-portrait{width:auto}
+.vock-work-thumb{height:auto;aspect-ratio:4/3}
+.vock-home-work-portrait .vock-work-thumb img{object-position:50% 32%}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row){grid-template-columns:repeat(auto-fill,minmax(0,190px));gap:16px}
+#portfolio-page .vock-rail-vertical .vock-card-row{grid-template-columns:none;grid-auto-columns:min(190px,calc((100% - 48px)/5));gap:12px}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row){grid-template-columns:repeat(auto-fill,minmax(0,400px))}
+#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(auto-fill,minmax(0,240px))}
+@media(max-width:1023px){.vock-home-work-row{grid-auto-columns:max(155px,calc((100% - 42px)/4))}}
+@media(max-width:767px){
+ .vock-home-work-row{grid-auto-columns:max(145px,calc((100% - 24px)/3));gap:12px}
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row),#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row){grid-template-columns:1fr}
+ #portfolio-page .vock-rail-vertical .vock-card-row{grid-auto-columns:min(42vw,170px)}
+}
+@media(max-width:479px){.vock-home-work-row{grid-auto-columns:max(145px,calc((100% - 12px)/2.15))}}
