@@ -1,4 +1,5 @@
 "use server";
+import {confirmBookingInTransaction} from "./booking-transitions";
 import {recordIncident} from "./incidents";
 
 import { memberError } from "./team-validation";
@@ -90,24 +91,7 @@ export async function logout() {
 export async function confirmBooking(bookingId: string) {
   const user=await requirePermission("canBookings");
   recordId.parse(bookingId);
-  return serializable(async (tx) => {
-    const booking = await tx.booking.findUnique({ where: { id: bookingId }, select: bookingTransitionSelect });
-    if (!booking || !["pending_deposit", "pending_verification", "confirmed"].includes(booking.status)) {
-      return { error: "الحجز غير موجود" };
-    }
-    if (booking.status === "confirmed") return { ok: true };
-    const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
-      booking.startTime, booking.tierHours, booking.id);
-    if (conflict) return { error: conflict };
-    if (couponHoldExpired(booking) && booking.couponCode) {
-      const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);
-      if ("error" in reserved) return {error:"مهلة الكوبون انتهت ولا يمكن إعادة استخدامه"};
-      if (reserved.finalPrice !== booking.price) throw new Error("قيمة الكوبون اتغيرت، راجع الحجز");
-    }
-    await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" }, select: { id: true } });
-    await tx.bookingAudit.create({data:{bookingId,actorId:user.id,event:"booking.confirmed",previousStatus:booking.status}});
-    return { ok: true };
-  }).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};await recordIncident("booking.confirm",error);return {error:"تعذر تأكيد الحجز، راجع قسم حالة النظام"};});
+  return serializable(tx => confirmBookingInTransaction(tx,bookingId,user.id)).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};await recordIncident("booking.confirm",error);return {error:"تعذر تأكيد الحجز، راجع قسم حالة النظام"};});
 }
 
 // Preserve financial and operational history, including when called by older clients of this action.

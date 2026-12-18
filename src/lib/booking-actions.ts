@@ -1,4 +1,5 @@
 "use server";
+import {submitProofInTransaction} from "./booking-transitions";
 import {recordIncident} from "./incidents";
 
 import { bookingReplaySelect, bookingTransitionSelect } from "./read-projections";
@@ -158,27 +159,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
   if(!await limitIp("proof-ip",PUBLIC_LIMITS.proofIp)||!await takePublicLimit("proof-booking",bookingId,PUBLIC_LIMITS.proofBooking))return {error:"محاولات إرسال كتير، حاول بعد شوية"};
   const proof = await normalizeReceipt(paymentProofUrl);
   if (!proof) return { error: "ارفع صورة صحيحة بصيغة JPEG أو PNG أو WebP، بحد أقصى 512 كيلوبايت" };
-  return serializable(async (tx) => {
-    const booking = await tx.booking.findUnique({ where: { id: bookingId }, select: bookingTransitionSelect });
-    if (!booking) return { error: "الحجز غير موجود" };
-    if (booking.status === "cancelled") return {error:"الحجز ملغي"};
-    if (booking.status !== "pending_deposit") return { ok: true };
-    if(!isFutureBookingSlot(booking.date.toISOString().slice(0,10),booking.startTime))return {error:"موعد الحجز بدأ أو انتهى. تواصل مع الإدارة لمراجعة التحويل."};
-    const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
-      booking.startTime, booking.tierHours, booking.id);
-    if (conflict) return { error: "الموعد لم يعد متاحًا. لو حوّلت العربون تواصل مع الاستوديو بالإيصال، وما تحوّلش تاني." };
-    if (couponHoldExpired(booking) && booking.couponCode) {
-      const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);
-      if ("error" in reserved) return {error:"مهلة الكوبون انتهت، تواصل مع الإدارة لمراجعة التحويل"};
-      if (reserved.finalPrice !== booking.price) throw new Error("Coupon changed; contact administration");
-    }
-    await tx.booking.update({
-      where: { id: bookingId },
-      data: { status: "pending_verification", paymentProofUrl: "data:image/jpeg;base64," + proof.toString("base64") },
-      select: { id: true },
-    });
-    return { ok: true };
-  }).then(result=>{operationalEvent("booking.proof","ok" in result&&result.ok?"ok":"rejected",started);return result;}).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));await recordIncident("booking.proof",error);return {error:"تعذر رفع الإيصال. احتفظ بالإيصال وحاول مرة أخرى، بدون تحويل جديد"};});
+  return serializable(tx=>submitProofInTransaction(tx,bookingId,proof)).then(result=>{operationalEvent("booking.proof","ok" in result&&result.ok?"ok":"rejected",started);return result;}).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));await recordIncident("booking.proof",error);return {error:"تعذر رفع الإيصال. احتفظ بالإيصال وحاول مرة أخرى، بدون تحويل جديد"};});
 }
 
 const waitlistInput = z.object({ setId: recordId, date: day, customerName: z.string().trim().min(1).max(150), customerPhone: phone });

@@ -1,4 +1,5 @@
 "use server";
+import {acceptQuoteInTransaction} from "./quotation-transitions";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { fromZonedTime } from "date-fns-tz";
@@ -44,8 +45,7 @@ export async function cancelQuotation(id:string){
 }
 export async function acceptQuotation(token:string){
  if(!/^[a-f0-9]{64}$/.test(token))return false;
- const now=new Date();
- const result=await prisma.quotation.updateMany({where:{token,status:{in:["sent","viewed"]},expiresAt:{gt:now}},data:{status:"accepted",acceptedAt:now}});
+ const accepted=await acceptQuoteInTransaction(prisma,token);
  revalidatePath("/quote/"+token);revalidatePath("/admin/quotations");
- return result.count===1;
+ return accepted;
 }

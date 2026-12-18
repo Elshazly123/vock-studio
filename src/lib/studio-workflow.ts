@@ -12,25 +12,14 @@ async function staff(section:"canBookings"|"canPortfolio"|"canSettings"){
  if(!u||(!u.isOwner&&!u[section]))throw Error("Forbidden");
  return u;
 }
-const short=z.string().trim().max(100),version=z.number().int().min(0),date=day.or(z.literal(""));
-const lead=z.object({phone:z.string().regex(/^[+0-9 ()-]{1,30}$/),owner:short,source:short,follow:date,note:z.string().trim().max(1500),version});
-const job=z.object({booking:recordId,editor:short,reels:z.coerce.number().int().min(0).max(999),episodes:z.coerce.number().int().min(0).max(999),stage:z.enum(["received","editing","review","changes","delivered"]),due:date,version});
+import {short,version,lead,job,quoteConversion,saveLeadInTransaction,saveJobInTransaction,convertQuoteInTransaction} from "./studio-workflow-core";
 export async function saveLead(input:unknown){
- await staff("canBookings");const {version,...v}=lead.parse(input);
- if(!await prisma.booking.findFirst({where:{customerPhone:v.phone},select:{id:true}}))throw Error("Unknown client");
- if(!version)await prisma.studioLead.create({data:{...v,version:1}});
- else await prisma.studioLead.update({where:{phone:v.phone,version},data:{...v,version:version+1}});
+ await staff("canBookings");await serializable(tx=>saveLeadInTransaction(tx,lead.parse(input)));
 }
 export async function saveJob(input:unknown){
  const u=await staff("canBookings");const {version,...v}=job.parse(input);
  if(v.reels+v.episodes<1)throw Error("Empty job");
- await serializable(async tx=>{
-  const booking=await tx.booking.findUnique({where:{id:v.booking},select:{status:true}});
-  if(booking?.status!=="confirmed")throw Error("Not confirmed");
-  if(!version)await tx.studioEdit.create({data:{...v,version:1}});
-  else await tx.studioEdit.update({where:{booking:v.booking,version},data:{...v,version:version+1}});
-  await tx.bookingAudit.create({data:{bookingId:v.booking,event:"editing."+v.stage,actorId:u.id,details:{reels:v.reels,episodes:v.episodes}}});
- });
+ await serializable(tx=>saveJobInTransaction(tx,{...v,version},u.id));
 }
 export async function clients(search:string,skip:number){
  await staff("canBookings");const q=short.parse(search);version.max(1000000).parse(skip);
@@ -73,20 +62,8 @@ export async function publishStory(input:unknown){
 }
 export async function convertQuote(input:unknown){
  const u=await staff("canBookings");if(!u.isOwner&&!u.canQuotations)throw Error("Forbidden");
- const p=z.object({id:recordId,setId:recordId,categoryId:recordId,hours:z.coerce.number().int().min(1).max(24),phone,date:day,start:time}).safeParse(input);
+ const p=quoteConversion.safeParse(input);
  if(!p.success)return "راجع التاريخ والمدة ورقم العميل";
  const v=p.data;
- try{return await serializable(async tx=>{
- const q=await tx.quotation.findUnique({where:{id:v.id}});
- if(!q||q.status!=="accepted"||!isFutureBookingSlot(v.date,v.start))return "راجع صلاحية العرض والميعاد";
- if(await tx.studioQuote.findUnique({where:{quote:v.id}}))return "العرض مرتبط بحجز بالفعل";
- const cat=await tx.pricingCategory.findFirst({where:{id:v.categoryId,isActive:true}});
- if(!cat||isHoursPackage(cat.key,v.hours)||!await tx.set.findFirst({where:{id:v.setId,isActive:true}}))return "اختار خدمة ولوكيشن متاحين";
- const conflict=await bookingConflict(tx,v.setId,v.date,v.start,v.hours);
- if(conflict)return conflict;
- const b=await tx.booking.create({data:{date:new Date(v.date),startTime:v.start,setId:v.setId,categoryId:v.categoryId,tierHours:v.hours,customerName:q.client,customerPhone:v.phone,customerEmail:"no-email@vockstudio.com",price:q.total/100,depositAmount:q.deposit/100,cancellationHours:await currentCancellationHours(tx),status:q.deposit?"pending_deposit":"pending_verification",notes:q.reference+" · "+q.project}});
- await tx.studioQuote.create({data:{quote:q.id,booking:b.id}});
- await tx.bookingAudit.create({data:{bookingId:b.id,actorId:u.id,event:"booking.from_quote",details:{reference:q.reference}}});
- return "تم إنشاء الطلب. أكّد الحجز من لوحة الحجوزات بعد المراجعة";
- })}catch(error){if(isCapacityConflict(error))return "الميعاد لم يعد متاحًا";await recordIncident("quote.convert",error);return "تعذر إنشاء الطلب. راجع الحجوزات قبل إعادة المحاولة"}
+ try{return await serializable(tx=>convertQuoteInTransaction(tx,v,u.id))}catch(error){if(isCapacityConflict(error))return "الميعاد لم يعد متاحًا";await recordIncident("quote.convert",error);return "تعذر إنشاء الطلب. راجع الحجوزات قبل إعادة المحاولة"}
 }

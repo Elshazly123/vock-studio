@@ -1,3 +1,4 @@
+import {runStagingV3QA} from "./staging-v3-qa";
 import {checkProductionReadiness} from "./check-production";
 import { verifyPreviewEnvironment } from "../src/lib/deployment";
 import { runStagingCapacityRace } from "./staging-capacity-race";
@@ -12,6 +13,7 @@ async function main() {
   verifyPreviewEnvironment();
   await checkProductionReadiness();
   if (process.env.VERCEL_ENV === "preview") console.log("Preview environment identity and TLS settings passed.");
+  await runStagingV3QA();
   await runStagingCapacityRace();
   await runStagingPricingQA();
   await runStagingStabilityQA();
