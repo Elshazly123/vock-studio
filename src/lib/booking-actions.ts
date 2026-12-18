@@ -16,7 +16,7 @@ import { normalizeReceipt } from "@/lib/receipt";
 import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit, takeBookingLimits } from "@/lib/public-limits";
 import { operationalEvent, safeFailureCode } from "@/lib/observability";
 import {
-  availabilitySnapshot, bookingConflict, stillHeld, couponCode, customerBooking, dateRange, day, conflictsWithTurnover, overlapsBlockedDay, phone,
+  availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, conflictsWithTurnover, overlapsBlockedDay, phone,
   recordId, serializable, studioToday, isFutureBookingSlot, isCapacityConflict,
 } from "@/lib/booking-rules";
 
@@ -27,7 +27,7 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
   if (!recordId.safeParse(setId).success || !day.safeParse(date).success ||
       !Number.isInteger(hours) || hours < 1 || hours > 24) return [];
   const now = new Date();
-  const {active,blocked,existing}=await availabilitySnapshot(setId,date,now);
+  const {active,blocked,existing}=await availabilitySnapshot(setId,date);
   if(!active)return [];
   return DAILY_SLOTS.map((time) => ({
     time,
@@ -163,8 +163,8 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
     if (booking.status !== "pending_deposit") return { ok: true };
     if(!isFutureBookingSlot(booking.date.toISOString().slice(0,10),booking.startTime))return {error:"موعد الحجز بدأ أو انتهى. تواصل مع الإدارة لمراجعة التحويل."};
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
-      booking.startTime, booking.tierHours, booking.id, stillHeld(booking));
-    if (conflict) return { error: conflict };
+      booking.startTime, booking.tierHours, booking.id);
+    if (conflict) return { error: "الموعد لم يعد متاحًا. لو حوّلت العربون تواصل مع الاستوديو بالإيصال، وما تحوّلش تاني." };
     if (couponHoldExpired(booking) && booking.couponCode) {
       const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);
       if ("error" in reserved) return {error:"مهلة الكوبون انتهت، تواصل مع الإدارة لمراجعة التحويل"};

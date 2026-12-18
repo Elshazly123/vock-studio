@@ -44,7 +44,6 @@ export function isCapacityConflict(error: unknown) {
   const details = error instanceof Prisma.PrismaClientKnownRequestError ? String(error.meta?.code ?? "") : "";
   return details === "23P01" || /BookingCapacityGuard_no_overlap/.test(error.message);
 }
-const pendingLifetime = 2 * 60 * 60 * 1000;
 
 export function dateRange(value: string) {
   const gte = new Date(value + "T00:00:00.000Z");
@@ -72,10 +71,7 @@ export async function activeBookings(tx: Prisma.TransactionClient, value: string
   const rows = await tx.booking.findMany({
     where: {
       date: { gte: new Date(gte.getTime() - 2 * dayMs), lt: new Date(lt.getTime() + 2 * dayMs) }, id: except ? { not: except } : undefined,
-      OR: [
-        { status: { in: ["pending_verification", "confirmed"] } },
-        { status: "pending_deposit", createdAt: { gt: new Date(Date.now() - pendingLifetime) } },
-      ],
+      status: "confirmed",
     },
     select: { startTime: true, tierHours: true, date: true },
   });
@@ -108,11 +104,6 @@ export function conflictsWithTurnover(startTime: string, hours: number, other: P
     otherStart < start + hours * 60 + turnoverMinutes;
 }
 
-export function stillHeld(booking: {status:string;createdAt:Date}, now=Date.now()) {
-  return booking.status === "pending_verification" || booking.status === "confirmed" ||
-    (booking.status === "pending_deposit" && booking.createdAt.getTime() + pendingLifetime > now);
-}
-
 export function overlapsBlockedDay(startTime: string, hours: number, blocked: { today: boolean; tomorrow: boolean }) {
   return blocked.today || (blocked.tomorrow && minutes(startTime) + hours * 60 > 1440);
 }
@@ -128,23 +119,22 @@ export async function bookingConflict(
     return "الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني";
   }
   if (!(except && unchangedHold) && existing.some(other => conflictsWithTurnover(startTime, hours, other))) {
-    return "لازم نسيب ساعة تجهيز بين كل حجز والتاني في الاستوديو. اختار موعد تاني";
+    return "لازم نسيب ساعة تجهيز بين الحجوزات المؤكدة في الاستوديو. اختار موعد تاني";
   }
   return null;
 }
 
 /** Single statement, consistent snapshot for the public read path. Booking writes still recheck inside the transaction. */
-export async function availabilitySnapshot(setId:string,value:string,now=new Date()){
+export async function availabilitySnapshot(setId:string,value:string){
  const {gte,lt}=dateRange(value);
  const previous=new Date(gte.getTime()-2*dayMs),next=new Date(lt.getTime()+2*dayMs);
- const cutoff=new Date(now.getTime()-pendingLifetime);
  const rows=await prisma.$queryRaw<{kind:string;date:Date|null;startTime:string|null;tierHours:number|null}[]>`
  SELECT 'set'::text AS kind,NULL::timestamp AS date,NULL::text AS "startTime",NULL::integer AS "tierHours"
  FROM public."Set" WHERE id=${setId} AND "isActive"=true
  UNION ALL
  SELECT 'booking',date,"startTime","tierHours" FROM public."Booking"
  WHERE date>=${previous} AND date<${next}
- AND (status IN ('confirmed','pending_verification') OR (status='pending_deposit' AND "createdAt">${cutoff}))
+ AND status='confirmed'
  UNION ALL
  SELECT 'block',date,NULL::text,NULL::integer FROM public."BlockedSlot"
  WHERE date>=${gte} AND date<${new Date(lt.getTime()+dayMs)} AND ("setId"=${setId} OR "setId" IS NULL)

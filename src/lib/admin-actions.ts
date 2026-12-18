@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { hashPassword, verifyPassword, signAccess, privateCookie, SESSION_COOKIE_NAME, SESSION_TTL } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
-import { bookingConflict, stillHeld, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
+import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
 import { storeCatalogImage } from "@/lib/local-catalog";
@@ -96,7 +96,7 @@ export async function confirmBooking(bookingId: string) {
     }
     if (booking.status === "confirmed") return { ok: true };
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
-      booking.startTime, booking.tierHours, booking.id, stillHeld(booking));
+      booking.startTime, booking.tierHours, booking.id);
     if (conflict) return { error: conflict };
     if (couponHoldExpired(booking) && booking.couponCode) {
       const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);

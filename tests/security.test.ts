@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
 import { signAccess, verifyAccess } from "../src/lib/auth";
-import { activeBookings, bookingConflict, day, conflictsWithTurnover, stillHeld, overlaps, overlapsBlockedDay, isFutureBookingSlot } from "../src/lib/booking-rules";
+import { activeBookings, bookingConflict, day, conflictsWithTurnover, overlaps, overlapsBlockedDay, isFutureBookingSlot } from "../src/lib/booking-rules";
 import type { Prisma } from "@prisma/client";
 import { csvCell } from "../src/lib/csv";
 import { normalizeReceipt } from "../src/lib/receipt";
@@ -78,7 +78,10 @@ test("studio-wide availability and conflict checks include other sets and reserv
   assert.equal(await bookingConflict(tx, "green", "2027-01-02", "14:00", 1, "legacy", true), null);
   assert(await bookingConflict(tx, "green", "2027-01-02", "13:00", 1, "legacy", true));
   assert.equal(await bookingConflict(tx, "white", "2027-01-02", "12:00", 2, existing.id), null);
-  for (const where of queries) assert(!Object.prototype.hasOwnProperty.call(where, "setId"));
+  for (const where of queries) {
+    assert(!Object.prototype.hasOwnProperty.call(where, "setId"));
+    assert.equal((where as {status:string}).status, "confirmed");
+  }
 });
 
 test("customer slots must start in the future in Cairo",()=>{
@@ -89,7 +92,7 @@ test("customer slots must start in the future in Cairo",()=>{
  assert(isFutureBookingSlot("2026-12-05","10:00",now));
 });
 
-test("turnover is symmetric, crosses midnight and expires with the hold",()=>{
+test("confirmed turnover is symmetric and crosses midnight",()=>{
  const other={startTime:"18:00",tierHours:1};
  assert(conflictsWithTurnover("19:00",1,other));
  assert(conflictsWithTurnover("19:59",1,other));
@@ -99,10 +102,18 @@ test("turnover is symmetric, crosses midnight and expires with the hold",()=>{
  assert(conflictsWithTurnover("00:00",1,{startTime:"23:00",tierHours:1,dayOffset:-1}));
  assert(!conflictsWithTurnover("01:00",1,{startTime:"23:00",tierHours:1,dayOffset:-1}));
  assert(conflictsWithTurnover("23:30",24,{startTime:"00:00",tierHours:1,dayOffset:2}));
- const hold={status:"pending_deposit",createdAt:new Date(0)};
- assert(stillHeld(hold,7199999));
- assert(!stillHeld(hold,7200000));
- assert(!stillHeld({...hold,status:"cancelled"},1));
+});
+
+test("only first confirmation closes the slot and turnover across sets",async()=>{
+ const row={startTime:"18:00",tierHours:1,date:new Date("2027-01-02T00:00:00Z"),status:"pending_deposit"};
+ const tx={blockedSlot:{findMany:async()=>[]},booking:{findMany:async({where}:{where:{status:string}})=>where.status===row.status?[row]:[]}} as unknown as Prisma.TransactionClient;
+ const check=(time:string)=>bookingConflict(tx,"another-set","2027-01-02",time,1,"other-request");
+ for(const status of ["pending_deposit","pending_verification","confirmed","cancelled"]){
+   row.status=status;
+   assert.equal(Boolean(await check("18:00")),status==="confirmed");
+   assert.equal(Boolean(await check("19:00")),status==="confirmed");
+   assert.equal(await check("20:00"),null);
+ }
 });
 
 test("team member validation uses the password byte limit and rejects blank fields",()=>{
