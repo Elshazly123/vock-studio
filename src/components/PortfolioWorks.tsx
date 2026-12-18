@@ -86,7 +86,7 @@ const collectionCopy:Record<string,{en:string;ar:string;format:string}>={
  photography:{en:"Photo stories and visual details",ar:"جلسات التصوير والتفاصيل البصرية",format:"PHOTO"},
  commercial:{en:"Brand films and commercial work",ar:"أفلام البراندات والأعمال التجارية",format:"16:9"}
 };
-export function PortfolioCollections({projects,locale,selected=false}:{projects:Project[];locale:Locale;selected?:boolean}){
+export function PortfolioCollections({projects,locale,selected=false,homepage=false}:{projects:Project[];locale:Locale;selected?:boolean;homepage?:boolean}){
  const ar=locale==="ar";
  const groups=groupPortfolio(projects);
  const categories=orderedCollections(groups.map(g=>g.category));
@@ -105,8 +105,8 @@ export function PortfolioCollections({projects,locale,selected=false}:{projects:
     </div>
     {!selected&&<Link href={`/portfolio?category=${encodeURIComponent(category.slug)}`} aria-label={(ar?"كل أعمال ":"View all ")+title} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-orange-300 hover:underline">{ar?"عرض الكل":"View all"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>}
    </header>
-   {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide" collection photoGrid={photoGrid} preview={!selected}/>}
-   {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical" collection photoGrid={photoGrid} preview={!selected}/>}
+   {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide" collection photoGrid={photoGrid} preview={!selected&&!homepage}/>}
+   {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical" collection photoGrid={photoGrid} preview={!selected&&!homepage}/>}
    {remaining>0&&<p className="text-xs text-neutral-500">{ar?`+${remaining} أعمال أخرى داخل القسم`:`+${remaining} more projects in this collection`}</p>}
   </section>;
  })}</div>;
@@ -129,7 +129,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
           <div><p className="mb-2 font-mono text-xs uppercase tracking-widest text-orange-400">VOCK / PORTFOLIO</p><h2 className="portfolio-display text-3xl sm:text-5xl">{strings.title}</h2></div>
           <Link className="btn-secondary" href="/portfolio">{strings.explore}</Link>
         </div>
-        {featured.length ? <PortfolioCollections projects={featured} locale={locale} /> : <p className="border-t border-neutral-800 pt-5 text-neutral-400">{strings.empty}</p>}
+        {featured.length ? <PortfolioCollections projects={featured} locale={locale} homepage /> : <p className="border-t border-neutral-800 pt-5 text-neutral-400">{strings.empty}</p>}
       </div>
     </div>
   </section>;

@@ -9,10 +9,10 @@ import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
 import Link from "next/link";
 import { getPublicCatalog } from "@/lib/public-catalog";
 import { toWhatsappLink } from "@/lib/types";
-import { getHomeSettings, getFallbackHeroImages } from "@/lib/settings";
+import { getHomeSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
-import BentoGrid from "@/components/BentoGrid";
+import HomeSetGallery from "@/components/HomeSetGallery";
 import Reveal from "@/components/Reveal";
 import InstagramFeed from "@/components/InstagramFeed";
 
@@ -25,62 +25,62 @@ export default async function HomePage() {
     getHomeSettings(),getHomepagePortfolio(),getLocale(),
     prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12})
   ]);
-  const frames=["classic-library","beige-lounge","black-office","green-podcast","boho-corner"].map(slug=>sets.find(set=>set.slug===slug)?.images[0]).filter((src):src is string=>!!src);
-  if(!frames.length)frames.push(...(await getFallbackHeroImages()).slice(0,5));
+  const frames=settings.heroImages.length ? settings.heroImages.slice(0,6) : (process.env.VERCEL_ENV==="preview" ? Array.from({length:6},(_,i)=>"/images/hero/scene-"+(i+1)+".jpg") : sets.flatMap(st=>st.images).slice(0,6));
+  const heroVideo=settings.heroVideoUrl&&/\.(mp4|webm)(\?|$)/i.test(settings.heroVideoUrl)?settings.heroVideoUrl:null;
   const ar=locale==="ar";
   const s = t(locale);
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";
 
   return (
     <>
-      <section className="vock-hero">
-        <div className="vock-film" dir="ltr" aria-hidden="true">
-          {frames.map((src,i)=><div key={src} className="relative overflow-hidden">
-           <Image src={src} unoptimized={publicCatalogUrl(src)} alt="" fill sizes="(max-width:640px) 34vw, 20vw" priority={i===1} className="object-cover"/>
+      <section className="vock-hero" aria-labelledby="hero-title">
+        <div className="vock-film" aria-hidden="true" style={{gridTemplateColumns:`repeat(${Math.max(1,frames.length)}, minmax(0, 1fr))`}}>
+          {frames.map((src,i)=><div key={i} className="relative overflow-hidden">
+            <Image src={src} unoptimized={publicCatalogUrl(src)||src.startsWith("data:")} alt="" fill sizes="(max-width:640px) 34vw, 17vw" priority={i===2} className="object-cover"/>
           </div>)}
         </div>
+        {heroVideo&&<video className="vock-hero-video" src={heroVideo} autoPlay muted loop playsInline preload="metadata" aria-hidden="true"/>}
+        <div className="vock-hero-light" aria-hidden="true" />
         <div className="vock-intro">
-          <p className="font-mono text-xs uppercase tracking-[.18em] text-orange-200">{s.hero_eyebrow}</p>
-          <h1>{s.hero_title_1} <span>{s.hero_title_2}</span></h1>
-          <p className="mx-auto max-w-lg text-sm leading-7 text-neutral-100 sm:text-base">{s.hero_sub}</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/sets" className="btn-primary">{s.hero_cta}</Link>
+          <p className="vock-hero-eyebrow font-mono">{s.hero_eyebrow}</p>
+          <h1 id="hero-title">{s.hero_title_1} <span>{s.hero_title_2}</span></h1>
+          <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{s.hero_sub}</p>
+          <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{s.hero_cta} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
           <Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
         </div>
       </section>
-      <nav className="mx-auto grid max-w-5xl grid-cols-2 gap-3 px-5 py-7 md:grid-cols-4" aria-label={ar?"خدماتنا":"Services"}>
-        {servicePages.map(service=><Link key={service.slug} href={servicePath(service.slug,locale)} className="group border-t border-neutral-700 py-4 hover:border-orange-400">
-          
-          <span className="mt-2 block font-bold group-hover:text-orange-300">{service[locale].name} {ar?"↖":"↗"}</span>
+      <div className="vock-home-flow">
+      <nav className="vock-service-strip" aria-label={ar?"خدماتنا":"Services"}>
+        {servicePages.map(service=><Link key={service.slug} href={servicePath(service.slug,locale)} className="vock-service-link">
+          <span>{service[locale].name}</span><span aria-hidden="true">{ar?"↖":"↗"}</span>
         </Link>)}
       </nav>
-      <section className="mx-auto max-w-5xl px-5 pb-14">
-        <Reveal>
-          <div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-black tracking-tight text-2xl text-neutral-50">{s.pick_your_set}</h2><Link href="/sets" className="text-sm font-semibold text-orange-300 hover:underline">{locale==="ar"?"عرض الكل":"View all"}</Link></div>
-          <BentoGrid sets={sets} limit={7} locale={locale} />
-        </Reveal>
+      <section className="vock-home-shell vock-locations-section">
+        <div className="vock-section-heading"><h2>{s.pick_your_set}</h2><Link href="/sets" className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"} <span aria-hidden="true">{ar?"←":"→"}</span></Link></div>
+        <HomeSetGallery sets={sets} locale={locale} />
       </section>
 
       <HomepageWork {...work} locale={locale} />
-      <section className="border-t border-neutral-800 bg-neutral-900/40">
+      <section className="vock-about-section border-t border-neutral-800">
         <Reveal>
-          <div className="mx-auto max-w-5xl px-5 py-14">
+          <div className="vock-home-shell py-16">
             <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-orange-500">{s.about_eyebrow}</p>
-            <h2 className="font-black tracking-tight text-2xl text-neutral-50">{s.about_title}</h2>
+            <h2 className="font-black tracking-tight text-3xl sm:text-4xl text-neutral-50">{s.about_title}</h2>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-neutral-300">{s.about_body}</p>
             <div className="mt-6 flex flex-wrap gap-3">{settings.heroVideoUrl&&<Watch url={settings.heroVideoUrl} ar={ar}/>}<Link className="btn-secondary" href="/pricing#custom">{ar?"اطلب عرض سعر":"Request a quote"}</Link></div>
           </div>
         </Reveal>
       </section>
 
-      <section className="mx-auto max-w-5xl px-5 py-10">
+      <section className="vock-home-shell py-12">
         <Reveal>
-          <div className="grid gap-6 sm:grid-cols-3">
+          <div className="vock-booking-steps grid gap-3 sm:grid-cols-3">
             {[
               { n: "01", t: s.step1_t, b: s.step1_b },
               { n: "02", t: s.step2_t, b: s.step2_b },
               { n: "03", t: s.step3_t, b: s.step3_b },
             ].map((step) => (
-              <div key={step.n}>
+              <div key={step.n} className="vock-step">
                 <span className="font-black text-2xl text-orange-500">{step.n}</span>
                 <h3 className="mt-2 font-semibold text-neutral-50">{step.t}</h3>
                 <p className="mt-1 text-sm text-neutral-400">{step.b}</p>
@@ -90,8 +90,8 @@ export default async function HomePage() {
         </Reveal>
       </section>
 
-      <section className="mx-auto max-w-5xl px-5 pb-10">
-        <h2 className="mb-4 text-2xl font-bold">{ar?"قبل ما تحجز":"Before booking"}</h2>
+      <section className="vock-home-shell pb-14">
+        <h2 className="mb-6 text-3xl font-bold">{ar?"قبل ما تحجز":"Before booking"}</h2>
         {[[ar?"إمتى الميعاد يتأكد؟":"When is my slot secured?",s.step3_b],[ar?"هل فيه عميل تاني وقت جلستي؟":"Is the studio shared?",ar?"الاستوديو بيستقبل حجز واحد في نفس الوقت، وبنسيب ساعة تجهيز بين الجلسات.":"One booking at a time, with an hour between sessions."],[ar?"هعرف العربون إزاي؟":"How much is the deposit?",ar?"هتلاقي العربون تحت سعر كل باقة، وبنراجع المبلغ بعد تطبيق الخصم.":"Each package shows the deposit. Discounts are reflected at checkout."]].map(([q,a])=><details key={q} className="border-b border-neutral-800 py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-2 text-neutral-300">{a}</p></details>)}
         <Link href="/pricing" className="btn-primary mt-6">{ar?"قارن الباقات والأسعار":"Compare packages"}</Link>
       </section>
@@ -120,6 +120,7 @@ export default async function HomePage() {
           </div>
         </Reveal>
       </section>
+      </div>
     </>
   );
 }

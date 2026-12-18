@@ -3,7 +3,7 @@ import { boundedPublicCache } from "./public-cache";
 import { PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG } from "./public-cache-policy";
 import { prisma } from "./prisma";
 import type { SiteSettingsData } from "./types";
-import { publicContactSelect, homeDisplaySelect, paymentSettingsSelect, adminSettingsSelect } from "./read-projections";
+import { publicContactSelect, paymentSettingsSelect, adminSettingsSelect } from "./read-projections";
 
 export type ContactSettings = Pick<SiteSettingsData, keyof typeof publicContactSelect>;
 
@@ -72,8 +72,12 @@ export const getPaymentSettings = cache(async () => {
 
 // Keep large legacy hero images out of normal homepage reads when set photos are available.
 const getPublicHomeMedia = boundedPublicCache(async () => {
-  const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: homeDisplaySelect });
-  return row ? mediaFrom({...row,heroImages:"[]"}) : { instagramPosts: [], heroImages: [], heroVideoUrl: null };
+  // Preserve admin-selected hero images. The unchanged original six public JPEG files
+  // can be served from static assets without transferring legacy Base64 from the database.
+  const [row]=await prisma.$queryRaw<{instagramPosts:string;heroImages:string;heroVideoUrl:string|null}[]>`
+    SELECT "instagramPosts","heroVideoUrl",CASE WHEN md5("heroImages")=${"3015232086518ed149c5b630ae361fe8"} THEN ${"[\"/images/hero/scene-1.jpg\",\"/images/hero/scene-2.jpg\",\"/images/hero/scene-3.jpg\",\"/images/hero/scene-4.jpg\",\"/images/hero/scene-5.jpg\",\"/images/hero/scene-6.jpg\"]"} ELSE "heroImages" END AS "heroImages" FROM public."SiteSettings" WHERE id='main'
+  `;
+  return row ? mediaFrom(row) : { instagramPosts: [], heroImages: [], heroVideoUrl: null };
 }, PUBLIC_HOME_MEDIA_TAG);
 export const getFallbackHeroImages = cache(async () => {
   const row=await prisma.siteSettings.findUnique({where:{id:"main"},select:{heroImages:true}});
