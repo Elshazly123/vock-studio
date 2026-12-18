@@ -20,7 +20,7 @@ export async function checkProductionReadiness(){
   const columns=await db.$queryRaw<{table_name:string;column_name:string}[]>`
     SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'
   `;
-  // AccountAudit has column-level access only, and BookingCapacityGuard has no runtime access.
+  // AccountAudit has column-level access only, and BookingCapacityGuard has limited column-level read access, never writes.
   const tableColumns=await db.$queryRaw<{table_name:string;column_name:string}[]>`
     SELECT c.relname::text AS table_name,a.attname::text AS column_name
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_attribute a ON a.attrelid=c.oid
@@ -50,6 +50,12 @@ export async function checkProductionReadiness(){
    has_table_privilege(current_user,'public."Quotation"','DELETE,TRUNCATE,REFERENCES,TRIGGER') AS excess_grants
   `;
   if(!quotation?.grants_ok||quotation.excess_grants)throw Error("Production quotation permissions failed");
+  const [workflow]=await db.$queryRaw<{safe:boolean}[]>`
+    SELECT (has_column_privilege(current_user,'public."BookingCapacityGuard"','bookingId','SELECT') AND has_column_privilege(current_user,'public."BookingCapacityGuard"','slot','SELECT') AND NOT has_table_privilege(current_user,'public."BookingCapacityGuard"','SELECT') AND
+     (SELECT bool_and(has_table_privilege(current_user,format('public.%I',t),'SELECT') AND has_table_privilege(current_user,format('public.%I',t),'INSERT') AND has_table_privilege(current_user,format('public.%I',t),'UPDATE') AND NOT has_table_privilege(current_user,format('public.%I',t),'TRUNCATE,REFERENCES,TRIGGER')) FROM unnest(ARRAY['StudioLead','StudioEdit','StudioLink','StudioQuote','StudioShowcase','StudioEvent','StudioIncident']) AS t) AND
+     has_table_privilege(current_user,'public."StudioLink"','DELETE') AND has_table_privilege(current_user,'public."StudioIncident"','DELETE')) AS safe
+  `;
+  if(!workflow?.safe)throw Error("Production studio workflow or monitoring privileges failed");
   const [policy,portfolio]=await Promise.all([db.depositPolicy.findUnique({where:{id:"main"},select:{id:true}}),db.portfolioProject.count({where:{publishedAt:{not:null}}})]);
   if(!policy||portfolio===0)throw Error("Production policy or published portfolio is not initialized");
   console.log("Production read-only readiness checks passed.");
