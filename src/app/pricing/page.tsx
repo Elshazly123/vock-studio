@@ -14,8 +14,6 @@ export const revalidate = 30;
 
 export async function generateMetadata() {
   const locale = await getLocale();
-  const contact=await getContactSettings(),ar=locale==="ar";
-  const credits=categories.flatMap(c=>c.tiers.filter(t=>isHoursPackage(c.key,t.hours)));
   return publicMetadata("/pricing",locale==="ar"?"أسعار حجز استوديو التصوير والبودكاست في القاهرة":"Studio rental, podcast & shooting packages in Cairo",locale==="ar"?"قارن باقات وأسعار VOCK Studio الحالية للتصوير وتأجير السيتات، واعرف قيمة العربون قبل الحجز.":"Compare current VOCK Studio packages for shooting and studio rental, and review deposits before booking.",locale);
 }
 
@@ -27,6 +25,8 @@ export default async function PricingPage() {
   });
   const categories = raw.map(parseCategory);
   const locale = await getLocale();
+  const contact=await getContactSettings(),ar=locale==="ar";
+  const credits=categories.flatMap(c=>c.tiers.filter(t=>isHoursPackage(c.key,t.hours)));
   const s = t(locale);
 
   return (
