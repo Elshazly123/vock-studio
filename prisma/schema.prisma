@@ -390,3 +390,47 @@ model Quotation {
   acceptedAt DateTime?
   @@index([createdAt])
 }
+
+model StudioLead {
+  phone String @id
+  owner String
+  source String
+  follow String
+  note String
+  version Int
+}
+
+model StudioEdit {
+  booking String @id
+  editor String
+  reels Int
+  episodes Int
+  due String
+  stage String
+  version Int
+}
+
+model StudioLink {
+  project String @id
+  location String
+}
+
+model StudioQuote {
+  quote String @id
+  booking String @unique
+}
+
+model StudioShowcase {
+  key String @id
+  title String
+  body String
+  kind String
+  published Boolean
+}
+
+model StudioEvent {
+  visit String
+  event String
+  created DateTime @default(now())
+  @@id([visit,event])
+}

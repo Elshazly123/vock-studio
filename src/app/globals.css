@@ -220,21 +220,44 @@
 .vock-instagram-card{min-width:0;overflow:hidden;border:1px solid #292524;border-radius:8px;min-height:120px;}
 .vock-instagram-card .instagram-media{min-width:0!important;max-width:100%!important;}
 
-.studio-stage{position:relative;isolation:isolate;overflow:hidden;background:#1e1510;display:grid;align-items:center;min-height:clamp(430px,60svh,670px)}
-.studio-stage:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#100b08ef,rgba(25,13,5,.55) 52%,#180f071a);pointer-events:none}
-[dir=rtl] .studio-stage:after{transform:scaleX(-1)}
-.stage-copy{width:min(100%,64rem);margin:auto;padding:4rem 1.25rem;z-index:1;pointer-events:none}
-.stage-copy a{pointer-events:auto}
-.stage-copy h1{line-height:1.22}
-.stage-frame{position:absolute;inset:0;opacity:0}
-.stage-frame:first-child{opacity:1}
-@media(prefers-reduced-motion:no-preference){
-.stage-cycle{animation:studio-shift 18s ease-in-out infinite}
-@keyframes studio-shift{0%{opacity:0;transform:scale(1)}8%,34%{opacity:1}43%,100%{opacity:0;transform:scale(1.055)}}
-.stage-cycle:first-child{background:#21150c;animation-name:studio-base}
-@keyframes studio-base{0%,100%{opacity:1;transform:scale(1)}42%,80%{opacity:1;transform:scale(1.05)}}
-}
-@media(max-width:640px){.studio-stage:after{background:linear-gradient(0deg,#0f0804f5,#1a0e0688 78%,#120a0430)}.stage-copy{align-self:end;padding-bottom:3rem}}
 body:has(.analytics-prompt) a[title="راسلنا على واتساب"],body:has(.analytics-prompt) .mobile-booking{display:none}
 body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-inset-bottom))!important}
-.studio-stage .btn-primary{background:#d97832;color:#160d06}
+
+.vock-hero{position:relative;isolation:isolate;background:#211309;overflow:hidden;border-bottom:1px solid #503323}
+.vock-film{position:absolute;inset:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;z-index:-2}
+.vock-film img{filter:saturate(.83);transform:scale(1.02)}
+@media(prefers-reduced-motion:no-preference){
+ .vock-film img{animation:camera-in 12s ease-in-out infinite alternate}
+ .vock-film div:nth-child(even) img{animation-direction:alternate-reverse}
+ @keyframes camera-in{to{transform:scale(1.115)}}
+}
+.vock-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#130a03e6 0%,#26130799 53%,#1c0e0444),linear-gradient(#120e0966,#1a0c0155,#0a0908cc)}
+.vock-intro{padding:clamp(3.6rem,5.6vw,6.5rem) 1.25rem;text-align:center}
+.vock-intro h1{font-size:clamp(2.1rem,3.65vw,4rem);font-weight:900;line-height:1.23;margin:1rem auto .8rem;letter-spacing:-.032em;text-wrap:balance}
+[dir=rtl] .vock-intro h1{letter-spacing:0}
+.vock-intro h1 span{color:#ff9e51}
+.vock-intro .btn-secondary{background:#170e09a8;border-color:#ffedce77}
+.vock-intro .btn-secondary:hover{background:#1a120b}
+body:has(.vock-site-header) .btn-primary{background:linear-gradient(110deg,#b64710,#d45e18);color:white;border-radius:5px}
+body:has(.vock-site-header) .btn-primary:hover{filter:brightness(1.12)}
+.vock-tools{min-width:0;padding-block:1rem;width:100%}
+.vock-tools form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}
+.vock-tools label{font-size:13px;color:#dfd5c9;display:grid;gap:6px}
+.vock-tools :is(input,textarea,select,button){border-radius:6px;border:1px solid #514335;padding:10px;background:#171513;color:#fff;max-width:100%;min-width:0}
+.vock-tools input[type=number]{width:86px}
+.vock-tools button{color:#ffbe82;cursor:pointer}
+.vock-tools button:hover{background:#372318}
+.vock-tools button:disabled{opacity:.45}
+.vock-tools details{border:1px solid #332d26;padding:14px;background:#100f0d;border-radius:8px;margin:10px 0}
+.vock-tools summary{cursor:pointer;font-weight:700;line-height:1.8}
+.vock-tools h3{font-size:1.2rem;font-weight:bold;margin:20px 0 8px}
+.vock-tools p{font-size:.9rem;margin:10px 0}
+@media(max-width:680px){
+ .vock-film div:nth-child(n+4){display:none}
+ .vock-intro h1 span{display:block}
+ .vock-site-header>div{padding:12px 15px;gap:10px}
+ .vock-site-header nav{width:100%;justify-content:space-between;gap:6px}
+ .vock-site-header nav .btn-primary{display:none}
+ .vock-site-header nav a{display:inline-flex}
+ .vock-site-header>div>a{margin:auto}
+}

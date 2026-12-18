@@ -1,4 +1,5 @@
 "use client";
+import {StudioBoard} from "./StudioBoard";
 import StudioAgenda from "./StudioAgenda";
 
 import { memberError, passwordHint } from "../lib/team-validation";
@@ -141,6 +142,10 @@ export default function AdminDashboard({
   const tabs = [
     { id: "bookings", label: ar ? "الحجوزات" : "Bookings", show: user.canBookings },
     {id:"agenda",label:ar?"الأسبوع والعملاء":"Week & customers",show:user.canBookings},
+    {id:"crm",label:ar?"العملاء":"CRM",show:user.canBookings},
+    {id:"jobs",label:ar?"المونتاج":"Editing",show:user.canBookings},
+    {id:"links",label:ar?"ربط الأعمال":"Project sets",show:user.isOwner||user.canPortfolio},
+    {id:"stories",label:ar?"التقييمات والكواليس":"Stories",show:user.isOwner||user.canSettings},
     {id:"hours",label:ar?"رصيد الساعات":"Hours balance",show:user.canBookings},
     { id: "availability", label: ar ? "المواعيد" : "Availability", show: user.canBookings },
     { id: "waitlist", label: ar ? "قائمة الانتظار" : "Waitlist", show: user.canBookings },
@@ -204,6 +209,7 @@ export default function AdminDashboard({
 
       {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} />}
       {tab==="agenda"&&user.canBookings&&<StudioAgenda ar={ar}/>}
+      {["crm","jobs","links","stories"].includes(tab)&&<StudioBoard key={tab} mode={tab}/>}
       {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}

@@ -5,7 +5,7 @@ import { t, type Locale } from "@/lib/i18n";
 export default function Header({ locale }: { locale: Locale }) {
   const s = t(locale);
   return (
-    <header className="border-b border-neutral-800">
+    <header className="vock-site-header border-b border-neutral-800">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-4">
         <Link href="/" className="flex items-baseline gap-2">
           <span className="font-black tracking-tighter text-2xl text-neutral-50">

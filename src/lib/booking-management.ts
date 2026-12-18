@@ -29,6 +29,7 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
  let financial:{price:number;discountAmount:number}|undefined;
  let settlement:{dueCents:number;overpaidCents:number}|undefined;
  if(!entry&&delta!==0){
+  if(await tx.studioQuote.findUnique({where:{booking:b.id}}))return {error:"تغيير مدة عرض مخصص يتطلب مراجعة العرض أولاً"};
   if(!actor.isOwner||b.status!=="confirmed")return {error:"تغيير مدة الحجز النقدي المؤكد متاح لصاحب الحساب فقط"};
   const tier=await tx.pricingTier.findUnique({where:{categoryId_hours:{categoryId:b.categoryId,hours:v.hours}},select:{price:true,category:{select:{key:true,isActive:true}}}});
   if(!tier?.category.isActive||(tier.category.key==="location"&&v.hours>=20))return {error:"لا توجد باقة مناسبة للمدة الجديدة"};
