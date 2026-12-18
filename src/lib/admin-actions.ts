@@ -124,7 +124,7 @@ export async function deleteBooking(bookingId: string) {
   });
 }
 
-export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
+export async function createBookingAdmin(input: z.input<typeof bookingFields>): Promise<{ok:true}|{error:string}> {
   const user=await requirePermission("canBookings");
   const parsed = bookingFields.extend({
     customerPhone: z.string().trim().min(1).max(30).regex(/^\+?[\d ()-]+$/),
@@ -508,7 +508,7 @@ export async function addTeamMember(input: {
   canSettings: boolean;
   canPortfolio: boolean;
   canQuotations: boolean;
-}) {
+}): Promise<{ok:true}|{error:string}> {
   const actor = await getCurrentUser();
   if (!actor?.canTeam) return {error:"راجع صلاحية إدارة الفريق أو سجّل الدخول من جديد"};
   const parsed = z.object({
