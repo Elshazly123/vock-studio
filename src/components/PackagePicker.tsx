@@ -39,12 +39,13 @@ export default function PackagePicker({
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="vock-package-tabs mb-5 flex flex-wrap gap-2">
         {categories.map((cat) => {
           const l = localizeCategory(cat, locale);
           return (
             <button
               key={cat.id}
+              type="button" aria-pressed={activeCat===cat.id}
               onClick={() => setActiveCat(cat.id)}
               className={
                 "rounded-sm border px-4 py-2 text-sm font-semibold " +
@@ -78,25 +79,27 @@ export default function PackagePicker({
           const deposit = depositFor(tier.price,category.key,depositPolicy);
           const isSelected = selectedId === id;
           const credit=isHoursPackage(category.key,tier.hours);
+          const discounted=tier.original>tier.price&&tier.original>0;
           return (
             <div
               key={tier.id}
-              className={ "min-w-0 rounded-sm border p-2.5 sm:p-4 " + (isSelected ? "border-orange-500 bg-neutral-900" : "border-neutral-800 bg-neutral-900")}
+              className={ "vock-pricing-card min-w-0 rounded-sm border p-3 sm:p-5 " + (isSelected ? "border-orange-500 bg-neutral-900" : "border-neutral-800 bg-neutral-900")}
             >
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <h3 className="font-semibold text-neutral-50">
                   {locale==="ar"&&tier.hours===2?"ساعتين":tier.hours+" "+hoursLabel(tier.hours, locale)}
                 </h3>
-                <span className="rounded-sm bg-orange-600/20 px-1.5 py-0.5 font-mono text-[10px] text-orange-400">
+                {discounted&&<span className="rounded-sm bg-orange-600/20 px-1.5 py-0.5 font-mono text-[10px] text-orange-400">
                   {locale === "ar"
                     ? `خصم ${Math.round((1 - tier.price / tier.original) * 100)}%`
                     : `${Math.round((1 - tier.price / tier.original) * 100)}% off`}
-                </span>
+                </span>}
               </div>
-              <p className="mt-2 font-mono text-xs text-neutral-500 line-through">{formatEGP(tier.original, locale)}</p>
-              <p className="font-black tracking-tight text-xl text-orange-500">{formatEGP(tier.price, locale)}</p>
-              <p className="mt-1 font-mono text-[11px] text-neutral-500">{credit ? (locale==="ar"?"رصيد مدفوع مقدمًا — يستخدم على جلسات منفصلة":"Prepaid hours — use across sessions") : `${s.deposit_label} ${formatEGP(deposit, locale)}`}</p>
+              {discounted?<p className="mt-3 font-mono text-xs text-neutral-500 line-through">{formatEGP(tier.original, locale)}</p>:<div className="mt-3" aria-hidden="true"/>}
+              <p className="vock-price-amount font-black tracking-tight text-orange-500">{formatEGP(tier.price, locale)}</p>
+              <p className="mt-2 text-xs text-neutral-300">{credit ? (locale==="ar"?"رصيد مدفوع مقدمًا — يستخدم على جلسات منفصلة":"Prepaid hours — use across sessions") : `${s.deposit_label} ${formatEGP(deposit, locale)}`}</p>
               <button
+                type="button" aria-pressed={isSelected}
                 disabled={tier.hours > 24 || credit}
                 data-vock-event="package"
                 onClick={() =>
@@ -112,7 +115,7 @@ export default function PackagePicker({
                   })
                 }
                 className={
-                  "mt-3 w-full rounded-sm py-2 text-sm font-semibold " +
+                  "mt-4 w-full min-h-11 rounded-sm py-2 text-sm font-semibold " +
                   (isSelected
                     ? "bg-orange-600 text-white"
                     : "border border-neutral-700 text-neutral-200 hover:border-orange-500 hover:text-orange-500")

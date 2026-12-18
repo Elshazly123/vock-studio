@@ -42,7 +42,7 @@ export default async function SetDetailPage({ params }: { params: Promise<{ slug
   const hourly=rental?.tiers.find(t=>t.hours===1);
 
   return (
-    <section className="mx-auto max-w-5xl px-5 py-12">
+    <section className="vock-home-shell py-12">
       <nav className="mb-6 font-mono text-xs text-neutral-500">
         <Link href="/sets" className="hover:text-orange-500">{s.nav_sets}</Link> / <span className="text-neutral-200">{l.name}</span>
       </nav>
@@ -51,9 +51,9 @@ export default async function SetDetailPage({ params }: { params: Promise<{ slug
         <div className="lg:col-span-3">
           <Gallery images={set.images} alt={l.name} locale={locale} />
         </div>
-        <div className="lg:col-span-2">
+        <div className="vock-set-info lg:col-span-2">
           <p className="font-mono text-[11px] uppercase tracking-widest text-orange-500">{l.tag}</p>
-          <h1 className="mt-1 font-black tracking-tight text-2xl text-neutral-50">{l.name}</h1>
+          <h1 className="mt-3 font-black tracking-tight text-3xl sm:text-4xl text-neutral-50">{l.name}</h1>
           <p className="mt-1 text-sm text-neutral-400">{set.address}</p>
           <p className="mt-4 text-sm leading-relaxed text-neutral-300">{l.description}</p>
           {l.amenities.length > 0 && (
@@ -68,7 +68,7 @@ export default async function SetDetailPage({ params }: { params: Promise<{ slug
         </div>
       </div>
 
-      {hourly&&rental&&<div className="my-5 flex flex-wrap items-center justify-between gap-4 border-y border-neutral-800 py-5"><span>{locale==="ar"?"تأجير اللوكيشن للساعة":"Set rental per hour"} · <strong className="text-orange-300">{formatEGP(hourly.price,locale)}</strong></span><Link href={"/book/"+set.slug+"?categoryId="+encodeURIComponent(rental.id)+"&hours=1"} className="btn-primary">{locale==="ar"?"شوف مواعيد الساعة":"Check one-hour slots"}</Link></div>}
+      {hourly&&rental&&<div className="vock-rental-panel my-6 flex flex-wrap items-center justify-between gap-4"><span>{locale==="ar"?"تأجير اللوكيشن للساعة":"Set rental per hour"} · <strong className="text-orange-300">{formatEGP(hourly.price,locale)}</strong></span><Link href={"/book/"+set.slug+"?categoryId="+encodeURIComponent(rental.id)+"&hours=1"} className="btn-primary">{locale==="ar"?"شوف مواعيد الساعة":"Check one-hour slots"}</Link></div>}
       {works.length>0&&<section className="my-8"><h2 className="mb-5 text-2xl font-bold">{locale==="ar"?"اتصور هنا":"Shot here"}</h2><PortfolioCollections projects={works} locale={locale} selected/></section>}
       <h2 id="packages" className="scroll-mt-28 mb-5 mt-12 font-black tracking-tight text-xl text-neutral-50">{s.packages_title}</h2>
       <BookFromSetPackages setSlug={set.slug} categories={categories} depositPolicy={await getDepositPolicy()} locale={locale} />

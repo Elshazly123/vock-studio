@@ -30,10 +30,9 @@ export default async function PricingPage() {
   const s = t(locale);
 
   return (
-    <section className="mx-auto max-w-5xl px-5 py-14">
-      <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-orange-500">{s.nav_pricing}</p>
-      <h1 className="font-black tracking-tight text-3xl text-neutral-50">{s.pricing_page_title}</h1>
-      <p className="mt-2 max-w-xl text-sm text-neutral-400">{s.pricing_page_sub}</p>
+    <section className="vock-home-shell py-12 sm:py-16">
+      <h1 className="vock-page-title font-black text-neutral-50">{s.pricing_page_title}</h1>
+      <p className="mt-3 max-w-xl text-base text-neutral-300">{s.pricing_page_sub}</p>
 
       <div className="mt-8">
         <div id="prices" className="scroll-mt-24"><PricingBrowser categories={categories.map(c=>({...c,tiers:c.tiers.filter(t=>!isHoursPackage(c.key,t.hours))}))} depositPolicy={await getDepositPolicy()} locale={locale} /></div>

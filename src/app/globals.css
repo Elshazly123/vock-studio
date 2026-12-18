@@ -340,3 +340,32 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-site-header nav a{display:inline-flex}
  .vock-site-header>div>a{margin:auto}
 }
+
+/* Consistent public subpages, while booking and data logic remain unchanged. */
+.vock-page-title{font-size:clamp(2rem,4.4vw,4rem);line-height:1.17;text-wrap:balance;letter-spacing:-.025em;}
+[dir=rtl] .vock-page-title{letter-spacing:0}
+.vock-set-info{padding:26px;background:radial-gradient(ellipse at 90% 5%,rgba(249,115,22,.12),transparent 55%),#111;border:1px solid #282828;align-self:start;border-radius:3px}
+.vock-rental-panel{padding:18px 22px;background:linear-gradient(90deg,#111,#19120e);border:1px solid #35302b;border-inline-start:3px solid #f97316;border-radius:3px}
+.vock-pricing-card{background:linear-gradient(160deg,#181818,#101010);border-color:#343434;display:flex;flex-direction:column;box-shadow:0 4px 18px rgb(0 0 0 / .12);transition:border-color .2s,background .2s;}
+.vock-pricing-card:hover{border-color:#f97316;}
+.vock-pricing-card:has(button[aria-pressed="true"]){border-color:#f97316;background:radial-gradient(ellipse at 50% 0%,rgba(249,115,22,.12),transparent 65%),#151515;}
+.vock-pricing-card>button{margin-top:auto}
+.vock-price-amount{font-size:clamp(1.22rem,2.1vw,1.9rem);line-height:1.2;padding-block:4px;}
+.vock-package-tabs button[aria-pressed="true"],.vock-pricing-card button[aria-pressed="true"]{background:linear-gradient(to left,#f97316,#dc2626);color:white;border-color:transparent}
+.vock-package-tabs button{min-height:44px}
+.vock-pricing-card>button:disabled{opacity:.55;cursor:not-allowed;}
+#portfolio-page.portfolio-compact-page{max-width:76rem}
+#portfolio-page .portfolio-masthead{padding-block:2.5rem 1.5rem;background:radial-gradient(ellipse at 80% 0%,rgba(249,115,22,.13),transparent 58%);}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-wide{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-vertical{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(:has(> :nth-child(2))){grid-template-columns:minmax(0,720px)}
+#portfolio-page .portfolio-compact-caption h3{font-size:16px}
+@media(max-width:767px){
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-vertical,#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-wide{grid-template-columns:1fr;gap:12px}
+ .vock-set-info{padding:18px}
+ .vock-rental-panel{padding:14px}
+ .vock-pricing-card{padding:12px}
+ .vock-price-amount{font-size:clamp(1.1rem,4.9vw,1.6rem)}
+}
