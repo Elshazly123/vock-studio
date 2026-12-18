@@ -113,24 +113,40 @@ export function PortfolioCollections({projects,locale,selected=false,homepage=fa
 }
 
 export function HomepageWork({ featured, showreel, locale }: { featured: Project[]; showreel: Project | null; locale: Locale }) {
-  const strings = portfolioCopy[locale];
-  return <section id="home-portfolio" aria-label={strings.title} className="border-y border-neutral-800 bg-[#110e0c]">
-    <div className="portfolio-shell space-y-8 py-10 sm:space-y-12 sm:py-14">
-      {showreel && <div>
-        <h2 className="portfolio-display mb-5 text-3xl sm:text-5xl">{strings.reel}</h2>
-        <div className="relative mx-auto aspect-video max-w-3xl overflow-hidden rounded-sm bg-neutral-900">
-          <ProjectCover project={showreel} />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-          <ProjectPlay project={showreel} locale={locale} />
-        </div>
-      </div>}
-      <div>
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div><p className="mb-2 font-mono text-xs uppercase tracking-widest text-orange-400">VOCK / PORTFOLIO</p><h2 className="portfolio-display text-3xl sm:text-5xl">{strings.title}</h2></div>
-          <Link className="btn-secondary" href="/portfolio">{strings.explore}</Link>
-        </div>
-        {featured.length ? <PortfolioCollections projects={featured} locale={locale} homepage /> : <p className="border-t border-neutral-800 pt-5 text-neutral-400">{strings.empty}</p>}
+  const strings=portfolioCopy[locale];
+  const ar=locale==="ar";
+  // The homepage has just one mixed rail; category browsing happens on /portfolio.
+  // Include the configured showreel once, retaining all the selected public previews.
+  const projects=showreel?[showreel,...featured.filter(p=>p.id!==showreel.id)]:featured;
+  if(!projects.length)return null;
+  return <section id="home-portfolio" className="vock-home-work" aria-labelledby="home-work-title">
+    <div className="vock-home-shell">
+      <div className="vock-section-heading">
+        <h2 id="home-work-title">{strings.portfolio}</h2>
+        <Link className="vock-inline-link" href="/portfolio">{ar?"كل الأعمال":"View all work"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
       </div>
+      <ContentRail ar={ar} label={ar?"مختارات من كل أعمالنا":"Selected work"} kind="wide">
+        <ul className="vock-home-work-row">
+          {projects.map(project=>{
+            const text=projectText(project,locale);
+            const video=Boolean(projectVideo(project));
+            const portrait=project.orientation==="portrait";
+            const reel=project.id===showreel?.id;
+            return <li key={project.id} className={portrait?"vock-home-work-portrait":"vock-home-work-landscape"}>
+              <div className="vock-work-thumb">
+                <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="absolute inset-0 group">
+                  <ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />
+                </Link>
+                {video&&<ProjectPlay project={project} locale={locale} compact />}
+              </div>
+              <Link href={`/portfolio/${project.slug}`} className="vock-work-caption">
+                <p>{reel?strings.reel:text.category}</p>
+                <h3>{text.title}</h3>
+              </Link>
+            </li>;
+          })}
+        </ul>
+      </ContentRail>
     </div>
   </section>;
 }

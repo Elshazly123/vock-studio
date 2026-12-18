@@ -34,7 +34,6 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   return (
     <div className="portfolio-shell portfolio-compact-page" id="portfolio-page">
       <header className="portfolio-masthead border-b border-neutral-800 pb-4 pt-5 sm:pb-5 sm:pt-8">
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-orange-400">VOCK / PORTFOLIO</p>
         <h1 className="portfolio-display vock-page-title">{strings.title}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-400">{strings.intro}</p>
       </header>
@@ -45,7 +44,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
             aria-current={active ? "page" : undefined} className={`portfolio-filter ${active ? "portfolio-filter-active" : ""}`}>{label}</Link>;
         })}
       </nav>
-      {projects.length ? <PortfolioCollections projects={projects} locale={locale} selected={Boolean(current)} homepage />
+      {projects.length ? <PortfolioCollections projects={projects} locale={locale} selected={Boolean(current)} />
         : <div className="portfolio-empty"><p>{strings.empty}</p></div>}
       <div className="mt-8 flex flex-wrap gap-3 border-y border-neutral-800 py-5 sm:mt-10">
         <Link className="btn-primary" href="/sets">{strings.booking}</Link>

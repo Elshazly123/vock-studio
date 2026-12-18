@@ -13,7 +13,6 @@ import { getHomeSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import HomeSetGallery from "@/components/HomeSetGallery";
-import Reveal from "@/components/Reveal";
 import InstagramFeed from "@/components/InstagramFeed";
 
 export const revalidate = 30;
@@ -55,58 +54,53 @@ export default async function HomePage() {
           <span>{service[locale].name}</span><span aria-hidden="true">{ar?"↖":"↗"}</span>
         </Link>)}
       </nav>
-      <section className="vock-home-shell vock-locations-section">
-        <div className="vock-section-heading"><h2>{s.pick_your_set}</h2><Link href="/sets" className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"} <span aria-hidden="true">{ar?"←":"→"}</span></Link></div>
+      <section className="vock-home-shell vock-locations-section" aria-labelledby="home-sets-title">
+        <div className="vock-section-heading"><h2 id="home-sets-title">{s.pick_your_set}</h2><Link href="/sets" className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"} <span aria-hidden="true">{ar?"←":"→"}</span></Link></div>
         <HomeSetGallery sets={sets} locale={locale} />
       </section>
 
       <HomepageWork {...work} locale={locale} />
-      <section className="vock-about-section border-t border-neutral-800">
-        <Reveal>
-          <div className="vock-home-shell py-16">
-            <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-orange-500">{s.about_eyebrow}</p>
-            <h2 className="font-black tracking-tight text-3xl sm:text-4xl text-neutral-50">{s.about_title}</h2>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-neutral-300">{s.about_body}</p>
-            <div className="mt-6 flex flex-wrap gap-3">{settings.heroVideoUrl&&<Watch url={settings.heroVideoUrl} ar={ar}/>}<Link className="btn-secondary" href="/pricing#custom">{ar?"اطلب عرض سعر":"Request a quote"}</Link></div>
+      <section className="vock-home-shell vock-studio-info">
+        <div className="vock-about-copy">
+          <h2>{s.about_title}</h2>
+          <p>{s.about_body}</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            {settings.heroVideoUrl&&<Watch url={settings.heroVideoUrl} ar={ar}/>}
+            <Link className="btn-secondary" href="/pricing#custom">{ar?"اطلب عرض سعر":"Request a quote"}</Link>
           </div>
-        </Reveal>
-      </section>
-
-      <section className="vock-home-shell py-12">
-        <Reveal>
-          <div className="vock-booking-steps grid gap-3 sm:grid-cols-3">
+        </div>
+        <div className="vock-booking-guide">
+          <h2>{ar?"احجز جلستك":"Book your session"}</h2>
+          <ol>
             {[
-              { n: "01", t: s.step1_t, b: s.step1_b },
-              { n: "02", t: s.step2_t, b: s.step2_b },
-              { n: "03", t: s.step3_t, b: s.step3_b },
-            ].map((step) => (
-              <div key={step.n} className="vock-step">
-                <span className="font-black text-2xl text-orange-500">{step.n}</span>
-                <h3 className="mt-2 font-semibold text-neutral-50">{step.t}</h3>
-                <p className="mt-1 text-sm text-neutral-400">{step.b}</p>
-              </div>
-            ))}
-          </div>
-        </Reveal>
+              { t: s.step1_t, b: s.step1_b },
+              { t: s.step2_t, b: s.step2_b },
+              { t: s.step3_t, b: s.step3_b },
+            ].map((step,i)=><li key={step.t}>
+              <span aria-hidden="true">{i+1}</span>
+              <div><h3>{step.t}</h3><p>{step.b}</p></div>
+            </li>)}
+          </ol>
+          <Link href="/pricing" className="vock-inline-link">{ar?"قارن الباقات والأسعار":"Compare packages"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
+        </div>
       </section>
 
-      <section className="vock-home-shell pb-14">
-        <h2 className="mb-6 text-3xl font-bold">{ar?"قبل ما تحجز":"Before booking"}</h2>
-        {[[ar?"إمتى الميعاد يتأكد؟":"When is my slot secured?",s.step3_b],[ar?"هل فيه عميل تاني وقت جلستي؟":"Is the studio shared?",ar?"الاستوديو بيستقبل حجز واحد في نفس الوقت، وبنسيب ساعة تجهيز بين الجلسات.":"One booking at a time, with an hour between sessions."],[ar?"هعرف العربون إزاي؟":"How much is the deposit?",ar?"هتلاقي العربون تحت سعر كل باقة، وبنراجع المبلغ بعد تطبيق الخصم.":"Each package shows the deposit. Discounts are reflected at checkout."]].map(([q,a])=><details key={q} className="border-b border-neutral-800 py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-2 text-neutral-300">{a}</p></details>)}
-        <Link href="/pricing" className="btn-primary mt-6">{ar?"قارن الباقات والأسعار":"Compare packages"}</Link>
+      <section className="vock-home-shell vock-faq">
+        <h2>{ar?"قبل ما تحجز":"Before booking"}</h2>
+        <div>
+          {[[ar?"إمتى الميعاد يتأكد؟":"When is my slot secured?",s.step3_b],[ar?"هل فيه عميل تاني وقت جلستي؟":"Is the studio shared?",ar?"الاستوديو بيستقبل حجز واحد في نفس الوقت، وبنسيب ساعة تجهيز بين الجلسات.":"One booking at a time, with an hour between sessions."],[ar?"هعرف العربون إزاي؟":"How much is the deposit?",ar?"هتلاقي العربون تحت سعر كل باقة، وبنراجع المبلغ بعد تطبيق الخصم.":"Each package shows the deposit. Discounts are reflected at checkout."]].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+        </div>
       </section>
 
       {["client","review","bts"].map(kind=>{
         const list=stories.filter(s=>s.kind===kind);
-        return list.length?<section key={kind} className="mx-auto max-w-5xl px-5 py-10"><h2 className="mb-6 text-2xl font-bold">{kind==="client"?(ar?"عملاؤنا":"Clients"):kind==="review"?(ar?"آراء العملاء":"Client reviews"):(ar?"من الكواليس":"On set")}</h2><div className="grid gap-5 sm:grid-cols-3">{list.map(s=><article key={s.key} className="border-t border-orange-900 py-5"><h3 className="text-orange-300">{s.title}</h3><p className="mt-2 break-words">{s.body}</p></article>)}</div></section>:null;
+        return list.length?<section key={kind} className="vock-home-shell vock-showcase"><h2 className="vock-minor-heading">{kind==="client"?(ar?"عملاؤنا":"Clients"):kind==="review"?(ar?"آراء العملاء":"Client reviews"):(ar?"من الكواليس":"On set")}</h2><div className="grid gap-5 sm:grid-cols-3">{list.map(s=><article key={s.key} className="vock-showcase-note"><h3 className="text-orange-300">{s.title}</h3><p className="mt-2 break-words">{s.body}</p></article>)}</div></section>:null;
       })}
       <InstagramFeed posts={settings.instagramPosts} locale={locale} />
 
-      <section className="border-t border-neutral-800">
-        <Reveal>
-          <div className="mx-auto grid max-w-5xl gap-8 px-5 py-14 lg:grid-cols-2">
+      <section className="vock-contact-section">
+          <div className="vock-home-shell vock-contact-inner">
             <div>
-              <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-orange-500">{s.contact_eyebrow}</p>
               <h2 className="font-black tracking-tight text-2xl text-neutral-50">{s.contact_title}</h2>
               <p className="mt-3 text-sm text-neutral-400">{settings.address}</p>
               <a href={toWhatsappLink(settings.whatsappNumber)} target="_blank" rel="noreferrer" className="btn-primary mt-5 inline-flex">
@@ -118,7 +112,6 @@ export default async function HomePage() {
               <iframe title="VOCK Studio location" src={mapsSrc} className="h-64 w-full" style={{ border: 0 }} loading="lazy" />
             </div>
           </div>
-        </Reveal>
       </section>
       </div>
     </>

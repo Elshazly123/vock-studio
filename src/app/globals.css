@@ -369,3 +369,113 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-pricing-card{padding:12px}
  .vock-price-amount{font-size:clamp(1.1rem,4.9vw,1.6rem)}
 }
+
+
+/* Public studio — quieter layout, consistent image scale, one homepage work rail. */
+.vock-home-flow{background:#0b0b0b}
+.vock-home-shell{width:min(100%,74rem);padding-inline:clamp(20px,3.2vw,36px)}
+.vock-home-flow>.vock-home-shell,.vock-home-work{--section-space:clamp(38px,5.2vw,70px)}
+.vock-intro{width:min(100%,48rem);padding:3rem 1.5rem}
+.vock-intro h1{font-size:clamp(2.35rem,3.7vw,4.1rem);letter-spacing:-.03em;line-height:1.15;margin-block:1rem}
+[dir=rtl] .vock-intro h1{letter-spacing:0;line-height:1.3}
+.vock-intro>p:not(.vock-hero-eyebrow){font-size:clamp(.94rem,1.4vw,1.05rem);line-height:1.8}
+.vock-hero::before{background:radial-gradient(ellipse at 50% 48%,rgba(5,5,5,.87) 0%,rgba(5,5,5,.65) 38%,rgba(5,5,5,.12) 100%),linear-gradient(to bottom,rgba(8,8,8,.24),rgba(8,8,8,.54))}
+.vock-hero-light{opacity:.24}
+.vock-service-strip{width:calc(100% - 40px);max-width:calc(74rem - 72px);gap:0;border:0;border-bottom:1px solid #272727;background:transparent}
+.vock-service-link{background:transparent;min-height:60px;padding:12px 14px;font-weight:500;font-size:14px}
+.vock-service-link+ .vock-service-link{border-inline-start:1px solid #272727}
+.vock-service-link span:last-child{color:#b5b5b5;font-size:17px}
+.vock-service-link:hover,.vock-service-link:focus-visible{background:#151515;color:#fb923c}
+.vock-locations-section{padding-block:var(--section-space) clamp(35px,4.7vw,60px)}
+.vock-section-heading{margin-bottom:clamp(17px,2.1vw,27px);gap:10px;align-items:baseline}
+.vock-section-heading h2,.vock-studio-info h2,.vock-faq h2,.vock-minor-heading{font-size:clamp(1.55rem,2.45vw,2.25rem);font-weight:700;letter-spacing:-.02em;line-height:1.3;color:#f5f5f5}
+[dir=rtl] :is(.vock-section-heading h2,.vock-studio-info h2,.vock-faq h2,.vock-minor-heading){letter-spacing:0}
+.vock-inline-link{font-size:14px;gap:8px;color:#fb923c;font-weight:600}
+
+/* Equally sized catalogue thumbnails, without text or dark overlays on photos. */
+.vock-set-catalog{display:flex;flex-wrap:wrap;justify-content:center;gap:24px 18px;margin:0;padding:0;list-style:none}
+.vock-set-catalog-item{flex:0 0 calc((100% - 54px)/4);min-width:0}
+.vock-set-card{display:block;color:#f5f5f5;min-width:0}
+.vock-set-photo{position:relative;aspect-ratio:3/2;border-radius:8px;background:#171717;overflow:hidden;isolation:isolate}
+.vock-set-photo>img{transition:transform .6s cubic-bezier(.2,.65,.25,1);object-position:center}
+.vock-set-card:hover .vock-set-photo>img,.vock-set-card:focus-visible .vock-set-photo>img{transform:scale(1.035)}
+.vock-set-no-image{display:grid;place-items:center;height:100%;color:#aaa;font-size:13px}
+.vock-set-card-copy{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 1px 2px}
+.vock-set-card-copy h3{font-size:clamp(.98rem,1.35vw,1.14rem);line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+.vock-set-card-copy p{font-size:12px;color:#a3a3a3;line-height:1.5;margin-top:3px;overflow-wrap:anywhere}
+.vock-set-arrow{display:grid;place-items:center;flex:none;width:34px;height:34px;border:1px solid #414141;border-radius:50%;font-size:16px;color:#ddd;transition:color .2s,border-color .2s}
+.vock-set-card:hover h3,.vock-set-card:focus-visible h3{color:#fb923c}
+.vock-set-card:hover .vock-set-arrow,.vock-set-card:focus-visible .vock-set-arrow{color:#fb923c;border-color:#f97316}
+
+/* A single continuous row. Same image height; portrait and landscape keep their proportions. */
+#home-portfolio.vock-home-work{background:#111;padding-block:clamp(32px,4.4vw,54px);border-block:1px solid #242424}
+#home-portfolio .vock-home-shell{padding-inline:clamp(20px,3.2vw,36px)}
+#home-portfolio .vock-section-heading{margin-bottom:12px}
+#home-portfolio .vock-rail{display:flex;flex-direction:column-reverse;gap:7px}
+#home-portfolio .vock-rail>div:first-child:not(.vock-rail-track){margin-bottom:0}
+#home-portfolio .vock-rail-track{padding:4px 2px 9px;scrollbar-color:#414141 transparent;scroll-snap-type:x proximity}
+.vock-home-work-row{--work-height:clamp(144px,14vw,196px);display:flex;flex-wrap:nowrap;align-items:flex-start;gap:14px;margin:0;padding:0;list-style:none;width:max-content;min-width:100%}
+.vock-home-work-row>li{flex:none;width:calc(var(--work-height)*1.6);min-width:0;scroll-snap-align:start}
+.vock-home-work-row>.vock-home-work-portrait{width:calc(var(--work-height)*.67)}
+.vock-work-thumb{height:var(--work-height);position:relative;background:#171717;border-radius:8px;overflow:hidden}
+.vock-work-thumb .portfolio-compact-open{display:grid;place-items:center;width:44px;height:44px;padding:0;inset-block-end:8px;inset-inline-end:8px;background:rgb(10 10 10 / .8);border-color:#ffffff45}
+.vock-work-thumb .portfolio-compact-open .portfolio-play-icon{border-block-width:5px;border-inline-start-width:8px}
+.vock-work-caption{display:block;padding:10px 1px 2px;min-width:0}
+.vock-work-caption p{font-size:11px;line-height:1.4;color:#b5b5b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vock-work-caption h3{margin-top:3px;font-size:13px;line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.vock-work-caption:hover h3{color:#fb923c}
+#home-portfolio .rail-arrow{border-color:#454545;color:#ddd}
+#home-portfolio .rail-arrow:hover{border-color:#f97316;color:#fb923c;background:transparent}
+
+/* About, booking and FAQs are concise, readable and use the same page rhythm. */
+.vock-studio-info{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(32px,6vw,82px);padding-block:var(--section-space)}
+.vock-about-copy>p{margin-top:14px;line-height:1.85;font-size:15px;color:#bdbdbd;max-width:52ch}
+.vock-booking-guide{min-width:0}
+.vock-booking-guide ol{display:grid;gap:14px;margin:18px 0 10px;padding:0;list-style:none}
+.vock-booking-guide li{display:flex;gap:12px;align-items:flex-start}
+.vock-booking-guide li>span{display:grid;place-items:center;flex:none;width:32px;height:32px;border:1px solid #3c3c3c;border-radius:50%;font-size:13px;color:#fb923c;font-weight:600}
+.vock-booking-guide h3{font-size:15px;font-weight:600;line-height:1.5}
+.vock-booking-guide p{font-size:13px;color:#ababab;line-height:1.6;margin-top:3px}
+.vock-faq{padding-block:0 var(--section-space);display:grid;grid-template-columns:1fr 2fr;gap:clamp(16px,4vw,45px)}
+.vock-faq details{border-bottom:1px solid #303030;padding:13px 0;font-size:14px}
+.vock-faq details:first-child{border-top:1px solid #303030}
+.vock-faq summary{cursor:pointer;font-weight:600;line-height:1.6;min-height:26px}
+.vock-faq details p{margin-top:8px;color:#bdbdbd;line-height:1.7}
+.vock-showcase{padding-block:28px}
+.vock-minor-heading{margin-bottom:18px}
+.vock-showcase-note{border-block-start:1px solid #373737;padding-block:15px;font-size:14px;line-height:1.7}
+.vock-showcase-note h3{font-weight:600}
+.vock-contact-section{background:#111;border-top:1px solid #242424}
+.vock-contact-inner{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(24px,5vw,60px);padding-block:clamp(34px,5vw,56px);align-items:center}
+.vock-page-title{font-size:clamp(1.9rem,3vw,3rem);font-weight:700}
+#portfolio-page .portfolio-masthead{background:none}
+#portfolio-page .portfolio-category-nav .portfolio-filter{border-radius:7px}
+@media(max-width:1023px){
+ .vock-set-catalog-item{flex-basis:calc((100% - 36px)/3)}
+}
+@media(max-width:767px){
+ .vock-service-strip{max-width:none;width:calc(100% - 40px)}
+ .vock-service-link{min-height:50px;font-size:13px;padding-inline:10px}
+ .vock-service-link:nth-child(3){border-inline-start:0}
+ .vock-service-link:nth-child(n+3){border-top:1px solid #272727}
+ .vock-studio-info,.vock-faq,.vock-contact-inner{grid-template-columns:1fr}
+ .vock-studio-info{gap:32px}
+ .vock-faq{gap:13px}
+ .vock-home-work-row{--work-height:148px;gap:12px}
+}
+@media(max-width:639px){
+ .vock-intro h1{font-size:clamp(2rem,7.8vw,3rem)}
+ .vock-set-catalog{gap:20px 12px}
+ .vock-set-catalog-item{flex-basis:calc((100% - 12px)/2)}
+ .vock-set-photo{border-radius:6px;aspect-ratio:4/3}
+ .vock-set-card-copy{padding-top:9px;gap:5px;align-items:flex-start}
+ .vock-set-card-copy h3{font-size:14px}
+ .vock-set-card-copy p{font-size:11px}
+ .vock-set-arrow{width:27px;height:27px;font-size:13px}
+ .vock-section-heading{align-items:center;gap:4px}
+ .vock-section-heading h2{font-size:1.5rem}
+ .vock-section-heading .vock-inline-link{font-size:12px}
+ .vock-home-work-row{--work-height:132px}
+ .vock-home-work-row>li{width:calc(var(--work-height)*1.55)}
+ .vock-home-work-row>.vock-home-work-portrait{width:calc(var(--work-height)*.75)}
+}
