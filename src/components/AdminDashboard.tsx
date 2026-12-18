@@ -1,4 +1,5 @@
 "use client";
+import StudioHealth from "./StudioHealth";
 import {StudioBoard} from "./StudioBoard";
 import StudioAgenda from "./StudioAgenda";
 
@@ -140,6 +141,7 @@ export default function AdminDashboard({
   const router = useRouter();
   const ar = locale === "ar";
   const tabs = [
+    {id:"health",label:ar?"حالة النظام":"System health",show:user.isOwner},
     { id: "bookings", label: ar ? "الحجوزات" : "Bookings", show: user.canBookings },
     {id:"agenda",label:ar?"الأسبوع والعملاء":"Week & customers",show:user.canBookings},
     {id:"crm",label:ar?"العملاء":"CRM",show:user.canBookings},
@@ -208,6 +210,7 @@ export default function AdminDashboard({
       </p>}
 
       {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} />}
+      {tab==="health"&&user.isOwner&&<StudioHealth/>}
       {tab==="agenda"&&user.canBookings&&<StudioAgenda ar={ar}/>}
       {["crm","jobs","links","stories"].includes(tab)&&<StudioBoard key={tab} mode={tab}/>}
       {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}

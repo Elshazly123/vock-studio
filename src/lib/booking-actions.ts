@@ -1,4 +1,5 @@
 "use server";
+import {recordIncident} from "./incidents";
 
 import { bookingReplaySelect, bookingTransitionSelect } from "./read-projections";
 import {linkConversionBooking} from "./conversion-db";
@@ -134,7 +135,7 @@ export async function createBooking(input: BookingInput,conversionVisitId?:strin
     if(previous)return previous;
     if(isCapacityConflict(error))return {error:"الموعد غير متاح. بنسيب ساعة تجهيز بين الحجوزات، اختار موعد تاني"};
     operationalEvent("booking.create","error",started,safeFailureCode(error));
-    throw error;
+    await recordIncident("booking.create",error);return {error:"تعذر الحجز مؤقتًا. حاول مرة أخرى"};
   });
   operationalEvent("booking.create","bookingId" in result&&result.bookingId?"ok":"rejected",started);
   if ("bookingId" in result && result.bookingId) {
@@ -177,7 +178,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
       select: { id: true },
     });
     return { ok: true };
-  }).then(result=>{operationalEvent("booking.proof","ok" in result&&result.ok?"ok":"rejected",started);return result;}).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));throw error;});
+  }).then(result=>{operationalEvent("booking.proof","ok" in result&&result.ok?"ok":"rejected",started);return result;}).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد لم يعد متاحًا، تواصل مع الإدارة"};operationalEvent("booking.proof","error",started,safeFailureCode(error));await recordIncident("booking.proof",error);return {error:"تعذر رفع الإيصال. احتفظ بالإيصال وحاول مرة أخرى، بدون تحويل جديد"};});
 }
 
 const waitlistInput = z.object({ setId: recordId, date: day, customerName: z.string().trim().min(1).max(150), customerPhone: phone });

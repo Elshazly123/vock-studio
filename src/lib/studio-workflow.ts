@@ -1,4 +1,5 @@
 "use server";
+import {recordIncident} from "./incidents";
 import {prisma} from "./prisma";
 import {getCurrentUser} from "./session";
 import {z} from "zod";
@@ -87,5 +88,5 @@ export async function convertQuote(input:unknown){
  await tx.studioQuote.create({data:{quote:q.id,booking:b.id}});
  await tx.bookingAudit.create({data:{bookingId:b.id,actorId:u.id,event:"booking.from_quote",details:{reference:q.reference}}});
  return "تم إنشاء الطلب. أكّد الحجز من لوحة الحجوزات بعد المراجعة";
- })}catch(error){return isCapacityConflict(error)?"الميعاد لم يعد متاحًا":"تعذر إنشاء الطلب. راجع الحجوزات قبل إعادة المحاولة"}
+ })}catch(error){if(isCapacityConflict(error))return "الميعاد لم يعد متاحًا";await recordIncident("quote.convert",error);return "تعذر إنشاء الطلب. راجع الحجوزات قبل إعادة المحاولة"}
 }

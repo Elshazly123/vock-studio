@@ -1,4 +1,5 @@
 "use server";
+import {recordIncident} from "./incidents";
 
 import { memberError } from "./team-validation";
 import { bookingTransitionSelect } from "./read-projections";
@@ -106,7 +107,7 @@ export async function confirmBooking(bookingId: string) {
     await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" }, select: { id: true } });
     await tx.bookingAudit.create({data:{bookingId,actorId:user.id,event:"booking.confirmed",previousStatus:booking.status}});
     return { ok: true };
-  }).catch(error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};throw error;});
+  }).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};await recordIncident("booking.confirm",error);return {error:"تعذر تأكيد الحجز، راجع قسم حالة النظام"};});
 }
 
 // Preserve financial and operational history, including when called by older clients of this action.
@@ -148,9 +149,9 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>): 
     });
     await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual"}});
     return {ok:true} as const;
-  }).catch(error=>{
+  }).catch(async error=>{
     if(isCapacityConflict(error))return {error:"الموعد غير متاح، اختار موعد تاني"};
-    throw error;
+    await recordIncident("booking.manual",error);return {error:"تعذر حفظ الحجز، راجع حالة النظام"};
   });
 }
 
@@ -607,7 +608,7 @@ export async function redeemHoursWallet(input:{walletId:string;setId:string;date
   return {error:field==="startTime"?"اختار وقتًا صحيحًا بصيغة الساعة والدقيقة":field==="date"?"اختار تاريخًا صحيحًا":field==="hours"?"مدة الجلسة لازم تكون من ساعة إلى 12 ساعة":"اختار رصيدًا ولوكيشن صالحين"};
  }
  try{return await serializable(tx=>redeemHoursInTransaction(tx,parsed.data,user.id));}
- catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};return {error:"تعذر حفظ الحجز. لم يتم خصم أي ساعات؛ حاول مرة أخرى."};}
+ catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};await recordIncident("booking.wallet",e);return {error:"تعذر حفظ الحجز. لم يتم خصم أي ساعات؛ حاول مرة أخرى."};}
 }
 
 export async function loadBookingPage(page:number,search:string,status:string){
@@ -626,11 +627,11 @@ export async function getBookingManagement(id:string){
 }
 export async function editBooking(input:unknown){
  const user=await requirePermission("canBookings");const v=editBookingInput.safeParse(input);if(!v.success)return {error:"راجع الموعد والمدة واكتب سبب التعديل"};
- try{return await serializable(tx=>editBookingInTransaction(tx,v.data,user));}catch(e){if(isCapacityConflict(e))return {error:"الموعد الجديد محجوز، الحجز القديم كما هو"};return {error:"تعذر التعديل، الحجز والرصيد كما هما"};}
+ try{return await serializable(tx=>editBookingInTransaction(tx,v.data,user));}catch(e){if(isCapacityConflict(e))return {error:"الموعد الجديد محجوز، الحجز القديم كما هو"};await recordIncident("booking.edit",e);return {error:"تعذر التعديل، الحجز والرصيد كما هما"};}
 }
 export async function cancelManagedBooking(input:unknown){
  const user=await requirePermission("canBookings");const v=cancelBookingInput.safeParse(input);if(!v.success)return {error:"اكتب سبب الإلغاء"};
- try{return await serializable(tx=>cancelBookingInTransaction(tx,v.data,user));}catch{return {error:"تعذر الإلغاء، الحجز والرصيد كما هما"};}
+ try{return await serializable(tx=>cancelBookingInTransaction(tx,v.data,user));}catch(e){await recordIncident("booking.cancel",e);return {error:"تعذر الإلغاء، الحجز والرصيد كما هما"};}
 }
 export async function getCancellationPolicy(){
  const user=await getCurrentUser();if(!user?.isOwner)throw new Error("Not authorized");return (await prisma.depositPolicy.findUniqueOrThrow({where:{id:"main"},select:{cancellationHours:true}})).cancellationHours;
@@ -647,7 +648,7 @@ export async function recordBookingPayment(input:unknown){
  const user=await requirePermission("canBookings");
  if(!user.isOwner)return {error:"صاحب الحساب فقط"};
  const parsed=paymentInput.safeParse(input);if(!parsed.success)return {error:"راجع المبلغ والسبب وتأكيد العملية"};
- try{return await serializable(tx=>recordPaymentInTransaction(tx,parsed.data,user));}catch{return {error:"تعذر تسجيل العملية. راجع السجل قبل إعادة المحاولة"};}
+ try{return await serializable(tx=>recordPaymentInTransaction(tx,parsed.data,user));}catch(e){await recordIncident("booking.payment",e);return {error:"تعذر تسجيل العملية. راجع السجل قبل إعادة المحاولة"};}
 }
 
 export async function studioAgenda(start:string,phone="",span=7){

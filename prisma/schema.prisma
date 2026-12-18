@@ -434,3 +434,13 @@ model StudioEvent {
   created DateTime @default(now())
   @@id([visit,event])
 }
+
+model StudioIncident {
+  hour DateTime
+  operation String
+  code String
+  hits Int @default(1)
+  lastSeen DateTime @default(now())
+  @@id([hour,operation,code])
+  @@index([lastSeen])
+}

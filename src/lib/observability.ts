@@ -8,5 +8,6 @@ export function operationalEvent(operation:string,outcome:"ok"|"rejected"|"error
 }
 export function safeFailureCode(error:unknown){
  if(error instanceof Prisma.PrismaClientKnownRequestError&&/^P\d{4}$/.test(error.code))return error.code;
+ if(error instanceof Prisma.PrismaClientInitializationError&&/^P\d{4}$/.test(error.errorCode??""))return error.errorCode!;
  return "unexpected";
 }
