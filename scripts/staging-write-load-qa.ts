@@ -39,13 +39,13 @@ export async function runStagingWriteLoadQA(){
    return {outcome,ms:Math.round(performance.now()-t)};
   }));
   const count=await prisma.booking.count({where:{customerName:marker,date:new Date(dates[j])}});
-  assert.equal(count,1);
+  assert.equal(count,n);
   const times=results.map(r=>r.ms).sort((a,b)=>a-b);
   const technicalErrors=results.filter(r=>r.outcome==="technical_error").length;
   console.log("STAGING WRITE LOAD QA:",JSON.stringify({requests:n,persisted:count,accepted:results.filter(r=>r.outcome==="accepted").length,rejected:results.filter(r=>r.outcome==="rejected").length,technicalErrors,p95Ms:times[Math.ceil(n*.95)-1],maxMs:times[n-1],wallMs:Math.round(performance.now()-wall)}));
   assert.equal(technicalErrors,0,"Unexpected errors during concurrent booking requests");
-  assert.equal(results.filter(r=>r.outcome==="accepted").length,1);
-  assert.equal(results.filter(r=>r.outcome==="rejected").length,n-1);
+  assert.equal(results.filter(r=>r.outcome==="accepted").length,n);
+  assert.equal(results.filter(r=>r.outcome==="rejected").length,0);
  }
  }finally{
  try{

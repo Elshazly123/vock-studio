@@ -219,3 +219,22 @@
 .vock-rail-instagram .vock-card-row{grid-auto-columns:min(100%,340px);}
 .vock-instagram-card{min-width:0;overflow:hidden;border:1px solid #292524;border-radius:8px;min-height:120px;}
 .vock-instagram-card .instagram-media{min-width:0!important;max-width:100%!important;}
+
+.studio-stage{position:relative;isolation:isolate;overflow:hidden;background:#1e1510;display:grid;align-items:center;min-height:clamp(430px,60svh,670px)}
+.studio-stage:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#100b08ef,rgba(25,13,5,.55) 52%,#180f071a);pointer-events:none}
+[dir=rtl] .studio-stage:after{transform:scaleX(-1)}
+.stage-copy{width:min(100%,64rem);margin:auto;padding:4rem 1.25rem;z-index:1;pointer-events:none}
+.stage-copy a{pointer-events:auto}
+.stage-copy h1{line-height:1.22}
+.stage-frame{position:absolute;inset:0;opacity:0}
+.stage-frame:first-child{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+.stage-cycle{animation:studio-shift 18s ease-in-out infinite}
+@keyframes studio-shift{0%{opacity:0;transform:scale(1)}8%,34%{opacity:1}43%,100%{opacity:0;transform:scale(1.055)}}
+.stage-cycle:first-child{background:#21150c;animation-name:studio-base}
+@keyframes studio-base{0%,100%{opacity:1;transform:scale(1)}42%,80%{opacity:1;transform:scale(1.05)}}
+}
+@media(max-width:640px){.studio-stage:after{background:linear-gradient(0deg,#0f0804f5,#1a0e0688 78%,#120a0430)}.stage-copy{align-self:end;padding-bottom:3rem}}
+body:has(.analytics-prompt) a[title="راسلنا على واتساب"],body:has(.analytics-prompt) .mobile-booking{display:none}
+body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-inset-bottom))!important}
+.studio-stage .btn-primary{background:#d97832;color:#160d06}

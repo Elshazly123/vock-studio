@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import {analyticsVisitId} from "@/lib/conversion-client";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
 import { createBooking, getAvailableSlots, joinWaitlist, validateBookingCoupon, type SlotStatus } from "@/lib/booking-actions";
-import { cancellationPolicy, hoursLabel, formatEGP, depositFor, isHoursPackage, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
+import {clock} from "@/lib/package-choice";
+import { localizeCategory, cancellationPolicy, hoursLabel, formatEGP, depositFor, isHoursPackage, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
 type Step = 1 | 2 | 3;
@@ -43,12 +44,12 @@ export default function BookingWizard({
     return {
       categoryId: cat.id,
       categoryKey: cat.key,
-      categoryLabel: cat.label,
+      categoryLabel: localizeCategory(cat,locale).label,
       hours: tier.hours,
       price: tier.price,
       original: tier.original,
       deposit: depositFor(tier.price,cat.key,depositPolicy),
-      name: cat.label + " · " + tier.hours + " " + hoursLabel(tier.hours, locale),
+      name: localizeCategory(cat,locale).label + " · " + tier.hours + " " + hoursLabel(tier.hours, locale),
     };
   })();
 
@@ -232,9 +233,10 @@ export default function BookingWizard({
 
           <p className="mb-2 mt-5 text-sm text-neutral-400">{s.available_times}</p>
           <p className="mb-3 text-xs text-neutral-400">{locale === "ar" ? "لخصوصيتك، الاستوديو بيستقبل حجز واحد فقط في نفس الفترة، حتى لو اللوكيشن مختلف." : "For your privacy, the entire studio accepts only one booking at a time, regardless of the selected set."}</p>
+          <p className="my-3 text-sm text-orange-200">{s.package_label} · {formatEGP(pkg.price,locale)} · {s.deposit_label} {formatEGP(pkg.deposit,locale)}</p>
           {loadingSlots ? (
             <p className="text-sm text-neutral-500">{s.loading_times}</p>
-          ) : availableSlots.every((slot) => !slot.available) ? (
+          ) : !availableSlots.length ? <p role="alert">{locale==="ar"?"تعذر عرض المواعيد، جرّب يوم تاني أو حدّث الصفحة.":"No schedule available. Change the date or refresh."}</p> : availableSlots.every((slot) => !slot.available) ? (
             <div>
               <p className="text-sm text-red-400">{s.no_times}</p>
               {waitlistSent ? (
@@ -278,11 +280,12 @@ export default function BookingWizard({
                       : "border-neutral-800 text-neutral-100 hover:border-neutral-600")
                   }
                 >
-                  {slot.time}
+                  {clock(slot.time,locale==="ar")}
                 </button>
               ))}
             </div>
           )}
+          {time&&<p role="status" className="my-3 text-sm">{locale==="ar"?"من ":"From "}{clock(time,locale==="ar")}{locale==="ar"?" لحد ":" to "}{clock(time,locale==="ar",pkg.hours)}</p>}
           {!loadingSlots && availableSlots.some((slot) => !slot.available) && (
             <p className="mt-2 font-mono text-[10px] text-neutral-600">{s.booked_times_note}</p>
           )}
@@ -301,7 +304,7 @@ export default function BookingWizard({
         <div>
           <div className="card-frame mb-5 space-y-1 p-4 text-sm text-neutral-300">
             <p><span className="text-neutral-500">{s.package_label}: </span>{pkg.name}</p>
-            <p><span className="text-neutral-500">{s.time_label}: </span>{date} — {time}</p>
+            <p><span className="text-neutral-500">{s.time_label}: </span>{date} — {time&&clock(time,locale==="ar")} → {time&&clock(time,locale==="ar",pkg.hours)}</p>
             {couponApplied ? (
               <>
                 <p><span className="text-neutral-500">{locale === "ar" ? "السعر بعد الخصم" : "Discounted price"}: </span><span className="text-orange-500">{formatEGP(couponApplied.finalPrice, locale)}</span></p>
@@ -366,6 +369,7 @@ export default function BookingWizard({
             <span>{cancellationPolicy(locale,cancellationHours)}</span>
           </label>
 
+          {pkg&&<div className="my-4 rounded border border-orange-900 p-4 text-sm leading-7"><p>{locale==="ar"?"المتبقي بعد العربون":"Balance after deposit"} · {formatEGP((couponApplied?.finalPrice??pkg.price)-(couponApplied?.depositAmount??pkg.deposit),locale)}</p>{s.step3_b}</div>}
           {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
 
           <button

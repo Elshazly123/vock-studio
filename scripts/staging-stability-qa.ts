@@ -37,8 +37,13 @@ export async function runStagingStabilityQA() {
  const raceInputs=Array.from({length:10},(_,i)=>input(i,day(0)));
  const race=await Promise.all(raceInputs.map(attempt));
  const winner=await prisma.booking.findMany({where:{customerName:marker,date:new Date(day(0))}});
- assert.equal(winner.length,1);
- assert.equal(race.filter(x=>"error" in x).length,9);
+ assert.equal(winner.length,10);
+ assert((await getAvailableSlots(sets[0].id,day(0),1)).find(s=>s.time==="12:00")?.available);
+ await prisma.booking.update({where:{id:winner[0].id},data:{status:"confirmed"}});
+ const after=await getAvailableSlots(sets[1].id,day(0),1);
+ assert.equal(after.find(s=>s.time==="13:00")?.available,false);
+ assert.equal(after.find(s=>s.time==="14:00")?.available,true);
+ assert.equal(race.filter(x=>"error" in x).length,0);
  const separate=Array.from({length:6},(_,i)=>input(i,day(i+1)));
  await Promise.all(separate.map(attempt));
  assert.equal(await prisma.booking.count({where:{customerName:marker,date:{gte:new Date(day(1)),lte:new Date(day(6))}}}),6);
@@ -50,7 +55,7 @@ export async function runStagingStabilityQA() {
  const available=await Promise.all(Array.from({length:12},(_,i)=>getAvailableSlots(sets[i%2].id,day(0),1)));
  assert(available.every(slots=>slots.find(s=>s.time==="12:00")?.available===false));
  const sorted=elapsed.slice().sort((a,b)=>a-b);
- console.log("STAGING STABILITY QA:",JSON.stringify({sameSlotRequests:10,accepted:1,rejected:9,distinctSlots:6,duplicateRequests:3,duplicateRows:1,changedReplayRejected:true,availabilityReads:12,medianMs:sorted[Math.floor(sorted.length/2)],maxMs:sorted[sorted.length-1]}));
+ console.log("STAGING STABILITY QA:",JSON.stringify({sameSlotRequests:10,accepted:10,rejected:0,confirmed:1,distinctSlots:6,duplicateRequests:3,duplicateRows:1,changedReplayRejected:true,availabilityReads:12,medianMs:sorted[Math.floor(sorted.length/2)],maxMs:sorted[sorted.length-1]}));
  } finally {
  try {
  await prisma.booking.deleteMany({where:{customerName:marker,customerEmail:{endsWith:"@example.invalid"}}});

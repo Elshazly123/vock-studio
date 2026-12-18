@@ -31,7 +31,7 @@ export default async function PricingPage() {
       <p className="mt-2 max-w-xl text-sm text-neutral-400">{s.pricing_page_sub}</p>
 
       <div className="mt-8">
-        <PricingBrowser categories={categories} depositPolicy={await getDepositPolicy()} locale={locale} />
+        <div id="prices" className="scroll-mt-24"><PricingBrowser categories={categories} depositPolicy={await getDepositPolicy()} locale={locale} /></div>
       </div>
 
       <div className="mt-10 text-center">

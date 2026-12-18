@@ -4,13 +4,13 @@ import Link from "next/link";
 import { localizeSet, type SetSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
-export default function SetCard({ s, index, big, locale }: { s: SetSummary; index: number; big?: boolean; locale: Locale }) {
+export default function SetCard({ s, index, big, locale, choice }: { choice?:string; s: SetSummary; index: number; big?: boolean; locale: Locale }) {
   const l = localizeSet(s, locale);
   const strings = t(locale);
 
   return (
     <Link
-      href={`/sets/${s.slug}`}
+      href={choice?`/book/${s.slug}${choice}`:`/sets/${s.slug}`}
       className={
         "group relative block w-full overflow-hidden rounded-sm border border-neutral-800 bg-neutral-900 transition-colors hover:border-orange-500 " +
         "aspect-[16/10]"

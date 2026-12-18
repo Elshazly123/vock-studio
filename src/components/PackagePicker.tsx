@@ -29,7 +29,7 @@ export default function PackagePicker({
   locale: Locale;
 }) {
   const s = t(locale);
-  const [activeCat, setActiveCat] = useState(categories[0]?.id);
+  const [activeCat, setActiveCat] = useState(categories.find(c=>c.tiers.some(t=>selectedId===c.id+"-"+t.hours))?.id??categories[0]?.id);
   const category = categories.find((c) => c.id === activeCat) ?? categories[0];
 
   if (!category) return <p className="text-sm text-neutral-500">{locale === "ar" ? "مفيش باقات متاحة دلوقتي." : "No packages available right now."}</p>;
@@ -82,7 +82,7 @@ export default function PackagePicker({
             >
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <h3 className="font-semibold text-neutral-50">
-                  {tier.hours} {hoursLabel(tier.hours, locale)}
+                  {locale==="ar"&&tier.hours===2?"ساعتين":tier.hours+" "+hoursLabel(tier.hours, locale)}
                 </h3>
                 <span className="rounded-sm bg-orange-600/20 px-1.5 py-0.5 font-mono text-[10px] text-orange-400">
                   {locale === "ar"

@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PortfolioPage({ searchParams }: { searchParams: Promise<{ category?: string | string[] }> }) {
   const [locale, categories, settings, query] = await Promise.all([
     getLocale(),
-    prisma.portfolioCategory.findMany({ select: portfolioCategorySelect, orderBy: [{ position: "asc" }, { id: "asc" }] }),
+    prisma.portfolioCategory.findMany({ where:{projects:{some:publicPortfolioWhere()}}, select: portfolioCategorySelect, orderBy: [{ position: "asc" }, { id: "asc" }] }),
     getContactSettings(),
     searchParams,
   ]);

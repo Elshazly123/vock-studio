@@ -33,7 +33,7 @@ export async function runStagingCapacityRace() {
       await gate;
       if (ready !== 2 || connections[0].pid === connections[1].pid) throw new Error("Independent simultaneous connections not established");
       await tx.$executeRaw`INSERT INTO public."Booking"(id,"setId","categoryId","tierHours","customerName","customerPhone","customerEmail",date,"startTime",price,"depositAmount",status,"updatedAt")
-       VALUES (${ids[i]},${sets[i].id},${cat.id},2,'QA CAPACITY RACE','01000000000','qa@example.invalid',${date},'12:00',0,0,'pending_deposit',CURRENT_TIMESTAMP)`;
+       VALUES (${ids[i]},${sets[i].id},${cat.id},2,'QA CAPACITY RACE','01000000000','qa@example.invalid',${date},'12:00',0,0,'confirmed',CURRENT_TIMESTAMP)`;
       await tx.$queryRaw`SELECT 1 AS held FROM pg_sleep(2)`;
       return true;
     },{maxWait:15000,timeout:25000,isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted})));

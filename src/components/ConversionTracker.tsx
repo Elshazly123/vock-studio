@@ -17,7 +17,7 @@ export default function ConversionTracker({locale}:{locale:Locale}){
   void fetch("/api/conversions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:visit.id,source:visit.source,event}),credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok&&(await r.json()).ok)markConversionEvent(visit.id,event)}).catch(()=>{});
  },[choice,path]);
  if(choice!==null||!conversionEvent(path))return null;
- return <aside aria-label={ar?"تفضيلات التحليلات":"Analytics preferences"} className="fixed bottom-3 start-3 end-3 z-40 max-w-md rounded-lg border border-neutral-700 bg-neutral-950 p-4 text-sm text-neutral-200 shadow-xl sm:end-auto">
+ return <aside aria-label={ar?"تفضيلات التحليلات":"Analytics preferences"} className="analytics-prompt fixed bottom-3 start-3 end-3 z-40 max-w-md rounded-lg border border-neutral-700 bg-neutral-950 p-4 text-sm text-neutral-200 shadow-xl sm:end-auto">
   <p>{ar?"تسمح لنا بقياس الزيارات والحجوزات لتحسين الموقع؟ اختياري، بدون أدوات إعلانات خارجية.":"Allow optional visit and booking measurement to improve our website? No external advertising trackers."}</p>
   <div className="mt-3 flex flex-wrap items-center gap-2">
    <button type="button" className="btn-primary !px-3 !py-2" onClick={()=>chooseAnalytics(true)}>{ar?"السماح بالتحليلات":"Allow analytics"}</button>

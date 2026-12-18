@@ -61,7 +61,7 @@ export default async function SetDetailPage({ params }: { params: Promise<{ slug
         </div>
       </div>
 
-      <h2 className="mb-5 mt-12 font-black tracking-tight text-xl text-neutral-50">{s.packages_title}</h2>
+      <h2 id="packages" className="scroll-mt-28 mb-5 mt-12 font-black tracking-tight text-xl text-neutral-50">{s.packages_title}</h2>
       <BookFromSetPackages setSlug={set.slug} categories={categories} depositPolicy={await getDepositPolicy()} locale={locale} />
     </section>
   );

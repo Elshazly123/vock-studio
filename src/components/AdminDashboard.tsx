@@ -53,6 +53,7 @@ const ConversionDashboard=dynamic(()=>import("./ConversionDashboard"));
 const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
 
 type BookingRow = {
+  conflict?: string;
   id: string;
   customerName: string;
   customerPhone: string;
@@ -367,7 +368,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
                       <span className="text-xs text-neutral-600">—</span>
                     )}
                   </td>
-                  <td className={"py-2 pr-2 " + st.cls}>{st.label}</td>
+                  <td className={"py-2 pr-2 " + st.cls}>{st.label}{b.conflict&&<strong className="mt-1 block max-w-44 whitespace-normal text-xs text-amber-300">{b.conflict==="confirmed"?"تعارض مع حجز مؤكد أو ساعة التجهيز":b.conflict==="review"?"طلب متعارض قيد المراجعة. راجع التحويلات قبل التأكيد":"طلب تاني على نفس الفترة أو ساعة التجهيز"}</strong>}</td>
                   <td className="py-2 pr-2">
                     <div className="flex gap-2">
                       {["pending_deposit","pending_verification"].includes(b.status) && (
