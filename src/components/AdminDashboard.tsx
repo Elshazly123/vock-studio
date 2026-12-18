@@ -1,5 +1,6 @@
 "use client";
 
+import { memberError, passwordHint } from "../lib/team-validation";
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import DepositPolicyPanel from "./DepositPolicyPanel";
@@ -206,7 +207,7 @@ export default function AdminDashboard({
       {tab === "pricing" && <PricingTab categories={initialCategories} depositPolicy={initialDepositPolicy} />}
       {tab === "deposit" && (user.isOwner || user.canPricing) && <><DepositPolicyPanel policy={initialDepositPolicy} locale={locale} />{user.isOwner&&<CancellationPolicyPanel/>}</>}
       {tab === "coupons" && <CouponsTab />}
-      {tab === "team" && <TeamTab team={initialTeam} />}
+      {tab === "team" && <TeamTab team={initialTeam} actor={user} />}
       {tab === "conversions" && user.isOwner && <ConversionDashboard locale={locale}/>}
       {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
       {tab === "settings" && user.canSettings && <DeferredSettingsTab locale={locale} />}
@@ -872,7 +873,7 @@ function TierEditor({
   );
 }
 
-const PERMISSION_LABELS: Record<string, string> = {
+const PERMISSION_LABELS = {
   canBookings: "متابعة الحجوزات",
   canSets: "تعديل السيتات والصور",
   canPricing: "تعديل الأسعار",
@@ -882,13 +883,19 @@ const PERMISSION_LABELS: Record<string, string> = {
   canQuotations: "إنشاء عروض الأسعار",
 };
 
-function TeamTab({ team }: { team: TeamRow[] }) {
+function TeamTab({ team, actor }: { team: TeamRow[]; actor: SessionPayload }) {
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [changeError,setChangeError]=useState("");
+  const editable=(m:TeamRow)=>!m.isOwner && m.id!==actor.id &&
+    (actor.isOwner || !(Object.keys(PERMISSION_LABELS) as (keyof typeof PERMISSION_LABELS)[]).some(k=>m[k] && !actor[k]));
   const router = useRouter();
   const [newMember, setNewMember] = useState({
     name: "",
     username: "",
     password: "",
-    canBookings: true,
+    canBookings: actor.canBookings,
     canSets: false,
     canPricing: false,
     canTeam: false,
@@ -898,26 +905,41 @@ function TeamTab({ team }: { team: TeamRow[] }) {
   });
 
   async function handleToggle(id: string, key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio" | "canQuotations", value: boolean) {
-    await toggleTeamPermission(id, key, value);
-    router.refresh();
+    setChangeError(""); setBusy(true);
+    try { await toggleTeamPermission(id,key,value); router.refresh(); }
+    catch { setChangeError("تعذر تعديل الصلاحية. راجع صلاحياتك وحدّث الصفحة"); }
+    finally { setBusy(false); }
   }
 
   async function handleRemove(id: string) {
-    await removeTeamMember(id);
-    router.refresh();
+    if (!window.confirm("تأكيد حذف الحساب من الفريق؟")) return;
+    setChangeError(""); setBusy(true);
+    try { await removeTeamMember(id); router.refresh(); }
+    catch { setChangeError("تعذر حذف الحساب. راجع صلاحياتك وحدّث الصفحة"); }
+    finally { setBusy(false); }
   }
 
   async function handleAdd() {
-    if (!newMember.name || !newMember.username || !newMember.password) return;
-    await addTeamMember(newMember);
-    setNewMember({ name: "", username: "", password: "", canBookings: true, canSets: false, canPricing: false, canTeam: false, canSettings: false, canPortfolio: false, canQuotations: false });
+    if (busy) return;
+    setNotice(""); setError("");
+    const problem=memberError(newMember);
+    if (problem) { setError(problem); return; }
+    setBusy(true);
+    try {
+    const result=await addTeamMember(newMember);
+    if ("error" in result) { setError(result.error); return; }
+    setNotice("تمت إضافة " + newMember.name.trim() + " بنجاح");
+    setNewMember({ name: "", username: "", password: "", canBookings: actor.canBookings, canSets: false, canPricing: false, canTeam: false, canSettings: false, canPortfolio: false, canQuotations: false });
     router.refresh();
+    } catch { setError("تعذر تأكيد الحفظ. راجع قائمة الفريق قبل إعادة المحاولة"); }
+    finally { setBusy(false); }
   }
 
   return (
     <div>
       <h2 className="mb-4 font-black tracking-tight text-xl text-neutral-50">الفريق والصلاحيات</h2>
 
+      {changeError && <p role="alert" className="mb-3 text-red-400">{changeError}</p>}
       <div className="space-y-3">
         {team.map((m) => (
           <div key={m.id} className="rounded-sm border border-neutral-800 bg-neutral-900 p-4">
@@ -926,8 +948,8 @@ function TeamTab({ team }: { team: TeamRow[] }) {
                 <p className="font-semibold text-neutral-50">{m.name} {m.isOwner && <span className="text-xs text-orange-500">(أساسي)</span>}</p>
                 <p dir="ltr" className="font-mono text-xs text-neutral-500">{m.username}</p>
               </div>
-              {!m.isOwner && (
-                <button onClick={() => handleRemove(m.id)} className="text-xs text-neutral-500 hover:text-red-400">
+              {editable(m) && (
+                <button disabled={busy} onClick={() => handleRemove(m.id)} className="text-xs text-neutral-500 hover:text-red-400">
                   حذف ✕
                 </button>
               )}
@@ -938,7 +960,7 @@ function TeamTab({ team }: { team: TeamRow[] }) {
                   <input
                     type="checkbox"
                     checked={m[key]}
-                    disabled={m.isOwner}
+                    disabled={busy || !editable(m) || (!actor.isOwner && !actor[key])}
                     onChange={(e) => handleToggle(m.id, key, e.target.checked)}
                   />
                   {PERMISSION_LABELS[key]}
@@ -949,18 +971,20 @@ function TeamTab({ team }: { team: TeamRow[] }) {
         ))}
       </div>
 
-      <div className="mt-8 rounded-sm border border-dashed border-neutral-700 p-4">
+      <fieldset disabled={busy} className="mt-8 min-w-0 rounded-sm border border-dashed border-neutral-700 p-4">
         <p className="mb-3 font-semibold text-neutral-50">إضافة مدير/موديريتور جديد</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <input placeholder="الاسم" value={newMember.name} onChange={(e) => setNewMember({ ...newMember, name: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
           <input placeholder="اسم المستخدم" dir="ltr" value={newMember.username} onChange={(e) => setNewMember({ ...newMember, username: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
-          <input type="password" autoComplete="new-password" placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
+          <input aria-describedby="password-hint" type="password" autoComplete="new-password" placeholder="كلمة السر" dir="ltr" value={newMember.password} onChange={(e) => setNewMember({ ...newMember, password: e.target.value })} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         </div>
+        <p id="password-hint" className="mt-2 text-xs text-neutral-300">{passwordHint}</p>
         <div className="mt-3 flex flex-wrap gap-3">
           {(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio", "canQuotations"] as const).map((key) => (
             <label key={key} className="flex items-center gap-2 text-xs text-neutral-300">
               <input
                 type="checkbox"
+                disabled={!actor.isOwner && !actor[key]}
                 checked={newMember[key]}
                 onChange={(e) => setNewMember({ ...newMember, [key]: e.target.checked })}
               />
@@ -969,9 +993,11 @@ function TeamTab({ team }: { team: TeamRow[] }) {
           ))}
         </div>
         <button onClick={handleAdd} className="mt-4 rounded-sm bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500">
-          إضافة العضو
+          {busy ? "جاري الحفظ…" : "إضافة العضو"}
         </button>
-      </div>
+        {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+        {notice && <p role="status" className="mt-3 text-sm text-green-400">{notice}</p>}
+      </fieldset>
     </div>
   );
 }
@@ -1475,7 +1501,7 @@ function ManualBookingForm({
     setSaving(true);
     setError("");
     try {
-      await createBookingAdmin({
+      const result=await createBookingAdmin({
         setId,
         categoryId,
         tierHours,
@@ -1486,6 +1512,7 @@ function ManualBookingForm({
         startTime,
         notes: notes || undefined,
       });
+      if ("error" in result) { setError(result.error); return; }
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "حصل خطأ");
@@ -1496,7 +1523,7 @@ function ManualBookingForm({
 
   return (
     <div className="my-4 rounded-sm border border-dashed border-orange-500/50 bg-neutral-900 p-4">
-      <p className="mb-3 font-semibold text-neutral-50">تسجيل حجز يدوي (بيتحط مؤكد على طول)</p>
+      <p className="mb-3 font-semibold text-neutral-50">تسجيل حجز يدوي (مؤكد فورًا) — بنسيب ساعة تجهيز بين الحجوزات بدون تكلفة</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <select value={setId} onChange={(e) => setSetId(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100">
           {sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

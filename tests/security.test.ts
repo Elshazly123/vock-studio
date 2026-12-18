@@ -1,9 +1,10 @@
+import { memberError } from "../src/lib/team-validation";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
 import { signAccess, verifyAccess } from "../src/lib/auth";
-import { activeBookings, bookingConflict, day, overlaps, overlapsBlockedDay, isFutureBookingSlot } from "../src/lib/booking-rules";
+import { activeBookings, bookingConflict, day, conflictsWithTurnover, stillHeld, overlaps, overlapsBlockedDay, isFutureBookingSlot } from "../src/lib/booking-rules";
 import type { Prisma } from "@prisma/client";
 import { csvCell } from "../src/lib/csv";
 import { normalizeReceipt } from "../src/lib/receipt";
@@ -58,7 +59,7 @@ test("calendar validation and overlaps preserve adjacent and overnight slots", (
   assert(!overlapsBlockedDay("22:00", 2, { today: false, tomorrow: true }));
 });
 
-test("studio-wide availability and conflict checks include other sets and preserve adjacent slots", async () => {
+test("studio-wide availability and conflict checks include other sets and reserve an hour between slots", async () => {
   const existing = { id: "booking-a", setId: "white", date: new Date("2027-01-02T00:00:00Z"), startTime: "12:00", tierHours: 2 };
   const queries: unknown[] = [];
   const tx = {
@@ -71,7 +72,11 @@ test("studio-wide availability and conflict checks include other sets and preser
   assert.equal((await activeBookings(tx, "2027-01-02")).length, 1);
   assert(await bookingConflict(tx, "green", "2027-01-02", "12:00", 1));
   assert(await bookingConflict(tx, "green", "2027-01-02", "11:00", 2));
-  assert.equal(await bookingConflict(tx, "green", "2027-01-02", "14:00", 1), null);
+  assert(await bookingConflict(tx, "green", "2027-01-02", "14:00", 1));
+  assert(await bookingConflict(tx, "green", "2027-01-02", "11:00", 1));
+  assert.equal(await bookingConflict(tx, "green", "2027-01-02", "15:00", 1), null);
+  assert.equal(await bookingConflict(tx, "green", "2027-01-02", "14:00", 1, "legacy", true), null);
+  assert(await bookingConflict(tx, "green", "2027-01-02", "13:00", 1, "legacy", true));
   assert.equal(await bookingConflict(tx, "white", "2027-01-02", "12:00", 2, existing.id), null);
   for (const where of queries) assert(!Object.prototype.hasOwnProperty.call(where, "setId"));
 });
@@ -82,4 +87,30 @@ test("customer slots must start in the future in Cairo",()=>{
  assert(isFutureBookingSlot("2026-12-04","13:00",now));
  assert(!isFutureBookingSlot("2026-12-03","22:00",now));
  assert(isFutureBookingSlot("2026-12-05","10:00",now));
+});
+
+test("turnover is symmetric, crosses midnight and expires with the hold",()=>{
+ const other={startTime:"18:00",tierHours:1};
+ assert(conflictsWithTurnover("19:00",1,other));
+ assert(conflictsWithTurnover("19:59",1,other));
+ assert(!conflictsWithTurnover("20:00",1,other));
+ assert(!conflictsWithTurnover("16:00",1,other));
+ assert(conflictsWithTurnover("17:00",1,other));
+ assert(conflictsWithTurnover("00:00",1,{startTime:"23:00",tierHours:1,dayOffset:-1}));
+ assert(!conflictsWithTurnover("01:00",1,{startTime:"23:00",tierHours:1,dayOffset:-1}));
+ assert(conflictsWithTurnover("23:30",24,{startTime:"00:00",tierHours:1,dayOffset:2}));
+ const hold={status:"pending_deposit",createdAt:new Date(0)};
+ assert(stillHeld(hold,7199999));
+ assert(!stillHeld(hold,7200000));
+ assert(!stillHeld({...hold,status:"cancelled"},1));
+});
+
+test("team member validation uses the password byte limit and rejects blank fields",()=>{
+ const input={name:"مدير",username:"manager",password:"a".repeat(12)};
+ assert.equal(memberError(input),"");
+ assert(memberError({...input,password:"a".repeat(11)}));
+ assert(memberError({...input,password:"ع".repeat(37)}));
+ assert.equal(memberError({...input,password:"ع".repeat(36)}),"");
+ assert(memberError({...input,username:"  "}));
+ assert(memberError({...input,name:"  "}));
 });

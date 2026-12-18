@@ -16,7 +16,7 @@ import { normalizeReceipt } from "@/lib/receipt";
 import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit, takeBookingLimits } from "@/lib/public-limits";
 import { operationalEvent, safeFailureCode } from "@/lib/observability";
 import {
-  availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, overlapsBlockedDay, phone,
+  availabilitySnapshot, bookingConflict, stillHeld, couponCode, customerBooking, dateRange, day, conflictsWithTurnover, overlapsBlockedDay, phone,
   recordId, serializable, studioToday, isFutureBookingSlot, isCapacityConflict,
 } from "@/lib/booking-rules";
 
@@ -32,7 +32,7 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
   return DAILY_SLOTS.map((time) => ({
     time,
     available: !overlapsBlockedDay(time, hours, blocked) && isFutureBookingSlot(date,time,now) &&
-      !existing.some((other) => overlaps(time, hours, other)),
+      !existing.some((other) => conflictsWithTurnover(time, hours, other)),
   }));
 }
 
@@ -84,11 +84,11 @@ export async function createBooking(input: BookingInput,conversionVisitId?:strin
   if(!isFutureBookingSlot(date,data.startTime))return {error:"اختار ميعاد لسه ماعداش"};
   const snapshot=await availabilitySnapshot(data.setId,date);
   if(!snapshot.active)return {error:"اللوكيشن غير متاح"};
-  if(overlapsBlockedDay(data.startTime,data.tierHours,snapshot.blocked)||snapshot.existing.some(other=>overlaps(data.startTime,data.tierHours,other))){
+  if(overlapsBlockedDay(data.startTime,data.tierHours,snapshot.blocked)||snapshot.existing.some(other=>conflictsWithTurnover(data.startTime,data.tierHours,other))){
     const previous=await replay(prisma);
     if(previous){if("bookingId" in previous)await grantBookingAccess(previous.bookingId);return previous;}
     operationalEvent("booking.create","rejected",started,"occupied");
-    return {error:"الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني"};
+    return {error:"الموعد غير متاح. بنسيب ساعة تجهيز بين الحجوزات، اختار موعد تاني"};
   }
   const result = await serializable(async (tx) => {
     const previous=await replay(tx);
@@ -131,7 +131,7 @@ export async function createBooking(input: BookingInput,conversionVisitId?:strin
   }).catch(async error=>{
     const previous=await replay(prisma);
     if(previous)return previous;
-    if(isCapacityConflict(error))return {error:"الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني"};
+    if(isCapacityConflict(error))return {error:"الموعد غير متاح. بنسيب ساعة تجهيز بين الحجوزات، اختار موعد تاني"};
     operationalEvent("booking.create","error",started,safeFailureCode(error));
     throw error;
   });
@@ -163,7 +163,7 @@ export async function markTransferSent(bookingId: string, paymentProofUrl: strin
     if (booking.status !== "pending_deposit") return { ok: true };
     if(!isFutureBookingSlot(booking.date.toISOString().slice(0,10),booking.startTime))return {error:"موعد الحجز بدأ أو انتهى. تواصل مع الإدارة لمراجعة التحويل."};
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
-      booking.startTime, booking.tierHours, booking.id);
+      booking.startTime, booking.tierHours, booking.id, stillHeld(booking));
     if (conflict) return { error: conflict };
     if (couponHoldExpired(booking) && booking.couponCode) {
       const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);

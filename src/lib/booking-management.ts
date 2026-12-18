@@ -38,7 +38,7 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
   settlement=settlementBalance(quoted.priceCents,(await paymentTotals(tx,b.id)).net);
  }
  if(entry&&v.hours>12)return {error:"جلسة الرصيد حدها 12 ساعة"};
- const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours,b.id);if(conflict)return {error:conflict};
+ const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours,b.id,v.date===isoDay(b.date)&&v.startTime===b.startTime&&v.hours===b.tierHours);if(conflict)return {error:conflict};
  if(entry){
   const w=await tx.hoursWallet.findUniqueOrThrow({where:{id:entry.walletId}});
   if(slotStart(v.date,v.startTime).getTime()+v.hours*3600000>w.expiresAt.getTime())return {error:"الموعد الجديد يتجاوز صلاحية الباقة"};

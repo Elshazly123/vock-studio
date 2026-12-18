@@ -1,5 +1,6 @@
 "use server";
 
+import { memberError } from "./team-validation";
 import { bookingTransitionSelect } from "./read-projections";
 import { getSettings } from "./settings";
 
@@ -10,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { hashPassword, verifyPassword, signAccess, privateCookie, SESSION_COOKIE_NAME, SESSION_TTL } from "@/lib/auth";
 import { getCurrentUser } from "@/lib/session";
-import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
+import { bookingConflict, stillHeld, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
 import { auditAccount } from "@/lib/account-recovery";
 import { normalizeReceipt } from "@/lib/receipt";
 import { storeCatalogImage } from "@/lib/local-catalog";
@@ -95,7 +96,7 @@ export async function confirmBooking(bookingId: string) {
     }
     if (booking.status === "confirmed") return { ok: true };
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
-      booking.startTime, booking.tierHours, booking.id);
+      booking.startTime, booking.tierHours, booking.id, stillHeld(booking));
     if (conflict) return { error: conflict };
     if (couponHoldExpired(booking) && booking.couponCode) {
       const reserved = await reserveCoupon(tx,booking.couponCode,booking.price+booking.discountAmount);
@@ -125,18 +126,20 @@ export async function deleteBooking(bookingId: string) {
 
 export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
   const user=await requirePermission("canBookings");
-  const { date, ...data } = bookingFields.extend({
+  const parsed = bookingFields.extend({
     customerPhone: z.string().trim().min(1).max(30).regex(/^\+?[\d ()-]+$/),
-  }).parse({
+  }).safeParse({
     ...input, customerEmail: input?.customerEmail || "no-email@vockstudio.com",
   });
-  await serializable(async (tx) => {
+  if (!parsed.success) return {error:"راجع بيانات العميل والتاريخ ووقت الحجز والمدة"};
+  const {date,...data}=parsed.data;
+  return serializable(async (tx) => {
     const tier = await tx.pricingTier.findUnique({
       where: { categoryId_hours: { categoryId: data.categoryId, hours: data.tierHours } }, select: { price: true, category: { select: { key: true, isActive:true } } },
     });
-    if (!tier?.category.isActive || isHoursPackage(tier.category.key,data.tierHours) || !await tx.set.findFirst({where:{id:data.setId,isActive:true},select:{id:true}})) throw new Error("الباقة أو اللوكيشن غير متاح");
+    if (!tier?.category.isActive || isHoursPackage(tier.category.key,data.tierHours) || !await tx.set.findFirst({where:{id:data.setId,isActive:true},select:{id:true}})) return {error:"الباقة أو اللوكيشن غير متاح"};
     const conflict = await bookingConflict(tx, data.setId, date, data.startTime, data.tierHours);
-    if (conflict) throw new Error(conflict);
+    if (conflict) return {error:conflict};
     const booking=await tx.booking.create({
       data: {
         ...data, date: dateRange(date).gte, price: tier.price,
@@ -144,6 +147,10 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>) {
       },select:{id:true},
     });
     await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual"}});
+    return {ok:true} as const;
+  }).catch(error=>{
+    if(isCapacityConflict(error))return {error:"الموعد غير متاح، اختار موعد تاني"};
+    throw error;
   });
 }
 
@@ -502,30 +509,33 @@ export async function addTeamMember(input: {
   canPortfolio: boolean;
   canQuotations: boolean;
 }) {
-  const actor = await requirePermission("canTeam");
-  input = credentials.extend({
-    name: z.string().trim().min(1).max(150),
-    password: credentials.shape.password.refine((value) => value.length >= 12),
-    canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(), canSettings: z.boolean(), canPortfolio: z.boolean().default(false), canQuotations: z.boolean().default(false),
-  }).strict().parse(input);
-  if (!actor.isOwner && permission.options.some((key) => input[key] && !actor[key])) {
-    throw new Error("مش مسموحلك تمنح صلاحية مش عندك");
+  const actor = await getCurrentUser();
+  if (!actor?.canTeam) return {error:"راجع صلاحية إدارة الفريق أو سجّل الدخول من جديد"};
+  const parsed = z.object({
+    name:z.string(), username:z.string(), password:z.string(),
+    canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(),
+    canSettings: z.boolean(), canPortfolio: z.boolean().default(false), canQuotations: z.boolean().default(false),
+  }).strict().safeParse(input);
+  if (!parsed.success) return {error:"راجع بيانات العضو والصلاحيات"};
+  const error = memberError(parsed.data);
+  if (error) return {error};
+  const {password,name,username,...grants} = parsed.data;
+  if (!actor.isOwner && permission.options.some(key => grants[key] && !actor[key])) {
+    return {error:"مش مسموحلك تمنح صلاحية مش عندك"};
   }
-  const passwordHash = await hashPassword(input.password);
-  await prisma.teamMember.create({
-    data: {
-      name: input.name,
-      username: input.username,
-      passwordHash,
-      canBookings: input.canBookings,
-      canSets: input.canSets,
-      canPricing: input.canPricing,
-      canTeam: input.canTeam,
-      canSettings: input.canSettings,
-      canPortfolio: input.canPortfolio,
-      canQuotations: input.canQuotations,
-    },
-  });
+  try {
+    await prisma.teamMember.create({
+      data:{ ...grants, name:name.trim(), username:username.trim(), passwordHash:await hashPassword(password) },
+      select:{id:true},
+    });
+    return {ok:true} as const;
+  } catch (cause) {
+    if (cause && typeof cause==="object" && "code" in cause && cause.code==="P2002") {
+      return {error:"اسم المستخدم ده موجود بالفعل. اختار اسم تاني"};
+    }
+    console.error("team.create failed");
+    return {error:"تعذر حفظ الحساب. راجع قائمة الفريق قبل إعادة المحاولة"};
+  }
 }
 
 export async function removeTeamMember(id: string) {

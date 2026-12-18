@@ -71,10 +71,10 @@ export async function activeBookings(tx: Prisma.TransactionClient, value: string
   const { gte, lt } = dateRange(value);
   const rows = await tx.booking.findMany({
     where: {
-      date: { gte: new Date(gte.getTime() - dayMs), lt: new Date(lt.getTime() + dayMs) }, id: except ? { not: except } : undefined,
+      date: { gte: new Date(gte.getTime() - 2 * dayMs), lt: new Date(lt.getTime() + 2 * dayMs) }, id: except ? { not: except } : undefined,
       OR: [
         { status: { in: ["pending_verification", "confirmed"] } },
-        { status: "pending_deposit", createdAt: { gte: new Date(Date.now() - pendingLifetime) } },
+        { status: "pending_deposit", createdAt: { gt: new Date(Date.now() - pendingLifetime) } },
       ],
     },
     select: { startTime: true, tierHours: true, date: true },
@@ -99,18 +99,36 @@ export function overlaps(startTime: string, hours: number, other: { startTime: s
   return start < otherStart + other.tierHours * 60 && otherStart < start + hours * 60;
 }
 
+// Keep raw overlap for overnight maintenance and already-held slots.
+export const turnoverMinutes = 60;
+export function conflictsWithTurnover(startTime: string, hours: number, other: Parameters<typeof overlaps>[2]) {
+  const start = minutes(startTime);
+  const otherStart = minutes(other.startTime) + (other.dayOffset ?? 0) * 1440;
+  return start < otherStart + other.tierHours * 60 + turnoverMinutes &&
+    otherStart < start + hours * 60 + turnoverMinutes;
+}
+
+export function stillHeld(booking: {status:string;createdAt:Date}, now=Date.now()) {
+  return booking.status === "pending_verification" || booking.status === "confirmed" ||
+    (booking.status === "pending_deposit" && booking.createdAt.getTime() + pendingLifetime > now);
+}
+
 export function overlapsBlockedDay(startTime: string, hours: number, blocked: { today: boolean; tomorrow: boolean }) {
   return blocked.today || (blocked.tomorrow && minutes(startTime) + hours * 60 > 1440);
 }
 
 export async function bookingConflict(
-  tx: Prisma.TransactionClient, setId: string, value: string, startTime: string, hours: number, except?: string,
+  tx: Prisma.TransactionClient, setId: string, value: string, startTime: string, hours: number, except?: string, unchangedHold = false,
 ) {
   if (overlapsBlockedDay(startTime, hours, await blockedDays(tx, setId, value))) {
     return "الاستوديو مقفول في اليوم ده، اختار يوم تاني";
   }
-  if ((await activeBookings(tx, value, except)).some((other) => overlaps(startTime, hours, other))) {
+  const existing = await activeBookings(tx, value, except);
+  if (existing.some((other) => overlaps(startTime, hours, other))) {
     return "الاستوديو بالكامل محجوز في الفترة دي، اختار وقت تاني";
+  }
+  if (!(except && unchangedHold) && existing.some(other => conflictsWithTurnover(startTime, hours, other))) {
+    return "لازم نسيب ساعة تجهيز بين كل حجز والتاني في الاستوديو. اختار موعد تاني";
   }
   return null;
 }
@@ -118,7 +136,7 @@ export async function bookingConflict(
 /** Single statement, consistent snapshot for the public read path. Booking writes still recheck inside the transaction. */
 export async function availabilitySnapshot(setId:string,value:string,now=new Date()){
  const {gte,lt}=dateRange(value);
- const previous=new Date(gte.getTime()-dayMs),next=new Date(lt.getTime()+dayMs);
+ const previous=new Date(gte.getTime()-2*dayMs),next=new Date(lt.getTime()+2*dayMs);
  const cutoff=new Date(now.getTime()-pendingLifetime);
  const rows=await prisma.$queryRaw<{kind:string;date:Date|null;startTime:string|null;tierHours:number|null}[]>`
  SELECT 'set'::text AS kind,NULL::timestamp AS date,NULL::text AS "startTime",NULL::integer AS "tierHours"
@@ -126,10 +144,10 @@ export async function availabilitySnapshot(setId:string,value:string,now=new Dat
  UNION ALL
  SELECT 'booking',date,"startTime","tierHours" FROM public."Booking"
  WHERE date>=${previous} AND date<${next}
- AND (status IN ('confirmed','pending_verification') OR (status='pending_deposit' AND "createdAt">=${cutoff}))
+ AND (status IN ('confirmed','pending_verification') OR (status='pending_deposit' AND "createdAt">${cutoff}))
  UNION ALL
  SELECT 'block',date,NULL::text,NULL::integer FROM public."BlockedSlot"
- WHERE date>=${gte} AND date<${next} AND ("setId"=${setId} OR "setId" IS NULL)
+ WHERE date>=${gte} AND date<${new Date(lt.getTime()+dayMs)} AND ("setId"=${setId} OR "setId" IS NULL)
  `;
  const existing=rows.flatMap(row=>row.kind==="booking"&&row.date&&row.startTime!==null&&row.tierHours!==null?
   [{startTime:row.startTime,tierHours:row.tierHours,dayOffset:Math.floor((row.date.getTime()-gte.getTime())/dayMs)}]:[]);
