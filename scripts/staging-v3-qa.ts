@@ -39,7 +39,7 @@ export async function runStagingV3QA(){
   assert("error" in await confirmBookingInTransaction(tx,second.id,actor.id));
   assert(await bookingConflict(tx,sets[1].id,date,"19:00",1));
   assert.equal(await bookingConflict(tx,sets[1].id,date,"20:00",1),null);
-  const guard=await tx.$queryRaw<{n:number}[]>`SELECT count(*)::int n FROM public."BookingCapacityGuard" WHERE "bookingId"=${first.id}`;
+  const guard=await tx.$queryRaw<{n:number}[]>`SELECT count("bookingId")::int n FROM public."BookingCapacityGuard" WHERE "bookingId"=${first.id}`;
   assert.equal(guard[0].n,1);
   checkpoint="financial ledger";
   const version=async(id:string)=>(await tx.booking.findUniqueOrThrow({where:{id}})).updatedAt.toISOString();
