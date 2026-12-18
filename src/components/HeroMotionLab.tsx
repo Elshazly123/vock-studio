@@ -1,0 +1,140 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import {useEffect, useRef, useState} from "react";
+import {gsap} from "gsap";
+import {HERO_LAB_MODES,type HeroLabMode} from "@/lib/hero-lab";
+
+type Frame={src:string;unoptimized:boolean};
+type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string};
+
+const labels={
+ cinematic:{en:"Cinematic reveal",ar:"كشف سينمائي"},
+ layers:{en:"Living collage",ar:"كولاج حي"},
+ editorial:{en:"Editorial studio",ar:"عرض تحريري"},
+};
+
+export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta}:Props){
+ const stage=useRef<HTMLDivElement>(null);
+ const timeline=useRef<gsap.core.Timeline|null>(null);
+ const [mode,setMode]=useState<HeroLabMode>("cinematic");
+ const [systemAllowed,setSystemAllowed]=useState(false);
+ const [choice,setChoice]=useState<"system"|"on"|"off">("system");
+ const [visible,setVisible]=useState(false);
+ const [inView,setInView]=useState(false);
+ const [loaded,setLoaded]=useState<Set<string>>(new Set());
+ const [failed,setFailed]=useState<Set<string>>(new Set());
+ const enabled=choice==="on"||(choice==="system"&&systemAllowed);
+ const usable=frames.filter(frame=>!failed.has(frame.src));
+ const shots=usable.slice(0,mode==="layers"?4:3);
+ const inset=usable[Math.min(3,usable.length-1)];
+ const ready=shots.length>=2&&shots.every(frame=>loaded.has(frame.src))&&(mode!=="editorial"||!inset||loaded.has(inset.src));
+ const signature=shots.map(frame=>frame.src).join("|");
+ const running=enabled&&visible&&inView&&ready;
+ const runningRef=useRef(running);runningRef.current=running;
+
+ useEffect(()=>{
+   const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
+   const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
+   const motion=()=>setSystemAllowed(!preference.matches&&!connection?.saveData);
+   const visibility=()=>setVisible(!document.hidden);
+   motion();visibility();
+   preference.addEventListener("change",motion);
+   document.addEventListener("visibilitychange",visibility);
+   const hero=stage.current?.closest("section");
+   const observer=hero&&typeof IntersectionObserver!=="undefined"?new IntersectionObserver(([entry])=>setInView(entry.isIntersecting),{threshold:.12}):null;
+   if(hero&&observer)observer.observe(hero);else setInView(true);
+   return()=>{preference.removeEventListener("change",motion);document.removeEventListener("visibilitychange",visibility);observer?.disconnect()};
+ },[]);
+
+ useEffect(()=>{
+   if(!stage.current||!ready)return;
+   const el=stage.current;
+   const ctx=gsap.context(()=>{
+     const tl=gsap.timeline({paused:true,repeat:-1});
+     timeline.current=tl;
+     if(mode==="layers"){
+       const panels=gsap.utils.toArray<HTMLElement>("[data-lab-tile]",el);
+       const pictures=panels.map(panel=>panel.querySelector("img")).filter(Boolean);
+       gsap.set(panels,{yPercent:0,rotation:0});
+       gsap.set(pictures,{scale:1.08,xPercent:0});
+       tl.to(panels,{yPercent:(i)=>i%2===0?-10:10,rotation:(i)=>i%2===0?-.9:.9,duration:3.25,stagger:.08,ease:"sine.inOut"},0);
+       tl.to(pictures,{scale:1.22,xPercent:(i)=>i%2===0?3:-3,duration:3.25,ease:"sine.inOut"},0);
+       tl.yoyo(true);
+     }else {
+       const scenes=gsap.utils.toArray<HTMLElement>("[data-lab-scene]",el);
+       gsap.set(scenes,{autoAlpha:0,zIndex:0,clipPath:"inset(0 0 0 0)",xPercent:0});
+       gsap.set(scenes[0],{autoAlpha:1,zIndex:1});
+       if(mode==="cinematic"){
+         const pics=scenes.map(scene=>scene.querySelector("img")).filter(Boolean);
+         gsap.set(pics,{scale:1.035,xPercent:0});
+         for(let i=0;i<scenes.length;i++){
+           const current=scenes[i],next=scenes[(i+1)%scenes.length],start=i*4;
+           const img=current.querySelector("img"),nextImg=next.querySelector("img");
+           tl.to(img,{scale:1.15,xPercent:i%2?2:-2,duration:3.65,ease:"sine.inOut"},start);
+           tl.set(nextImg,{scale:1.035,xPercent:0},start+1.9);
+           tl.set(next,{autoAlpha:1,zIndex:2,clipPath:"inset(0 0 0 100%)"},start+1.9);
+           tl.to(next,{clipPath:"inset(0 0 0 0)",duration:1.45,ease:"power3.inOut"},start+1.9);
+           tl.set(current,{autoAlpha:0,zIndex:0},start+3.36);
+           tl.set(next,{zIndex:1},start+3.36);
+         }
+       }else {
+         const insetCard=el.querySelector(".vock-lab-inset");
+         for(let i=0;i<scenes.length;i++){
+           const current=scenes[i],next=scenes[(i+1)%scenes.length],start=i*3.5;
+           tl.set(next,{autoAlpha:1,zIndex:2,xPercent:103},start+.9);
+           tl.to(next,{xPercent:0,duration:1.45,ease:"power3.inOut"},start+.9);
+           tl.to(current,{xPercent:-14,duration:1.45,ease:"power2.inOut"},start+.9);
+           tl.set(current,{autoAlpha:0,zIndex:0,xPercent:0},start+2.36);
+           tl.set(next,{zIndex:1},start+2.36);
+           if(insetCard){
+             tl.to(insetCard,{yPercent:-10,duration:1.75,ease:"sine.inOut"},start);
+             tl.to(insetCard,{yPercent:0,duration:1.75,ease:"sine.inOut"},start+1.75);
+           }
+         }
+       }
+     }
+     if(runningRef.current)tl.play();
+   },el);
+   return()=>{timeline.current?.kill();timeline.current=null;ctx.revert()};
+ },[mode,ready,signature]);
+
+ useEffect(()=>{
+   if(running)timeline.current?.play();
+   else timeline.current?.pause();
+ },[running,mode,ready]);
+
+ const onLoaded=(src:string)=>setLoaded(prev=>prev.has(src)?prev:new Set([...prev,src]));
+ const onFailed=(src:string)=>setFailed(prev=>prev.has(src)?prev:new Set([...prev,src]));
+ const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small} loading={index===0&&!small?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
+ const select=(next:HeroLabMode)=>{setMode(next);setChoice("on")};
+
+ return <div className="vock-hero-lab" data-lab-mode={mode}>
+   <section className="vock-hero vock-lab-hero" data-mode={mode} aria-labelledby="hero-title">
+     <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-images-ready={ready?"yes":"no"} aria-hidden="true">
+       {mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
+         {shots.map((frame,i)=><div key={frame.src} className="vock-lab-scene" data-lab-scene>{photo(frame,i)}</div>)}
+       </div>}
+       {mode==="editorial"&&inset&&<div className="vock-lab-inset">{photo(inset,4,true)}</div>}
+     </div>
+     <div className="vock-intro vock-lab-copy">
+       <p className="vock-hero-eyebrow font-mono">{eyebrow}</p>
+       <h1 id="hero-title">{title1} <span>{title2}</span></h1>
+       <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{description}</p>
+       <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
+     </div>
+   </section>
+   <div className="vock-lab-toolbar">
+     <div className="vock-lab-toolbar-inner">
+       <div className="vock-lab-modes" role="group" aria-label={ar?"اختار تصميم الهيرو":"Choose hero design"}>
+         {HERO_LAB_MODES.map(item=><button key={item} type="button" aria-pressed={mode===item} onClick={()=>select(item)}>{labels[item][ar?"ar":"en"]}</button>)}
+       </div>
+       <button type="button" className="vock-lab-play" data-enabled={enabled?"yes":"no"} onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة الهيرو":"Pause hero motion"):(ar?"تشغيل حركة الهيرو":"Play hero motion")}>
+         <span aria-hidden="true" className={enabled?"vock-motion-pause":"vock-motion-play"}/>{enabled?(ar?"إيقاف الحركة":"Pause motion"):(ar?"تشغيل الحركة":"Play motion")}
+       </button>
+     </div>
+     {enabled&&!ready&&<p role="status" className="vock-lab-status">{shots.length<2?(ar?"تعذر تحميل صور كافية للحركة":"Not enough photos available for motion"):(ar?"جاري تحميل صور الحركة…":"Loading motion images…")}</p>}
+   </div>
+ </div>;
+}
