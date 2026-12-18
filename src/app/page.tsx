@@ -16,7 +16,7 @@ import InstagramFeed from "@/components/InstagramFeed";
 import CinematicHeroMedia from "@/components/CinematicHeroMedia";
 import HomeMotion from "@/components/HomeMotion";
 import HeroMotionLab from "@/components/HeroMotionLab";
-import {heroLabPhotos} from "@/lib/hero-lab";
+import {heroLabPhotos,heroLabCatalogPhotos} from "@/lib/hero-lab";
 
 export const revalidate = 30;
 export async function generateMetadata(){const locale=await getLocale();return publicMetadata("/",locale==="ar"?"استوديو تصوير وبودكاست في مدينة نصر، القاهرة":"Photography & podcast studio in Nasr City, Cairo",locale==="ar"?"احجز سيت تصوير في VOCK Studio بمدينة نصر. شاهد أعمال البودكاست والريلز والتصوير الفوتوغرافي، وراجع الباقات والأسعار والمواعيد.":"Book a VOCK Studio set in Nasr City. Explore podcast, reels and photography projects, compare packages and check availability.",locale);}
@@ -31,7 +31,7 @@ export default async function HomePage() {
   const heroVideo=settings.heroVideoUrl&&/\.(mp4|webm)(\?|$)/i.test(settings.heroVideoUrl)?settings.heroVideoUrl:null;
   const ar=locale==="ar";
   const isPreview=process.env.VERCEL_ENV==="preview";
-  const labPhotos=heroLabPhotos(sets.map(set=>set.images[0]).filter(Boolean),frames);
+  const labPhotos=heroLabPhotos(heroLabCatalogPhotos(sets),frames);
   const heroFrames=(items:string[])=>items.map(src=>({src,unoptimized:publicCatalogUrl(src)||src.startsWith("data:")}));
   const s = t(locale);
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";
