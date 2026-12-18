@@ -1,6 +1,7 @@
 // Explicit projections keep large legacy Base64 columns out of unrelated reads.
 // No database/schema changes; all names correspond to existing Prisma fields.
 export const publicContactSelect = { whatsappNumber: true, address: true, instagramUrl: true, facebookUrl: true, tiktokUrl: true } as const;
+export const homeDisplaySelect = { instagramPosts: true, heroVideoUrl: true } as const;
 export const homeMediaSelect = { instagramPosts: true, heroImages: true, heroVideoUrl: true } as const;
 export const paymentSettingsSelect = { transferNumber: true, address: true } as const;
 export const bookingSetSelect = { id: true, name: true, nameEn: true, isActive: true } as const;

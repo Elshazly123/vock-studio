@@ -9,7 +9,7 @@ import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
 import Link from "next/link";
 import { getPublicCatalog } from "@/lib/public-catalog";
 import { toWhatsappLink } from "@/lib/types";
-import { getHomeSettings } from "@/lib/settings";
+import { getHomeSettings, getFallbackHeroImages } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import BentoGrid from "@/components/BentoGrid";
@@ -26,7 +26,7 @@ export default async function HomePage() {
     prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12})
   ]);
   const frames=["classic-library","beige-lounge","black-office","green-podcast","boho-corner"].map(slug=>sets.find(set=>set.slug===slug)?.images[0]).filter((src):src is string=>!!src);
-  if(!frames.length)frames.push(...settings.heroImages.slice(0,5));
+  if(!frames.length)frames.push(...(await getFallbackHeroImages()).slice(0,5));
   const ar=locale==="ar";
   const s = t(locale);
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";

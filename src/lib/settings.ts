@@ -3,7 +3,7 @@ import { boundedPublicCache } from "./public-cache";
 import { PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG } from "./public-cache-policy";
 import { prisma } from "./prisma";
 import type { SiteSettingsData } from "./types";
-import { publicContactSelect, homeMediaSelect, paymentSettingsSelect, adminSettingsSelect } from "./read-projections";
+import { publicContactSelect, homeDisplaySelect, paymentSettingsSelect, adminSettingsSelect } from "./read-projections";
 
 export type ContactSettings = Pick<SiteSettingsData, keyof typeof publicContactSelect>;
 
@@ -70,11 +70,15 @@ export const getPaymentSettings = cache(async () => {
   return row ?? { transferNumber: DEFAULTS.transferNumber, address: DEFAULTS.address };
 });
 
-// Only the homepage needs hero media. Large or inline legacy data is never persisted in cache.
+// Keep large legacy hero images out of normal homepage reads when set photos are available.
 const getPublicHomeMedia = boundedPublicCache(async () => {
-  const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: homeMediaSelect });
-  return row ? mediaFrom(row) : { instagramPosts: [], heroImages: [], heroVideoUrl: null };
+  const row = await prisma.siteSettings.findUnique({ where: { id: "main" }, select: homeDisplaySelect });
+  return row ? mediaFrom({...row,heroImages:"[]"}) : { instagramPosts: [], heroImages: [], heroVideoUrl: null };
 }, PUBLIC_HOME_MEDIA_TAG);
+export const getFallbackHeroImages = cache(async () => {
+  const row=await prisma.siteSettings.findUnique({where:{id:"main"},select:{heroImages:true}});
+  return safeArray(row?.heroImages??"[]");
+});
 export const getHomeSettings = cache(async () => {
   const [contact, media] = await Promise.all([getContactSettings(), getPublicHomeMedia()]);
   return { ...contact, ...media };
