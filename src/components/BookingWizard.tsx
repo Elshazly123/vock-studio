@@ -58,7 +58,7 @@ export default function BookingWizard({
   const [date, setDate] = useState(todayISO());
   const [time, setTime] = useState<string | null>(null);
   const [availableSlots, setAvailableSlots] = useState<SlotStatus[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [loadingSlots, setLoadingSlots] = useState(true);
   const [agreed, setAgreed] = useState(false);
 
   const [form, setForm] = useState({
@@ -205,7 +205,7 @@ export default function BookingWizard({
           />
           <button
             disabled={!pkg}
-            onClick={() => setStep(2)}
+            onClick={() => {setLoadingSlots(true);setStep(2);}}
             className="btn-primary mt-6 w-full disabled:cursor-not-allowed disabled:opacity-30"
           >
             {s.next_pick_time}

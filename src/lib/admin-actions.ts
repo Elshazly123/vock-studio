@@ -649,3 +649,19 @@ export async function recordBookingPayment(input:unknown){
  const parsed=paymentInput.safeParse(input);if(!parsed.success)return {error:"راجع المبلغ والسبب وتأكيد العملية"};
  try{return await serializable(tx=>recordPaymentInTransaction(tx,parsed.data,user));}catch{return {error:"تعذر تسجيل العملية. راجع السجل قبل إعادة المحاولة"};}
 }
+
+export async function studioAgenda(start:string,phone=""){
+ await requirePermission("canBookings");
+ const gte=dateRange(day.parse(start)).gte;
+ const lt=new Date(gte.getTime()+7*86400000);
+ if(phone&&!/^01[0125]\d{8}$/.test(phone))throw Error("Invalid customer phone");
+ const rows=await prisma.booking.findMany({
+  where:phone?{customerPhone:phone}:{date:{gte,lt},status:{not:"cancelled"}},
+  orderBy:[{date:phone?"desc":"asc"},{startTime:"asc"},{id:"asc"}],
+  take:301,select:{id:true,date:true,startTime:true,tierHours:true,status:true,customerName:true,customerPhone:true,price:true,set:{select:{name:true}},category:{select:{label:true}},financialEntries:{select:{kind:true,amountCents:true}}}
+ });
+ return {truncated:rows.length>300,rows:rows.slice(0,300).map(({financialEntries,date,price,...r})=>{
+  const net=financialEntries.reduce((sum,p)=>sum+(p.kind==="payment"?p.amountCents:p.kind==="refund"?-p.amountCents:0),0);
+  return {...r,date:date.toISOString().slice(0,10),net:net/100,price,due:Math.max(0,Math.round(price*100)-net)/100};
+ })};
+}
