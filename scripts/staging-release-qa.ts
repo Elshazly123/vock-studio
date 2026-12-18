@@ -9,7 +9,7 @@ import {editBookingInTransaction,cancelBookingInTransaction} from "../src/lib/bo
 import {recordPaymentInTransaction,paymentTotals,repricedAmount,settlementBalance} from "../src/lib/booking-finance";
 import {getHomepagePortfolio,publicPortfolioWhere} from "../src/lib/portfolio";
 export async function runStagingReleaseQA(){
- if(process.env.VOCK_STAGING_RELEASE_TEST!=="20261204")return;
+ if(process.env.VOCK_STAGING_RELEASE_TEST!=="20261204"&&!(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="vock-portfolio-v2"))return;
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2"||process.env.STAGING_DATABASE_HOST!=="ep-gentle-pond-betbuasj.c-9.us-east-2.aws.neon.tech"||process.env.STAGING_DATABASE_NAME!=="vock_staging"||process.env.STAGING_DATABASE_USER!=="vock_staging_runtime")throw Error("Isolated staging only");
  verifyPreviewEnvironment();
  const rollback=new Error("intentional rollback"),marker="QA-RELEASE-"+randomUUID();
@@ -94,7 +94,7 @@ export async function runStagingReleaseQA(){
 
   throw rollback;
  },{timeout:45000});
- }catch(e){if(e!==rollback)throw e;}
+ }catch(e){if(e!==rollback){console.error("STAGING RELEASE QA FAILED:",e instanceof Error?e.name:"unknown",e instanceof Error?e.stack?.split("\n").find(l=>l.includes("staging-release-qa.ts")):"");throw e;}}
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);assert.equal(await prisma.booking.count({where:{customerName:marker}}),0);
  console.log("STAGING RELEASE QA:",JSON.stringify({pagination:true,search:true,walletDebit:true,realRedemptionPath:true,atomicReschedule:true,repeatedAdjustments:true,conflictPreservesBooking:true,ownerOverrideOnly:true,cancelRestoresCurrentDuration:true,cashReprice:true,paymentIdempotent:true,refundLimit:true,financialOwnerOnly:true,paidBookingShortening:true,overpaymentAudit:true,manualSettlement:true,portfolioVisibility:true,timeValidation:true,insufficientRejected:true,lateRestoreRejected:true,restoreOnce:true,ledger:true,rollback:true}));
  }finally{await prisma.$disconnect();}

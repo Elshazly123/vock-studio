@@ -20,13 +20,13 @@ export const revalidate = 30;
 export async function generateMetadata(){const locale=await getLocale();return publicMetadata("/",locale==="ar"?"استوديو تصوير وبودكاست في مدينة نصر، القاهرة":"Photography & podcast studio in Nasr City, Cairo",locale==="ar"?"احجز سيت تصوير في VOCK Studio بمدينة نصر. شاهد أعمال البودكاست والريلز والتصوير الفوتوغرافي، وراجع الباقات والأسعار والمواعيد.":"Book a VOCK Studio set in Nasr City. Explore podcast, reels and photography projects, compare packages and check availability.",locale);}
 
 export default async function HomePage() {
-  const [sets,settings,work,locale]=await Promise.all([
+  const [sets,settings,work,locale,stories]=await Promise.all([
     getPublicCatalog(),
-    getHomeSettings(),getHomepagePortfolio(),getLocale()
+    getHomeSettings(),getHomepagePortfolio(),getLocale(),
+    prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12})
   ]);
   const frames=["classic-library","beige-lounge","black-office","green-podcast","boho-corner"].map(slug=>sets.find(set=>set.slug===slug)?.images[0]).filter((src):src is string=>!!src);
   if(!frames.length)frames.push(...settings.heroImages.slice(0,5));
-  const stories=await prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12});
   const ar=locale==="ar";
   const s = t(locale);
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";
@@ -36,7 +36,7 @@ export default async function HomePage() {
       <section className="vock-hero">
         <div className="vock-film" dir="ltr" aria-hidden="true">
           {frames.map((src,i)=><div key={src} className="relative overflow-hidden">
-           <Image src={src} unoptimized={publicCatalogUrl(src)} alt="" fill sizes="(max-width:640px) 34vw, 20vw" priority={i<3} className="object-cover"/>
+           <Image src={src} unoptimized={publicCatalogUrl(src)} alt="" fill sizes="(max-width:640px) 34vw, 20vw" priority={i===1} className="object-cover"/>
           </div>)}
         </div>
         <div className="vock-intro">
@@ -48,8 +48,8 @@ export default async function HomePage() {
         </div>
       </section>
       <nav className="mx-auto grid max-w-5xl grid-cols-2 gap-3 px-5 py-7 md:grid-cols-4" aria-label={ar?"خدماتنا":"Services"}>
-        {servicePages.map((service,i)=><Link key={service.slug} href={servicePath(service.slug,locale)} className="group border-t border-neutral-700 py-4 hover:border-orange-400">
-          <span className="block font-mono text-xs text-orange-300">0{i+1}</span>
+        {servicePages.map(service=><Link key={service.slug} href={servicePath(service.slug,locale)} className="group border-t border-neutral-700 py-4 hover:border-orange-400">
+          
           <span className="mt-2 block font-bold group-hover:text-orange-300">{service[locale].name} {ar?"↖":"↗"}</span>
         </Link>)}
       </nav>

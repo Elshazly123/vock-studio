@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { verifyPreviewEnvironment } from "../src/lib/deployment";
 
 export async function runStagingCapacityRace() {
-  if (process.env.VOCK_STAGING_RACE_TEST !== "20261204") return;
+  if (process.env.VOCK_STAGING_RACE_TEST !== "20261204" && !(process.env.VERCEL_ENV==="preview" && process.env.VERCEL_GIT_COMMIT_REF==="vock-portfolio-v2")) return;
   if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !== "vock-portfolio-v2" ||
       process.env.STAGING_DATABASE_HOST !== "ep-gentle-pond-betbuasj.c-9.us-east-2.aws.neon.tech" ||
       process.env.STAGING_DATABASE_NAME !== "vock_staging" || process.env.STAGING_DATABASE_USER !== "vock_staging_runtime")

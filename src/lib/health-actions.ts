@@ -14,7 +14,7 @@ export async function loadStudioHealth(){
   prisma.hoursWallet.count({where:{remainingHours:{lt:0}}}),
   prisma.booking.count({where:{status:"pending_verification",createdAt:{lt:new Date(Date.now()-2*3600000)}}}),
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM (SELECT "bookingId" FROM public."BookingPayment" GROUP BY "bookingId" HAVING sum(CASE WHEN kind='payment' THEN "amountCents" WHEN kind='refund' THEN -"amountCents" ELSE 0 END)<0) x`,
-  prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."StudioQuote" l JOIN public."Quotation" q ON q.id=l.quote JOIN public."Booking" b ON b.id=l.booking WHERE q.status<>'accepted' OR q.total<>round(b.price*100) OR q.deposit<>round(b."depositAmount"*100)`,
+  prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."StudioQuote" l LEFT JOIN public."Quotation" q ON q.id=l.quote LEFT JOIN public."Booking" b ON b.id=l.booking WHERE q.id IS NULL OR b.id IS NULL OR q.status<>'accepted' OR q.total<>round(b.price*100) OR q.deposit<>round(b."depositAmount"*100)`,
   prisma.studioIncident.findMany({where:{lastSeen:{gte:new Date(Date.now()-7*86400000)}},orderBy:{lastSeen:"desc"},take:100}),
   prisma.$queryRaw<{ok:number}[]>`SELECT 1 AS ok`
  ]);

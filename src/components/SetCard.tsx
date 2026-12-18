@@ -32,9 +32,6 @@ export default function SetCard({ s, index, big, locale, choice }: { choice?:str
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/20 to-transparent" />
 
-      <span className="absolute right-2 top-2 rounded-sm bg-black/70 px-2 py-1 font-mono text-[10px] text-orange-500">
-        No. {String(index + 1).padStart(2, "0")}
-      </span>
       {s.images.length > 1 && (
         <span className="absolute left-2 top-2 rounded-sm bg-black/70 px-2 py-1 font-mono text-[10px] text-neutral-300">
           {s.images.length} {strings.photos_label}
