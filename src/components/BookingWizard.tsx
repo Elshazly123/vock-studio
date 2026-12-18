@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {analyticsVisitId} from "@/lib/conversion-client";
 import PackagePicker, { type SelectedPackage } from "./PackagePicker";
 import { createBooking, getAvailableSlots, joinWaitlist, validateBookingCoupon, type SlotStatus } from "@/lib/booking-actions";
+import {nextDay} from "@/lib/agenda-metrics";
 import {clock} from "@/lib/package-choice";
 import { localizeCategory, cancellationPolicy, hoursLabel, formatEGP, depositFor, isHoursPackage, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
@@ -99,7 +100,7 @@ export default function BookingWizard({
         alternative.current=null;
         if(!slots.length||slots.some(s=>s.available))return;
         for(let i=1;i<=3&&!cancelled;i++){
-          const next=new Date(Date.parse(date)+86400000*i).toISOString().slice(0,10);
+          const next=nextDay(date,i);
           const free=(await getAvailableSlots(setId,next,pkg?.hours)).filter(s=>s.available).slice(0,3);
           if(free.length){if(!cancelled)suggest(free.map(s=>({time:s.time,date:next})));break}
         }
@@ -312,6 +313,7 @@ export default function BookingWizard({
         </div>
       )}
 
+      {step===3&&pkg&&<button className="mb-5 text-orange-300 underline" onClick={()=>{alternative.current=time;setLoadingSlots(true);setStep(2)}}>{locale==="ar"?"تغيير الميعاد":"Change date or time"}</button>}
       {step === 3 && pkg && (
         <div>
           <div className="card-frame mb-5 space-y-1 p-4 text-sm text-neutral-300">

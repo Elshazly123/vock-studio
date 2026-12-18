@@ -67,7 +67,7 @@ export default async function HomePage() {
             <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-orange-500">{s.about_eyebrow}</p>
             <h2 className="font-black tracking-tight text-2xl text-neutral-50">{s.about_title}</h2>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-neutral-300">{s.about_body}</p>
-            <div className="mt-6 flex flex-wrap gap-3">{settings.heroVideoUrl&&<Watch url={settings.heroVideoUrl} ar={ar}/>}<a className="btn-secondary" href={toWhatsappLink(settings.whatsappNumber,ar?"محتاج عرض سعر مخصص للتصوير":"I need a custom production quote")}>{ar?"اطلب عرض سعر":"Request a quote"}</a></div>
+            <div className="mt-6 flex flex-wrap gap-3">{settings.heroVideoUrl&&<Watch url={settings.heroVideoUrl} ar={ar}/>}<Link className="btn-secondary" href="/pricing#custom">{ar?"اطلب عرض سعر":"Request a quote"}</Link></div>
           </div>
         </Reveal>
       </section>

@@ -1,6 +1,7 @@
 "use client";
 import {useState,useEffect} from "react";
 import {formatInTimeZone} from "date-fns-tz";
+import {sessionMetrics} from "@/lib/agenda-metrics";
 import {studioAgenda} from "@/lib/admin-actions";
 import {formatEGP} from "@/lib/types";
 import {clock} from "@/lib/package-choice";
@@ -20,6 +21,7 @@ export default function Agenda({ar}:{ar:boolean}){
   return ()=>{current=false};
  },[phone,first,span,refresh]);
  const rows=data?.rows??[], confirmed=rows.filter(b=>b.status==="confirmed");
+ const stats=sessionMetrics(rows);
  const money=(key:"price"|"net"|"due")=>formatEGP(confirmed.reduce((s,b)=>s+b[key],0),ar?"ar":"en");
  const days=phone?Array.from(new Set(rows.map(r=>r.date))):Array.from({length:span},(_,i)=>shift(first,i));
  return <section className="space-y-5 py-6">
@@ -47,6 +49,7 @@ export default function Agenda({ar}:{ar:boolean}){
    [t("صافي المسجل","Recorded net"),money("net")],
    [t("المتبقي","Balance"),money("due")]
   ].map(([label,val])=><div key={label} className="rounded border border-neutral-800 bg-neutral-900 p-4"><p className="text-sm text-neutral-300">{label}</p><strong className="text-xl text-orange-300">{val}</strong></div>)}</div>
+  <p className="text-sm text-orange-200">{t("أكثر لوكيشن تأكيدًا","Most booked set")} · {stats.location}　{t("أكثر خدمة تأكيدًا","Most booked service")} · {stats.service}</p>
   <p className="text-sm text-neutral-400">{t("الأرقام تخص الحجوزات المؤكدة حسب تاريخ الجلسة. صافي المسجل هو الدفعات المسجلة بعد خصم المبالغ المستردة.","Confirmed sessions by session date. Net includes recorded payments less refunds.")}</p>
   {!days.length&&<p>{t("مفيش حجوزات بالرقم ده","No bookings for this number")}</p>}
   {!phone&&<p>{t("مراجعة التحويل","Awaiting review")} · {rows.filter(b=>b.status==="pending_verification").length}　 {t("انتظار العربون","Pending deposit")} · {rows.filter(b=>b.status==="pending_deposit").length}</p>}
