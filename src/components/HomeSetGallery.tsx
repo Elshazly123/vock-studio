@@ -1,4 +1,4 @@
-import Image from "next/image";
+import SetPhotoPreview from "./SetPhotoPreview";
 import Link from "next/link";
 import {publicCatalogUrl} from "@/lib/catalog-blob-policy";
 import {localizeSet,type SetSummary} from "@/lib/types";
@@ -12,17 +12,16 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
     return rank(a.slug)-rank(b.slug);
   }).slice(0,all?sets.length:7);
   if(!featured.length)return null;
-  return <ul className="vock-set-catalog" aria-label={ar?"سيتات التصوير":"Studio sets"}>
+  return <ul data-vock-reveal className="vock-set-catalog" aria-label={ar?"سيتات التصوير":"Studio sets"}>
     {featured.map(set=>{
       const text=localizeSet(set,locale);
       const src=set.images[0];
+      const secondary=set.images.find(image=>image!==src);
+      const photo=(image:string|undefined)=>image?{src:image,unoptimized:publicCatalogUrl(image)||image.startsWith("data:")}:null;
       const detail=choice?(ar?"اختار السيت":"Select set"):(ar?"التفاصيل والحجز":"Details & booking");
       return <li key={set.id} className="vock-set-catalog-item">
         <Link href={choice?"/book/"+set.slug+choice:"/sets/"+set.slug} className="vock-set-card group" aria-label={text.name+" — "+detail}>
-          <div className="vock-set-photo">
-            {src?<Image src={src} unoptimized={publicCatalogUrl(src)||src.startsWith("data:")} alt={text.name} fill sizes="(max-width:639px) 47vw, (max-width:1023px) 31vw, 24vw" className="object-cover" />
-              :<span className="vock-set-no-image">{ar?"الصورة غير متاحة":"Image unavailable"}</span>}
-          </div>
+          <SetPhotoPreview primary={photo(src)} secondary={photo(secondary)} alt={text.name} ar={ar}/>
           <div className="vock-set-card-copy">
             <div className="min-w-0">
               <h3>{text.name}</h3>

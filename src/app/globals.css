@@ -499,3 +499,66 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  #portfolio-page .vock-rail-vertical .vock-card-row{grid-auto-columns:min(42vw,170px)}
 }
 @media(max-width:479px){.vock-home-work-row{grid-auto-columns:max(145px,calc((100% - 12px)/2.15))}}
+
+
+/* VOCK Cinematic Experience — the original photography and palette, with
+   deliberate slow transitions. No animation library or additional hero files. */
+.vock-cinematic-media{position:absolute;inset:0;z-index:-3;overflow:hidden;isolation:isolate;pointer-events:none;background:#101010}
+.vock-cinematic-media .vock-cinematic-track{z-index:0;opacity:1;transition:none}
+.vock-cinematic-media .vock-cinematic-alt{z-index:1;opacity:0;transition:opacity 1.65s cubic-bezier(.42,0,.32,1)}
+.vock-cinematic-media[data-scene="1"] .vock-cinematic-alt{opacity:1}
+.vock-cinematic-media .vock-cinematic-video{z-index:2;opacity:0;transition:opacity .9s ease}
+.vock-cinematic-media .vock-cinematic-video.is-ready{opacity:1}
+.vock-cinematic-media .vock-cinematic-light{position:absolute;inset:0;z-index:3;background:radial-gradient(ellipse at 15% 20%,rgba(249,115,22,.18),transparent 45%),radial-gradient(ellipse at 85% 85%,rgba(220,38,38,.12),transparent 48%);opacity:.55;mix-blend-mode:screen}
+.vock-cinematic-hero::before{background:radial-gradient(ellipse at 50% 48%,rgba(6,6,6,.88) 0%,rgba(6,6,6,.68) 36%,rgba(6,6,6,.20) 100%),linear-gradient(to bottom,rgba(8,8,8,.22),rgba(8,8,8,.64))}
+.vock-cinematic-hero .vock-intro{z-index:1}
+.vock-motion-toggle{position:absolute;z-index:3;inset-inline-end:clamp(14px,2.5vw,30px);bottom:18px;width:44px;height:44px;border:1px solid #ffffff60;border-radius:50%;background:#101010a8;color:#fafafa;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.vock-motion-toggle:hover{background:#151515;border-color:#fb923c}
+.vock-motion-pause{display:block;width:10px;height:15px;border-inline-start:3px solid currentColor;border-inline-end:3px solid currentColor}
+.vock-motion-play{width:0;height:0;border-block:7px solid transparent;border-inline-start:11px solid currentColor;direction:ltr;margin-inline-start:2px}
+@media(prefers-reduced-motion:no-preference){
+ .vock-cinematic-media .vock-film img{animation:vock-camera-drift 19s cubic-bezier(.42,0,.58,1) infinite alternate;animation-play-state:paused;will-change:auto}
+ .vock-cinematic-media[data-running="yes"] .vock-cinematic-track:not(.vock-cinematic-alt) img{animation-play-state:running}
+ .vock-cinematic-media[data-running="yes"][data-scene="1"] .vock-cinematic-alt img{animation-play-state:running}
+ .vock-cinematic-media .vock-film>div:nth-child(even) img{animation-direction:alternate-reverse}
+ @keyframes vock-camera-drift{from{transform:scale(1.02) translate3d(0,0,0)}to{transform:scale(1.075) translate3d(0,-.8%,0)}}
+ .vock-cinematic-intro>*{animation:vock-intro-in 780ms cubic-bezier(.2,.75,.25,1) both}
+ .vock-cinematic-intro>h1{animation-delay:85ms}
+ .vock-cinematic-intro>p:not(.vock-hero-eyebrow){animation-delay:155ms}
+ .vock-cinematic-intro>.vock-hero-actions{animation-delay:220ms}
+ @keyframes vock-intro-in{from{opacity:.3;transform:translate3d(0,12px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+ .vock-home-flow :is(.btn-primary,.btn-secondary),.vock-cinematic-hero .vock-hero-actions a{transition:background .2s,border-color .2s,color .2s,transform .2s,filter .2s}
+ .vock-home-flow :is(.btn-primary,.btn-secondary):active,.vock-cinematic-hero .vock-hero-actions a:active{transform:scale(.98)}
+}
+@media(prefers-reduced-motion:reduce){
+ .vock-cinematic-media .vock-film img,.vock-cinematic-intro>*{animation:none!important;transform:none!important;opacity:1!important}
+ .vock-cinematic-media .vock-cinematic-alt,.vock-cinematic-video,.vock-motion-toggle{display:none}
+}
+/* A persistent desktop navigation bar, with no shrinking/reflow during scrolling.
+   On phones, the existing fixed booking control retains the bottom action. */
+@media(min-width:768px){
+ .vock-site-header{position:sticky;top:0;z-index:35;background:#0b0b0b;transition:background .2s,box-shadow .2s,border-color .2s}
+ .vock-site-header[data-vock-pinned]{background:#101010;border-bottom-color:#333;box-shadow:0 8px 22px #0003}
+ html{scroll-padding-top:84px}
+}
+@media(max-width:680px){
+ .vock-motion-toggle{width:44px;height:44px;bottom:11px;inset-inline-end:12px}
+ .vock-cinematic-hero .vock-intro{padding-block:40px 54px}
+}
+/* Actual second set photographs and short hosted video previews load only after intent. */
+.vock-set-photo .vock-secondary-photo{opacity:0;pointer-events:none;transition:opacity 480ms ease,transform .6s cubic-bezier(.2,.65,.25,1)}
+.vock-set-photo .vock-secondary-photo.is-active{opacity:1}
+.vock-work-thumb .vock-hover-video{position:absolute;inset:0;z-index:2;height:100%;width:100%;object-fit:cover;opacity:0;pointer-events:none;transition:opacity 320ms ease;background:#151515}
+.vock-home-work-portrait .vock-hover-video{object-position:50% 32%}
+.vock-work-thumb .vock-hover-video.is-active{opacity:1}
+.vock-work-thumb .portfolio-play{z-index:10}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .vock-set-card:hover .vock-set-arrow{transform:translateX(2px);transition:transform .25s ease,color .2s,border-color .2s}
+ [dir=rtl] .vock-set-card:hover .vock-set-arrow{transform:translateX(-2px)}
+ .vock-service-link span:last-child{transition:transform .22s ease,color .22s ease}
+ .vock-service-link:hover span:last-child{transform:translate3d(2px,-2px,0);color:#fb923c}
+ [dir=rtl] .vock-service-link:hover span:last-child{transform:translate3d(-2px,-2px,0)}
+}
+@media(prefers-reduced-motion:reduce){
+ .vock-set-photo .vock-secondary-photo,.vock-work-thumb .vock-hover-video{display:none}
+}

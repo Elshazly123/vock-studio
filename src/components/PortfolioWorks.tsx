@@ -3,6 +3,8 @@ import type { Prisma } from "@prisma/client";
 import type { Locale } from "@/lib/i18n";
 import { coverPath, projectVideo, mediaPath, type projectSelect } from "@/lib/portfolio";
 import PortfolioPlayer from "./PortfolioPlayer";
+import HoverWorkThumb from "./HoverWorkThumb";
+import {hoverVideoUrl} from "@/lib/cinematic-motion";
 import ContentRail from "./ContentRail";
 import PortfolioViewImage from "./PortfolioViewImage";
 import PortfolioPhotoGallery from "./PortfolioPhotoGallery";
@@ -121,7 +123,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
   if(!projects.length)return null;
   return <section id="home-portfolio" className="vock-home-work" aria-labelledby="home-work-title">
     <div className="vock-home-shell">
-      <div className="vock-section-heading">
+      <div className="vock-section-heading" data-vock-reveal>
         <h2 id="home-work-title">{strings.portfolio}</h2>
         <Link className="vock-inline-link" href="/portfolio">{ar?"كل الأعمال":"View all work"} <span aria-hidden="true">{ar?"←":"→"}</span></Link>
       </div>
@@ -129,16 +131,20 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
         <ul className="vock-home-work-row">
           {projects.map(project=>{
             const text=projectText(project,locale);
-            const video=Boolean(projectVideo(project));
+            const source=projectVideo(project);
+            const video=Boolean(source);
+            const asset=project.assets.find(a=>a.kind==="video");
+            // Avoid auto-requesting large or third-party videos. Existing click-to-play remains available.
+            const previewUrl=hoverVideoUrl(asset,source);
             const portrait=project.orientation==="portrait";
             const reel=project.id===showreel?.id;
             return <li key={project.id} className={portrait?"vock-home-work-portrait":"vock-home-work-landscape"}>
-              <div className="vock-work-thumb">
+              <HoverWorkThumb previewUrl={previewUrl}>
                 <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="absolute inset-0 group">
                   <ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />
                 </Link>
                 {video&&<ProjectPlay project={project} locale={locale} compact />}
-              </div>
+              </HoverWorkThumb>
               <Link href={`/portfolio/${project.slug}`} className="vock-work-caption">
                 <p>{reel?strings.reel:text.category}</p>
                 <h3>{text.title}</h3>
