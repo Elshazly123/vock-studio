@@ -650,11 +650,12 @@ export async function recordBookingPayment(input:unknown){
  try{return await serializable(tx=>recordPaymentInTransaction(tx,parsed.data,user));}catch{return {error:"تعذر تسجيل العملية. راجع السجل قبل إعادة المحاولة"};}
 }
 
-export async function studioAgenda(start:string,phone=""){
+export async function studioAgenda(start:string,phone="",span=7){
  await requirePermission("canBookings");
  const gte=dateRange(day.parse(start)).gte;
- const lt=new Date(gte.getTime()+7*86400000);
- if(phone&&!/^01[0125]\d{8}$/.test(phone))throw Error("Invalid customer phone");
+ z.number().int().min(1).max(31).parse(span);
+ const lt=new Date(gte.getTime()+span*86400000);
+ if(phone&&!/^[+0-9 ()-]{1,30}$/.test(phone))throw Error("Invalid customer phone");
  const rows=await prisma.booking.findMany({
   where:phone?{customerPhone:phone}:{date:{gte,lt},status:{not:"cancelled"}},
   orderBy:[{date:phone?"desc":"asc"},{startTime:"asc"},{id:"asc"}],

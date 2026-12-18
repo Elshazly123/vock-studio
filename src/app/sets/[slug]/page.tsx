@@ -1,3 +1,6 @@
+import {projectSelect,publicPortfolioWhere} from "@/lib/portfolio";
+import {PortfolioCollections} from "@/components/PortfolioWorks";
+import {formatEGP} from "@/lib/types";
 import { notFound } from "next/navigation";
 import {cache} from "react";
 import {publicMetadata} from "@/lib/seo";
@@ -33,6 +36,10 @@ export default async function SetDetailPage({ params }: { params: Promise<{ slug
     include: { tiers: { orderBy: { hours: "asc" } } },
   });
   const categories = rawCategories.map(parseCategory);
+  const linked=await prisma.studioLink.findMany({where:{location:raw.id}});
+  const works=linked.length?await prisma.portfolioProject.findMany({where:{...publicPortfolioWhere(),id:{in:linked.map(l=>l.project)}},select:projectSelect,orderBy:{position:"asc"}}):[];
+  const rental=categories.find(c=>c.key==="location");
+  const hourly=rental?.tiers.find(t=>t.hours===1);
 
   return (
     <section className="mx-auto max-w-5xl px-5 py-12">
@@ -61,6 +68,8 @@ export default async function SetDetailPage({ params }: { params: Promise<{ slug
         </div>
       </div>
 
+      {hourly&&rental&&<div className="my-5 flex flex-wrap items-center justify-between gap-4 border-y border-neutral-800 py-5"><span>{locale==="ar"?"تأجير اللوكيشن للساعة":"Set rental per hour"} · <strong className="text-orange-300">{formatEGP(hourly.price,locale)}</strong></span><Link href={"/book/"+set.slug+"?categoryId="+encodeURIComponent(rental.id)+"&hours=1"} className="btn-primary">{locale==="ar"?"شوف مواعيد الساعة":"Check one-hour slots"}</Link></div>}
+      {works.length>0&&<section className="my-8"><h2 className="mb-5 text-2xl font-bold">{locale==="ar"?"اتصور هنا":"Shot here"}</h2><PortfolioCollections projects={works} locale={locale} selected/></section>}
       <h2 id="packages" className="scroll-mt-28 mb-5 mt-12 font-black tracking-tight text-xl text-neutral-50">{s.packages_title}</h2>
       <BookFromSetPackages setSlug={set.slug} categories={categories} depositPolicy={await getDepositPolicy()} locale={locale} />
     </section>

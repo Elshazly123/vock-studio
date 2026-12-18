@@ -77,7 +77,7 @@ export async function convertQuote(input:unknown){
  const v=p.data;
  try{return await serializable(async tx=>{
  const q=await tx.quotation.findUnique({where:{id:v.id}});
- if(!q||q.status!=="accepted"||q.expiresAt<new Date()||!isFutureBookingSlot(v.date,v.start))return "راجع صلاحية العرض والميعاد";
+ if(!q||q.status!=="accepted"||!isFutureBookingSlot(v.date,v.start))return "راجع صلاحية العرض والميعاد";
  if(await tx.studioQuote.findUnique({where:{quote:v.id}}))return "العرض مرتبط بحجز بالفعل";
  const cat=await tx.pricingCategory.findFirst({where:{id:v.categoryId,isActive:true}});
  if(!cat||isHoursPackage(cat.key,v.hours)||!await tx.set.findFirst({where:{id:v.setId,isActive:true}}))return "اختار خدمة ولوكيشن متاحين";

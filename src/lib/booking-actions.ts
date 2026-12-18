@@ -16,12 +16,12 @@ import { normalizeReceipt } from "@/lib/receipt";
 import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit, takeBookingLimits } from "@/lib/public-limits";
 import { operationalEvent, safeFailureCode } from "@/lib/observability";
 import {
-  availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, conflictsWithTurnover, overlapsBlockedDay, phone,
+  availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, conflictsWithTurnover, overlapsBlockedDay, phone,
   recordId, serializable, studioToday, isFutureBookingSlot, isCapacityConflict,
 } from "@/lib/booking-rules";
 
 export type BookingInput = z.input<typeof customerBooking>;
-export type SlotStatus = { time: string; available: boolean };
+export type SlotStatus = { time: string; available: boolean; reason?:string };
 
 export async function getAvailableSlots(setId: string, date: string, hours = 1): Promise<SlotStatus[]> {
   if (!recordId.safeParse(setId).success || !day.safeParse(date).success ||
@@ -29,11 +29,12 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
   const now = new Date();
   const {active,blocked,existing}=await availabilitySnapshot(setId,date);
   if(!active)return [];
-  return DAILY_SLOTS.map((time) => ({
-    time,
-    available: !overlapsBlockedDay(time, hours, blocked) && isFutureBookingSlot(date,time,now) &&
-      !existing.some((other) => conflictsWithTurnover(time, hours, other)),
-  }));
+  return DAILY_SLOTS.map(time=>{
+    const reason=!isFutureBookingSlot(date,time,now)?"past":overlapsBlockedDay(time,hours,blocked)?"closed":
+      existing.some(other=>overlaps(time,hours,other))?"booked":
+      existing.some(other=>conflictsWithTurnover(time,hours,other))?"turnover":"";
+    return {time,available:!reason,reason};
+  });
 }
 
 export async function validateCoupon(code: string, price: number): Promise<{ error: string } | { discount: number; finalPrice: number }> {

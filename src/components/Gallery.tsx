@@ -34,7 +34,7 @@ export default function Gallery({ images, alt, locale }: { images: string[]; alt
           ))}
         </div></ContentRail>
       ) : (
-        <p className="mt-3 font-mono text-[10px] text-neutral-600">{s.more_angles_soon}</p>
+        null
       )}
     </div>
   );

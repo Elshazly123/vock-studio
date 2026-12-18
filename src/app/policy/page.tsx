@@ -26,13 +26,13 @@ export default async function PolicyPage() {
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "البيانات اللي بناخدها منك" : "What data we collect"}</h2>
           <p>
             {isAr
-              ? "وقت ما تعمل حجز، بناخد الاسم بالكامل، رقم الموبايل، والإيميل، وصورة إثبات تحويل الديبوزيت، وأي ملاحظات تكتبها اختياريًا عن الجلسة. البيانات دي بتتستخدم بس عشان نأكد الحجز ونتواصل معاك بخصوصه."
-              : "When you make a booking, we collect your full name, phone number, email, a proof-of-transfer screenshot, and any optional notes about the session. This data is used only to confirm your booking and contact you about it."}
+              ? "وقت ما تعمل حجز، بناخد الاسم بالكامل، رقم الموبايل، والإيميل، وصورة إثبات تحويل الديبوزيت، وأي ملاحظات تكتبها اختياريًا عن الجلسة. بنستخدم البيانات دي لإدارة الحجز والمدفوعات ومتابعة التنفيذ والتسليم والتواصل معاك بخصوص الطلب."
+              : "When you make a booking, we collect your full name, phone number, email, a proof-of-transfer screenshot, and any optional notes about the session. This data is used to manage your booking, payments, production, delivery and related communication."}
           </p>
         </div>
         <div>
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr?"قياس أداء الموقع (اختياري)":"Optional website analytics"}</h2>
-          <p>{isAr?"بموافقتك فقط نستخدم معرّف جلسة عشوائي ومصدر زيارة عام وأحداث فتح البورتفوليو والحجز. نربط الحجز الناجح بمعرّف الجلسة لقياس التأكيد، دون نسخ الاسم أو رقم الهاتف أو البريد أو عنوان الصفحة الكامل للتحليلات. لا نرسل البيانات لأدوات تتبع إعلانية خارجية. التقارير لآخر 90 يومًا مع تنظيف دوري محدود عند تسجيل الزيارات. يمكنك إيقاف القياس مستقبلًا من هنا.":"Only with your permission, we record a random session ID, a coarse traffic source and portfolio/booking visits. Successful bookings are linked to the session to measure confirmation, without copying names, phone numbers, emails or full URLs into analytics. No external advertising trackers. Reports cover the last 90 days with bounded cleanup during visit recording. You can stop future measurement here."}</p>
+          <p>{isAr?"بموافقتك فقط نستخدم معرّف جلسة عشوائي ومصدر زيارة عام وأحداث فتح البورتفوليو والخدمات والحجز، واختيار الباقة وطلب تشغيل الفيديو والضغط على واتساب وحالة إرسال الإيصال. نربط الحجز الناجح بمعرّف الجلسة لقياس التأكيد، دون نسخ الاسم أو رقم الهاتف أو البريد أو عنوان الصفحة الكامل للتحليلات. لا نرسل البيانات لأدوات تتبع إعلانية خارجية. التقارير لآخر 90 يومًا مع تنظيف دوري محدود عند تسجيل الزيارات. يمكنك إيقاف القياس مستقبلًا من هنا.":"Only with your permission, we record a random session ID, a coarse traffic source and activity including service, portfolio and booking visits, package selections, video and WhatsApp clicks and receipt submission status. Successful bookings are linked to the session to measure confirmation, without copying names, phone numbers, emails or full URLs into analytics. No external advertising trackers. Reports cover the last 90 days with bounded cleanup during visit recording. You can stop future measurement here."}</p>
           <ConversionPreferences locale={locale}/>
         </div>
         <div>

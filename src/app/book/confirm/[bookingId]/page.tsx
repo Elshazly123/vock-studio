@@ -39,6 +39,7 @@ export default async function ConfirmBookingPage({ params }: { params: Promise<{
 
   return (
     <section className="mx-auto max-w-lg px-5 py-16">
+      <p className="mb-5 text-center text-sm text-neutral-300">{locale==="ar"?"احتفظ بالصفحة لمتابعة حالة طلبك على نفس الجهاز.":"Keep this page to check your request on this device."} <a className="text-orange-300 underline" href={"/book/confirm/"+booking.id}>{locale==="ar"?"تحديث الحالة":"Refresh status"}</a></p>
       <DepositPayment
         bookingId={booking.id}
         setName={setName}

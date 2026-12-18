@@ -1,3 +1,5 @@
+import {getContactSettings} from "@/lib/settings";
+import {toWhatsappLink} from "@/lib/types";
 import {publicMetadata,publicIndexing,OFFICIAL_ORIGIN,jsonLd} from "@/lib/seo";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -38,6 +40,9 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const strings = portfolioCopy[locale];
   const text = projectText(project, locale);
   const source = projectVideo(project);
+  const link=await prisma.studioLink.findUnique({where:{project:project.id}});
+  const location=link?await prisma.set.findFirst({where:{id:link.location,isActive:true},select:{slug:true,name:true,nameEn:true}}):null;
+  const contact=await getContactSettings();
   const photos=project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id));
   const ar=locale==="ar";
   // Protected click-to-play media is not promised as a Google-indexable video.
@@ -63,7 +68,8 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           <h1 className="portfolio-display break-words text-4xl sm:text-6xl">{text.title}</h1>
           {project.client && <p className="break-words text-neutral-300">{project.client}</p>}
           {text.description && <p className="whitespace-pre-line break-words leading-relaxed text-neutral-300">{text.description}</p>}
-          <Link className="btn-primary" href="/sets">{strings.booking}</Link>
+          {location&&<Link className="btn-primary" href={"/sets/"+location.slug}>{ar?"احجز نفس اللوكيشن":"Book this set"} · {ar?location.name:location.nameEn||location.name}</Link>}
+          <a className={location?"btn-secondary":"btn-primary"} href={toWhatsappLink(contact.whatsappNumber,(ar?"حابب أصوّر حاجة زي ":"I'd like a shoot similar to ")+text.title+" · "+OFFICIAL_ORIGIN+"/portfolio/"+project.slug)}>{ar?"اطلب شغل مشابه":"Plan a similar shoot"}</a>
         </div>
       </div>
       {source&&photos.length>0&&<section className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-800 bg-neutral-900/40 p-6">

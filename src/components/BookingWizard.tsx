@@ -58,6 +58,8 @@ export default function BookingWizard({
   const [date, setDate] = useState(todayISO());
   const [time, setTime] = useState<string | null>(null);
   const [availableSlots, setAvailableSlots] = useState<SlotStatus[]>([]);
+  const alternative=useRef<string|null>(null);
+  const [suggestions,suggest]=useState<{date:string;time:string}[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [agreed, setAgreed] = useState(false);
 
@@ -86,12 +88,21 @@ export default function BookingWizard({
     if (step !== 2) return;
     let cancelled = false;
     setLoadingSlots(true);
-    setTime(null);
+    setTime(null);suggest([]);
     setWaitlistSent(false);
     setWaitlistError(null);
     getAvailableSlots(setId, date, pkg?.hours)
-      .then((slots) => {
-        if (!cancelled) setAvailableSlots(slots);
+      .then(async slots=>{
+        if(cancelled)return;
+        setAvailableSlots(slots);
+        if(alternative.current&&slots.some(s=>s.available&&s.time===alternative.current))setTime(alternative.current);
+        alternative.current=null;
+        if(!slots.length||slots.some(s=>s.available))return;
+        for(let i=1;i<=3&&!cancelled;i++){
+          const next=new Date(Date.parse(date)+86400000*i).toISOString().slice(0,10);
+          const free=(await getAvailableSlots(setId,next,pkg?.hours)).filter(s=>s.available).slice(0,3);
+          if(free.length){if(!cancelled)suggest(free.map(s=>({time:s.time,date:next})));break}
+        }
       })
       .catch(() => {if(!cancelled){setAvailableSlots([]);setError(locale==="ar"?"تعذر تحميل المواعيد. حاول مرة أخرى.":"Unable to load availability. Try again.");}})
       .finally(() => {
@@ -227,13 +238,14 @@ export default function BookingWizard({
             type="date"
             min={todayISO()}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={e=>{alternative.current=null;setTime(null);setDate(e.target.value)}}
             className="w-full rounded-sm border border-neutral-800 bg-neutral-900 px-4 py-3 font-mono text-sm text-neutral-100"
           />
 
           <p className="mb-2 mt-5 text-sm text-neutral-400">{s.available_times}</p>
           <p className="mb-3 text-xs text-neutral-400">{locale === "ar" ? "لخصوصيتك، الاستوديو بيستقبل حجز واحد فقط في نفس الفترة، حتى لو اللوكيشن مختلف." : "For your privacy, the entire studio accepts only one booking at a time, regardless of the selected set."}</p>
           <p className="my-3 text-sm text-orange-200">{s.package_label} · {formatEGP(pkg.price,locale)} · {s.deposit_label} {formatEGP(pkg.deposit,locale)}</p>
+          {!loadingSlots&&suggestions.length>0&&<div className="my-4"><p>{locale==="ar"?"أقرب بدائل متاحة":"Next available options"}</p>{suggestions.map(s=><button className="btn-secondary m-1" key={s.time} onClick={()=>{alternative.current=s.time;setLoadingSlots(true);setDate(s.date)}}>{s.date} · {clock(s.time,locale==="ar")}</button>)}</div>}
           {loadingSlots ? (
             <p className="text-sm text-neutral-500">{s.loading_times}</p>
           ) : !availableSlots.length ? <p role="alert">{locale==="ar"?"تعذر عرض المواعيد، جرّب يوم تاني أو حدّث الصفحة.":"No schedule available. Change the date or refresh."}</p> : availableSlots.every((slot) => !slot.available) ? (
@@ -280,7 +292,7 @@ export default function BookingWizard({
                       : "border-neutral-800 text-neutral-100 hover:border-neutral-600")
                   }
                 >
-                  {clock(slot.time,locale==="ar")}
+                  {clock(slot.time,locale==="ar")}{slot.reason&&<small className="block text-[10px]">{locale==="ar"?({past:"فات",closed:"مغلق",booked:"محجوز",turnover:"تجهيز"} as Record<string,string>)[slot.reason]:slot.reason}</small>}
                 </button>
               ))}
             </div>

@@ -7,7 +7,7 @@ import {SESSION_COOKIE_NAME,verifyAdminAccess} from "./auth";
 import {limitIp} from "./public-limits";
 import {CONVERSION_SOURCES,CONVERSION_EVENTS,conversionId,type ConversionRow} from "./conversion-policy";
 import {pruneConversionVisits} from "./conversion-db";
-const visitInput=z.object({id:z.string().regex(conversionId),source:z.enum(CONVERSION_SOURCES),event:z.enum(CONVERSION_EVENTS)}).strict();
+const visitInput=z.object({id:z.string().regex(conversionId),source:z.enum(CONVERSION_SOURCES),event:z.union([z.enum(CONVERSION_EVENTS),z.enum(['service','video','whatsapp','package'])])}).strict();
 export async function recordConversionVisit(input:unknown):Promise<boolean>{
  const p=visitInput.safeParse(input);if(!p.success)return false;
  try{
@@ -23,6 +23,9 @@ export async function recordConversionVisit(input:unknown):Promise<boolean>{
    WHERE "ConversionVisit"."createdAt">CURRENT_TIMESTAMP-interval '1 day'
     AND ((EXCLUDED."sawPortfolio" AND NOT "ConversionVisit"."sawPortfolio") OR (EXCLUDED."openedBooking" AND NOT "ConversionVisit"."openedBooking"))
   `;
+  if(["service","video","whatsapp","package"].includes(event)){
+   await prisma.studioEvent.upsert({where:{visit_event:{visit:id,event}},create:{visit:id,event},update:{}});
+  }
   if(Math.random()<0.02)await pruneConversionVisits();
   return true;
  }catch{return false;}
@@ -59,4 +62,12 @@ export async function loadConversionReport(days:unknown):Promise<ConversionRow[]
   FROM per_visit GROUP BY source ORDER BY visits DESC,source
  `;
  return rows;
+}
+
+export async function funnel(days:number){
+ if(!(await getCurrentUser())?.isOwner||![7,30,90].includes(days))throw Error("Forbidden");
+ const since=new Date(Date.now()-days*86400000);
+ const counts=await prisma.studioEvent.groupBy({by:["event"],where:{created:{gte:since}},_count:{_all:true}});
+ const receipts=await prisma.$queryRaw<{n:number}[]>`SELECT count(distinct c."visitId")::int n FROM public."ConversionBooking" c JOIN public."Booking" b ON b.id=c."bookingId" JOIN public."ConversionVisit" v ON v.id=c."visitId" WHERE v."createdAt">=${since} AND b."paymentProofUrl" IS NOT NULL`;
+ return Object.fromEntries([...counts.map(c=>[c.event,c._count._all] as const),["receipts",receipts[0]?.n??0] as const]) as Record<string,number>;
 }

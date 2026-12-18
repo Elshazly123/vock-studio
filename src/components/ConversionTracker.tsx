@@ -16,6 +16,22 @@ export default function ConversionTracker({locale}:{locale:Locale}){
   // Independent HTTP request: do not queue analytics with booking server actions.
   void fetch("/api/conversions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:visit.id,source:visit.source,event}),credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok&&(await r.json()).ok)markConversionEvent(visit.id,event)}).catch(()=>{});
  },[choice,path]);
+ useEffect(()=>{
+  if(choice!=="yes"||!conversionEvent(path))return;
+  function send(event:string){
+   const visit=activeAnalyticsVisit();if(!visit||analyticsChoice()!=="yes")return;
+   void fetch("/api/conversions",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({id:visit.id,source:visit.source,event})}).catch(()=>{});
+  }
+  if(path.includes("/services/"))send("service");
+  function click(e:MouseEvent){
+   if(!(e.target instanceof Element))return;
+   const el=e.target.closest("button,a");
+   if(el?.getAttribute("href")?.startsWith("https://wa.me/"))send("whatsapp");
+   if(el?.getAttribute("data-vock-event")==="package")send("package");
+   if(/شغّل الفيديو|Play video|Watch film|شوف الفيديو/i.test(el?.getAttribute("aria-label")||el?.textContent||""))send("video");
+  }
+  document.addEventListener("click",click,true);return()=>document.removeEventListener("click",click,true);
+ },[path,choice]);
  if(choice!==null||!conversionEvent(path))return null;
  return <aside aria-label={ar?"تفضيلات التحليلات":"Analytics preferences"} className="analytics-prompt fixed bottom-3 start-3 end-3 z-40 max-w-md rounded-lg border border-neutral-700 bg-neutral-950 p-4 text-sm text-neutral-200 shadow-xl sm:end-auto">
   <p>{ar?"تسمح لنا بقياس الزيارات والحجوزات لتحسين الموقع؟ اختياري، بدون أدوات إعلانات خارجية.":"Allow optional visit and booking measurement to improve our website? No external advertising trackers."}</p>

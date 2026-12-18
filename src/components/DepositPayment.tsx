@@ -75,6 +75,7 @@ export default function DepositPayment({
   locale: Locale;
 }) {
   const s = t(locale);
+  const [copied,copy]=useState("");
   const [status, setStatus] = useState(initialStatus);
   const [loading, setLoading] = useState(false);
   const [proofPreview, setProofPreview] = useState<string | null>(null);
@@ -162,7 +163,7 @@ export default function DepositPayment({
 
       <div className="mt-5 rounded-sm border border-orange-500/40 bg-neutral-900 p-4">
         <p className="font-mono text-[11px] uppercase tracking-widest text-neutral-500">{s.transfer_number_label}</p>
-        <p dir="ltr" className="mt-1 font-black tracking-tight text-2xl text-orange-500">{transferNumber}</p>
+        <p dir="ltr" className="mt-1 font-black tracking-tight text-2xl text-orange-500">{transferNumber}</p><button type="button" className="btn-secondary my-2" onClick={async()=>{try{await navigator.clipboard.writeText(transferNumber);copy(locale==="ar"?"تم النسخ":"Copied")}catch{copy(locale==="ar"?"انسخ الرقم يدويًا":"Copy manually")}}}>{copied||(locale==="ar"?"نسخ الرقم":"Copy number")}</button>
         <p className="mt-1 text-xs text-neutral-500">{s.transfer_hint}</p>
       </div>
 

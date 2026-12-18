@@ -29,6 +29,7 @@ export default function PackagePicker({
   locale: Locale;
 }) {
   const s = t(locale);
+  const [budget,setBudget]=useState("");
   const [activeCat, setActiveCat] = useState(categories.find(c=>c.tiers.some(t=>selectedId===c.id+"-"+t.hours))?.id??categories[0]?.id);
   const category = categories.find((c) => c.id === activeCat) ?? categories[0];
 
@@ -66,11 +67,13 @@ export default function PackagePicker({
         ))}
       </div>
 
+      <label className="mb-5 flex flex-wrap items-center gap-3 text-sm">{locale==="ar"?"ميزانيتك للجلسة بالجنيه":"Session budget in EGP"}<input className="w-36 rounded border border-neutral-700 bg-neutral-900 p-2" type="number" min="1" placeholder={locale==="ar"?"اختياري":"Optional"} value={budget} onChange={e=>setBudget(e.target.value)}/>{budget&&<button type="button" className="text-orange-300" onClick={()=>setBudget("")}>× {locale==="ar"?"الكل":"All"}</button>}</label>
+      {budget&&!category.tiers.some(t=>t.price<=Number(budget)&&!isHoursPackage(category.key,t.hours))&&<p>{locale==="ar"?"مفيش جلسات في حدود الميزانية دي.":"No sessions within this budget."}</p>}
       <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         {category.tiers.length === 0 && (
           <p className="text-sm text-neutral-500">{locale === "ar" ? "لسه مفيش مدد متاحة لهذه الفئة." : "No durations available for this category yet."}</p>
         )}
-        {category.tiers.map((tier: PricingTierData) => {
+        {category.tiers.filter(t=>!budget||t.price<=Number(budget)&&!isHoursPackage(category.key,t.hours)).map((tier: PricingTierData) => {
           const id = category.id + "-" + tier.hours;
           const deposit = depositFor(tier.price,category.key,depositPolicy);
           const isSelected = selectedId === id;
@@ -95,6 +98,7 @@ export default function PackagePicker({
               <p className="mt-1 font-mono text-[11px] text-neutral-500">{credit ? (locale==="ar"?"رصيد مدفوع مقدمًا — يستخدم على جلسات منفصلة":"Prepaid hours — use across sessions") : `${s.deposit_label} ${formatEGP(deposit, locale)}`}</p>
               <button
                 disabled={tier.hours > 24 || credit}
+                data-vock-event="package"
                 onClick={() =>
                   onSelect({
                     categoryId: category.id,
