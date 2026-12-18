@@ -10,6 +10,10 @@ export function filmstripLayout(count:number,repeat:boolean){
 export function filmstripReady(count:number,loaded:ReadonlySet<number>){
   return count>1&&Array.from({length:count},(_,i)=>i).every(i=>loaded.has(i));
 }
+export type HeroMotionChoice="system"|"on"|"off";
+export function heroMotionEnabled(choice:HeroMotionChoice,systemAllowed:boolean){
+  return choice==="on"||(choice==="system"&&systemAllowed);
+}
 export function hoverVideoUrl(asset:{id:string;expectedBytes:number}|undefined,source:{provider:string;url:string}|null){
   if(!asset||!Number.isFinite(asset.expectedBytes)||asset.expectedBytes<=0||asset.expectedBytes>MAX_HOVER_VIDEO_BYTES)return null;
   return source?.provider==="hosted"&&source.url==="/portfolio/media/"+asset.id?source.url:null;

@@ -25,7 +25,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * {
+    /* Only the two explicitly controlled hero layers may opt in to motion. */
+    *:not(:where(.vock-cinematic-media[data-media-active="yes"] :is(.vock-cinematic-film,.vock-cinematic-light))) {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -506,17 +507,19 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 .vock-cinematic-light{position:absolute;inset:-25% -35%;z-index:3;background:linear-gradient(117deg,transparent 24%,rgba(251,146,60,.07) 38%,rgba(255,170,92,.36) 47%,rgba(255,132,55,.09) 57%,transparent 73%);opacity:.48;mix-blend-mode:screen;transform:translate3d(-30%,0,0);pointer-events:none}
 .vock-cinematic-hero::before{background:radial-gradient(ellipse at 50% 48%,rgba(6,6,6,.80) 0%,rgba(6,6,6,.69) 34%,rgba(6,6,6,.18) 100%),linear-gradient(to bottom,rgba(8,8,8,.12),rgba(8,8,8,.47))}
 .vock-cinematic-hero .vock-intro{z-index:1}
-.vock-motion-toggle{position:absolute;z-index:3;inset-inline-end:clamp(14px,2.5vw,30px);bottom:18px;width:44px;height:44px;border:1px solid #ffffff60;border-radius:50%;background:#101010a8;color:#fafafa;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.vock-motion-toggle{position:absolute;z-index:3;inset-inline-end:clamp(14px,2.5vw,30px);bottom:18px;min-height:44px;padding:0 14px;border:1px solid #ffffff60;border-radius:24px;background:#101010d9;color:#fafafa;display:flex;align-items:center;justify-content:center;gap:9px;font-size:12px;font-weight:600;transition:background .2s,border-color .2s}
+.vock-motion-toggle[data-motion-enabled="no"]{border-color:#f97316;background:#21140eec}
+.vock-motion-toggle .vock-motion-label{white-space:nowrap}
 .vock-motion-toggle:hover{background:#151515;border-color:#fb923c}
 .vock-motion-pause{display:block;width:10px;height:15px;border-inline-start:3px solid currentColor;border-inline-end:3px solid currentColor}
 .vock-motion-play{width:0;height:0;border-block:7px solid transparent;border-inline-start:11px solid currentColor;direction:ltr;margin-inline-start:2px}
-@media(prefers-reduced-motion:no-preference){
- .vock-cinematic-media[data-loop="yes"] .vock-cinematic-film{animation:vock-film-travel var(--vock-film-duration,19.2s) linear infinite;animation-play-state:paused;will-change:transform}
+.vock-cinematic-media[data-loop="yes"] .vock-cinematic-film{animation:vock-film-travel var(--vock-film-duration,19.2s) linear infinite;animation-play-state:paused;will-change:transform}
  .vock-cinematic-media[data-running="yes"][data-loop="yes"] .vock-cinematic-film{animation-play-state:running}
- .vock-cinematic-media[data-loop="yes"] .vock-cinematic-light{animation:vock-light-travel 6.8s ease-in-out infinite alternate;animation-play-state:paused}
- .vock-cinematic-media[data-running="yes"][data-loop="yes"] .vock-cinematic-light{animation-play-state:running}
+ .vock-cinematic-media[data-media-active="yes"] .vock-cinematic-light{animation:vock-light-travel 6.8s ease-in-out infinite alternate;animation-play-state:paused}
+ .vock-cinematic-media[data-running="yes"] .vock-cinematic-light{animation-play-state:running}
  @keyframes vock-film-travel{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
  @keyframes vock-light-travel{from{transform:translate3d(-35%,0,0);opacity:.34}to{transform:translate3d(35%,0,0);opacity:.60}}
+@media(prefers-reduced-motion:no-preference){
  .vock-cinematic-intro>*{animation:vock-intro-in 780ms cubic-bezier(.2,.75,.25,1) both}
  .vock-cinematic-intro>h1{animation-delay:85ms}
  .vock-cinematic-intro>p:not(.vock-hero-eyebrow){animation-delay:155ms}
@@ -526,8 +529,9 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-home-flow :is(.btn-primary,.btn-secondary):active,.vock-cinematic-hero .vock-hero-actions a:active{transform:scale(.98)}
 }
 @media(prefers-reduced-motion:reduce){
- .vock-cinematic-film,.vock-cinematic-light,.vock-cinematic-intro>*{animation:none!important;transform:none!important}
- .vock-cinematic-video,.vock-motion-toggle{display:none}
+ .vock-cinematic-intro>*{animation:none!important;transform:none!important}
+ .vock-cinematic-media[data-media-active="yes"] .vock-cinematic-video{display:block}
+ .vock-motion-toggle{transition:none}
 }
 /* A persistent desktop navigation bar, with no shrinking/reflow during scrolling.
    On phones, the existing fixed booking control retains the bottom action. */
@@ -539,7 +543,7 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 @media(max-width:680px){
  .vock-cinematic-film{width:var(--vock-film-compact-width,100%);grid-template-columns:repeat(var(--vock-film-compact-columns,3),minmax(0,1fr))}
  .vock-cinematic-media[data-repeat="no"] .vock-cinematic-frame:nth-child(n+4){display:none}
- .vock-motion-toggle{width:44px;height:44px;bottom:11px;inset-inline-end:12px}
+ .vock-motion-toggle{min-height:44px;bottom:11px;inset-inline-end:12px;padding:0 12px}
  .vock-cinematic-hero .vock-intro{padding-block:40px 54px}
 }
 /* Actual second set photographs and short hosted video previews load only after intent. */

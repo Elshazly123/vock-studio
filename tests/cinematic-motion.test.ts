@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {filmstripLayout,filmstripReady,hoverVideoUrl,canAnimatePointer,MAX_HOVER_VIDEO_BYTES} from "../src/lib/cinematic-motion";
+import {filmstripLayout,filmstripReady,heroMotionEnabled,hoverVideoUrl,canAnimatePointer,MAX_HOVER_VIDEO_BYTES} from "../src/lib/cinematic-motion";
 
 test("filmstrip has identical halves, consistent panel widths and constant speed per photo",()=>{
  assert.deepEqual(filmstripLayout(6,true),{desktopWidth:"200%",compactWidth:"400%",columns:12,compactColumns:3,duration:"19.2s"});
@@ -29,4 +29,12 @@ test("pointer motion observes touch, reduced motion, slow connections and data s
  assert.equal(canAnimatePointer(true,true,false),false);
  assert.equal(canAnimatePointer(true,false,true),false);
  assert.equal(canAnimatePointer(true,false,false,"3g"),false);
+});
+
+test("respect system motion defaults but permit an explicit, persistent user choice",()=>{
+ assert.equal(heroMotionEnabled("system",false),false);
+ assert.equal(heroMotionEnabled("system",true),true);
+ assert.equal(heroMotionEnabled("on",false),true);
+ assert.equal(heroMotionEnabled("off",true),false);
+ assert.equal(heroMotionEnabled("off",false),false);
 });
