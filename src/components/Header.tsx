@@ -10,7 +10,7 @@ export default function Header({locale}:{locale:Locale}){
  const [pinned,setPinned]=useState(false);
  useEffect(()=>{const update=()=>setPinned(window.scrollY>16);update();window.addEventListener("scroll",update,{passive:true});return()=>window.removeEventListener("scroll",update)},[]);
  const links=[{href:"/portfolio",label:ar?"أعمالنا":"Portfolio"},{href:"/sets",label:s.nav_sets},{href:"/pricing",label:s.nav_pricing}];
- return <header className="vock-site-header" data-vock-pinned={pinned?"yes":undefined}>
+ return <header className="vock-site-header" data-vock-pinned={pinned?"yes":undefined} data-vock-home={path==="/"?"yes":undefined}>
   <div className="vock-header-inner">
    <Link href="/" className="vock-header-brand" aria-label="VOCK Studio" aria-current={path==="/"?"page":undefined}>
     <span className="font-black tracking-tighter text-2xl text-neutral-50">VOCK<span className="text-orange-500">©</span></span>

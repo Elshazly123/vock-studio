@@ -9,6 +9,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { getPublicCatalog } from "@/lib/public-catalog";
 import { toWhatsappLink } from "@/lib/types";
+import HomePackagePreview from "@/components/HomePackagePreview";
+import {getHomePricing} from "@/lib/home-pricing";
 import { getHomeSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
@@ -28,10 +30,10 @@ export const revalidate = 30;
 export async function generateMetadata(){const locale=await getLocale();return publicMetadata("/",locale==="ar"?"استوديو تصوير وبودكاست في مدينة نصر، القاهرة":"Photography & podcast studio in Nasr City, Cairo",locale==="ar"?"احجز سيت تصوير في VOCK Studio بمدينة نصر. شاهد أعمال البودكاست والريلز والتصوير الفوتوغرافي، وراجع الباقات والأسعار والمواعيد.":"Book a VOCK Studio set in Nasr City. Explore podcast, reels and photography projects, compare packages and check availability.",locale);}
 
 export default async function HomePage() {
-  const [sets,settings,work,locale,stories,savedMotion,instagramCovers]=await Promise.all([
+  const [sets,settings,work,locale,stories,savedMotion,instagramCovers,homePricing]=await Promise.all([
     getPublicCatalog(),
     getHomeSettings(),getHomepagePortfolio(),getLocale(),
-    prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12}),getHeroMotion(),getInstagramCovers()
+    prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12}),getHeroMotion(),getInstagramCovers(),getHomePricing()
   ]);
   const frames=settings.heroImages.length ? settings.heroImages.slice(0,6) : (process.env.VERCEL_ENV==="preview" ? Array.from({length:6},(_,i)=>"/images/hero/scene-"+(i+1)+".jpg") : sets.flatMap(st=>st.images).slice(0,6));
   const heroVideo=settings.heroVideoUrl&&/\.(mp4|webm)(\?|$)/i.test(settings.heroVideoUrl)?settings.heroVideoUrl:null;
@@ -42,6 +44,7 @@ export default async function HomePage() {
   const s = t(locale);
   const studioPhoto=sets.find(set=>set.slug==="classic-library")?.images[1]??sets.find(set=>set.images.length>1)?.images[1]??sets.find(set=>set.images.length)?.images[0];
   const serviceDetails=ar?["حلقات وحوارات","محتوى سوشيال ميديا","بورتريه ومحتوى براند","سيتات جاهزة بالساعة"]:["Episodes & interviews","Short-form social content","Portraits & brand imagery","Ready-to-shoot sets by the hour"];
+  const serviceSetSlugs=["green-podcast","black-office","beige-lounge","classic-library"];
   const mapsSrc = "https://maps.google.com/maps?q=" + encodeURIComponent(settings.address) + "&output=embed";
 
   return (
@@ -56,12 +59,17 @@ export default async function HomePage() {
           <Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
         </div>
       </section>}
-      <div className="vock-home-flow">
+      <div className="vock-home-flow vock-editorial-home">
       <HomeMotion />
       <nav className="vock-service-strip" aria-label={ar?"خدماتنا":"Services"}>
-        {servicePages.map((service,i)=><Link key={service.slug} href={servicePath(service.slug,locale)} className="vock-service-link">
-          <span className="vock-service-name">{service[locale].name}</span><span className="vock-service-detail">{serviceDetails[i]}</span>
-        </Link>)}
+        {servicePages.map((service,i)=>{
+          const set=sets.find(st=>st.slug===serviceSetSlugs[i]);
+          const photo=set?.images[1]??set?.images[0];
+          return <Link key={service.slug} href={servicePath(service.slug,locale)} className="vock-service-link">
+            {photo&&<span className="vock-service-photo"><Image src={photo} unoptimized={publicCatalogUrl(photo)||photo.startsWith("data:")} fill sizes="88px" alt="" className="object-cover"/></span>}
+            <span className="vock-service-text"><span className="vock-service-name">{service[locale].name}</span><span className="vock-service-detail">{serviceDetails[i]}</span></span>
+          </Link>
+        })}
       </nav>
       <section className="vock-home-shell vock-locations-section" aria-labelledby="home-sets-title">
         <div className="vock-section-heading vock-set-heading" data-vock-reveal><div><h2 id="home-sets-title">{s.pick_your_set}</h2><p>{ar?"اختار الديكور اللي يناسب فكرتك، وشوف تفاصيله قبل الحجز.":"Find the right setting for your story."}</p></div><Link href="/sets" className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"}</Link></div>
@@ -69,15 +77,17 @@ export default async function HomePage() {
       </section>
 
       <HomepageWork {...work} locale={locale} />
+      <HomePackagePreview categories={homePricing} locale={locale}/>
       <section className={"vock-studio-story"+(studioPhoto?" has-studio-photo":"")} aria-labelledby="vock-studio-title" data-vock-reveal>
         <div className="vock-home-shell vock-studio-story-inner">
         {studioPhoto&&<div className="vock-studio-story-photo"><Image src={studioPhoto} unoptimized={publicCatalogUrl(studioPhoto)||studioPhoto.startsWith("data:")} fill sizes="(max-width:760px) 100vw, 50vw" alt={ar?"من داخل استوديو VOCK":"Inside VOCK Studio"} className="object-cover"/></div>}
         <div className="vock-about-copy">
-          <h2 id="vock-studio-title">{s.about_title}</h2>
+          <h2 id="vock-studio-title">{ar?"جوا VOCK Studio":"Inside VOCK Studio"}</h2>
           <p>{s.about_body}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             {settings.heroVideoUrl&&<Watch url={settings.heroVideoUrl} ar={ar}/>}
-            <Link className="btn-secondary" href="/pricing#custom">{ar?"اطلب عرض سعر":"Request a quote"}</Link>
+            <Link className="btn-secondary" href="/sets">{ar?"استكشف الديكورات":"Explore the studio"}</Link>
+            <Link className="vock-inline-link self-center" href="/pricing#custom">{ar?"اطلب عرض سعر":"Request a quote"}</Link>
           </div>
         </div>
         </div>
@@ -99,12 +109,6 @@ export default async function HomePage() {
           <div className="vock-booking-actions"><Link href="/sets" className="btn-primary">{ar?"احجز سيت":"Book a set"}</Link><Link href="/pricing" className="vock-inline-link">{ar?"قارن الباقات":"Compare packages"}</Link></div>
         </div>
 
-      <div className="vock-faq">
-        <h2>{ar?"قبل ما تحجز":"Before booking"}</h2>
-        <div>
-          {[[ar?"إمتى الميعاد يتأكد؟":"When is my slot secured?",s.step3_b],[ar?"هل فيه عميل تاني وقت جلستي؟":"Is the studio shared?",ar?"الاستوديو بيستقبل حجز واحد في نفس الوقت، وبنسيب ساعة تجهيز بين الجلسات.":"One booking at a time, with an hour between sessions."],[ar?"هعرف العربون إزاي؟":"How much is the deposit?",ar?"هتلاقي العربون تحت سعر كل باقة، وبنراجع المبلغ بعد تطبيق الخصم.":"Each package shows the deposit. Discounts are reflected at checkout."]].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}
-        </div>
-      </div>
       </section>
 
       {["client","review","bts"].map(kind=>{
@@ -112,7 +116,16 @@ export default async function HomePage() {
         const heading=kind==="client"?(ar?"عملاؤنا":"Clients"):kind==="review"?(ar?"آراء العملاء":"Client reviews"):(ar?"من الكواليس":"On set");
         return list.length?<section key={kind} className="vock-home-shell vock-showcase" aria-labelledby={"showcase-"+kind}><div className="vock-section-heading" data-vock-reveal><h2 id={"showcase-"+kind}>{heading}</h2></div><ContentRail ar={ar} label={heading}><ul className="vock-showcase-row">{list.map(item=><li key={item.key} className="vock-showcase-note"><h3>{item.title}</h3>{kind==="review"?<blockquote className="mt-2 break-words">{item.body}</blockquote>:<p className="mt-2 break-words">{item.body}</p>}</li>)}</ul></ContentRail></section>:null;
       })}
-      <InstagramFeed posts={instagramCards(settings.instagramPosts,instagramCovers)} profile={instagramProfile(settings.instagramUrl)} locale={locale} />
+      <InstagramFeed posts={instagramCards(settings.instagramPosts,instagramCovers,6)} profile={instagramProfile(settings.instagramUrl)} locale={locale} />
+
+      <section className="vock-home-shell vock-home-faq" data-vock-reveal aria-labelledby="home-faq-title">
+        <div className="vock-faq">
+        <h2 id="home-faq-title">{ar?"قبل ما تحجز":"Before booking"}</h2>
+        <div>
+          {[[ar?"إمتى الميعاد يتأكد؟":"When is my slot secured?",s.step3_b],[ar?"هل فيه عميل تاني وقت جلستي؟":"Is the studio shared?",ar?"الاستوديو بيستقبل حجز واحد في نفس الوقت، وبنسيب ساعة تجهيز بين الجلسات.":"One booking at a time, with an hour between sessions."],[ar?"هعرف العربون إزاي؟":"How much is the deposit?",ar?"هتلاقي العربون تحت سعر كل باقة، وبنراجع المبلغ بعد تطبيق الخصم.":"Each package shows the deposit. Discounts are reflected at checkout."]].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+        </div>
+      </div>
+      </section>
 
       <section className="vock-contact-section" data-vock-reveal>
           <div className="vock-home-shell vock-contact-inner">

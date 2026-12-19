@@ -125,7 +125,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
   return <section id="home-portfolio" className="vock-home-work" aria-labelledby="home-work-title">
     <div className="vock-home-shell">
       <div className="vock-section-heading" data-vock-reveal>
-        <h2 id="home-work-title">{strings.portfolio}</h2>
+        <div><h2 id="home-work-title">{strings.title}</h2><p>{ar?"بودكاست، ريلز وتصوير من VOCK.":"Podcast, reels and photography by VOCK."}</p></div>
         <Link className="vock-inline-link" href="/portfolio">{ar?"كل الأعمال":"View all work"}</Link>
       </div>
       <ContentRail ar={ar} label={ar?"مختارات من كل أعمالنا":"Selected work"} kind="wide">
@@ -139,7 +139,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
             const previewUrl=hoverVideoUrl(asset,source);
             const portrait=project.orientation==="portrait";
             const reel=project.id===showreel?.id;
-            return <li key={project.id} className={portrait?"vock-home-work-portrait":"vock-home-work-landscape"}>
+            return <li key={project.id} className={(portrait?"vock-home-work-portrait":"vock-home-work-landscape")+(reel?" vock-work-showreel":"")}>
               <HoverWorkThumb previewUrl={previewUrl}>
                 <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="absolute inset-0 group">
                   <ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />

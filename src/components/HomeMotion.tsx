@@ -13,7 +13,7 @@ export default function HomeMotion(){
         if(!entry.isIntersecting)continue;
         observer.unobserve(entry.target);
         if(reduce.matches||!(entry.target instanceof HTMLElement)||typeof entry.target.animate!=="function")continue;
-        const animation=entry.target.animate([{opacity:.62,transform:"translate3d(0,12px,0)"},{opacity:1,transform:"translate3d(0,0,0)"}],{duration:620,easing:"cubic-bezier(.2,.75,.25,1)"});
+        const animation=entry.target.animate([{opacity:.8,transform:"translate3d(0,9px,0)"},{opacity:1,transform:"translate3d(0,0,0)"}],{duration:500,easing:"cubic-bezier(.2,.75,.25,1)"});
         animations.add(animation);
         animation.onfinish=()=>animations.delete(animation);
       }
