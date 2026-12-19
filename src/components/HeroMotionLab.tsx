@@ -9,7 +9,7 @@ import {depthPanel,depthPanelCount} from "@/lib/hero-depth";
 import {DEFAULT_HERO_MOTION,type HeroMotionSettings} from "@/lib/hero-motion-settings";
 
 type Frame={src:string;unoptimized:boolean};
-type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string;config?:HeroMotionSettings;showModes?:boolean;adminPreview?:boolean};
+type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string;config?:HeroMotionSettings;showModes?:boolean;adminPreview?:boolean;allowPreviewMotion?:boolean};
 
 const labels={
  depth:{en:"Depth gallery",ar:"معرض المنظور"},
@@ -18,21 +18,24 @@ const labels={
  editorial:{en:"Editorial studio",ar:"عرض تحريري"},
 };
 
-export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta,config=DEFAULT_HERO_MOTION,showModes=false,adminPreview=false}:Props){
+export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta,config=DEFAULT_HERO_MOTION,showModes=false,adminPreview=false,allowPreviewMotion=false}:Props){
  const stage=useRef<HTMLDivElement>(null);
  const timeline=useRef<gsap.core.Timeline|null>(null);
+ const syncDepth=useRef<()=>void>(()=>{});
  const [mode,setMode]=useState<HeroLabMode>(config.mode);
  const publicHero=!adminPreview&&!showModes;
  const drag=useRef<{x:number;offset:number;id:number}|null>(null);
  const offset=useRef(0);
  const repaint=useRef<()=>void>(()=>{});
  const [systemAllowed,setSystemAllowed]=useState(false);
+ const [previewOverride,setPreviewOverride]=useState(false);
+ const [motionPreference,setMotionPreference]=useState("checking");
  const [choice,setChoice]=useState<"system"|"on"|"off">("system");
  const [visible,setVisible]=useState(false);
  const [inView,setInView]=useState(false);
  const [loaded,setLoaded]=useState<Set<string>>(new Set());
  const [failed,setFailed]=useState<Set<string>>(new Set());
- const enabled=publicHero ? systemAllowed&&config.autoplay&&choice!=="off" : choice==="on"||(choice==="system"&&systemAllowed&&config.autoplay);
+ const enabled=publicHero ? (previewOverride||(systemAllowed&&config.autoplay))&&choice!=="off" : choice==="on"||(choice==="system"&&systemAllowed&&config.autoplay);
  const usable=frames.filter(frame=>!failed.has(frame.src));
  const shots=usable.slice(0,mode==="depth"?7:mode==="layers"?4:3);
  const depthCount=depthPanelCount(shots.length);
@@ -48,45 +51,75 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  useEffect(()=>{
    const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
    const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
-   const motion=()=>setSystemAllowed(!preference.matches&&!connection?.saveData);
+   const force=allowPreviewMotion&&new URLSearchParams(window.location.search).get("motion")==="on";
+   setPreviewOverride(force);
+   const motion=()=>{setSystemAllowed(!preference.matches&&!connection?.saveData);setMotionPreference(force?"preview-override":preference.matches?"reduced-motion":connection?.saveData?"save-data":"normal")};
    const visibility=()=>setVisible(!document.hidden);
    motion();visibility();
    preference.addEventListener("change",motion);
    document.addEventListener("visibilitychange",visibility);
    const hero=stage.current?.closest("section");
-   const observer=hero&&typeof IntersectionObserver!=="undefined"?new IntersectionObserver(([entry])=>setInView(entry.isIntersecting),{threshold:.12}):null;
-   if(hero&&observer)observer.observe(hero);else setInView(true);
+   if(hero){const bounds=hero.getBoundingClientRect();setInView(bounds.bottom>0&&bounds.top<window.innerHeight);}else setInView(true);
+   const observer=hero&&typeof IntersectionObserver!=="undefined"?new IntersectionObserver(([entry])=>setInView(entry.isIntersecting),{threshold:0}):null;
+   if(hero&&observer)observer.observe(hero);
    return()=>{preference.removeEventListener("change",motion);document.removeEventListener("visibilitychange",visibility);observer?.disconnect()};
- },[]);
+ },[allowPreviewMotion]);
+
+ // The perspective gallery uses its own browser animation clock, independently of GSAP.
+ // Render once even before images finish, and resume without a jump after visibility changes.
+ useEffect(()=>{
+   if(mode!=="depth"||!stage.current)return;
+   const el=stage.current;
+   const panels=Array.from(el.querySelectorAll<HTMLElement>("[data-depth-panel]"));
+   if(!panels.length)return;
+   let w=el.clientWidth,h=el.clientHeight,phase=0,last=0,frameId=0;
+   const paint=()=>{
+     if(!w||!h)return;
+     for(let i=0;i<panels.length;i++){
+       const panel=panels[i],shape=depthPanel(i,phase+offset.current,panels.length,w,h,config.depth);
+       const visibility=shape.visible?"visible":"hidden";
+       if(panel.style.visibility!==visibility)panel.style.visibility=visibility;
+       if(shape.visible)panel.style.transform=shape.matrix;
+     }
+   };
+   const tick=(timestamp:number)=>{
+     frameId=0;
+     if(!runningRef.current||drag.current){last=0;el.dataset.motionActive="no";return}
+     if(last)phase=(phase+Math.min(64,Math.max(0,timestamp-last))*config.speed/1050)%panels.length;
+     last=timestamp;paint();el.dataset.motionActive="yes";
+     frameId=requestAnimationFrame(tick);
+   };
+   const sync=()=>{
+     if(runningRef.current&&!drag.current){if(!frameId){last=0;frameId=requestAnimationFrame(tick)}}
+     else {if(frameId)cancelAnimationFrame(frameId);frameId=0;last=0;el.dataset.motionActive="no";}
+   };
+   const size=()=>{w=el.clientWidth;h=el.clientHeight;paint()};
+   repaint.current=paint;syncDepth.current=sync;paint();sync();
+   const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(size):null;
+   resize?.observe(el);window.addEventListener("resize",size);
+   return()=>{if(frameId)cancelAnimationFrame(frameId);resize?.disconnect();window.removeEventListener("resize",size);repaint.current=()=>{};syncDepth.current=()=>{}};
+ },[mode,signature,config.speed,config.depth]);
+
+ // A cached Next.js image can finish loading before the component's callback registers.
+ // Recover readiness from completed DOM images instead of waiting for a callback that may never fire.
+ useEffect(()=>{
+   const el=stage.current;if(!el)return;
+   const images=Array.from(el.querySelectorAll<HTMLImageElement>("img[data-motion-index]"));
+   const scan=()=>{
+     const complete=images.flatMap(img=>{const index=Number(img.getAttribute("data-motion-index"));return img.complete&&img.naturalWidth>0&&usable[index]?[usable[index].src]:[]});
+     if(complete.length)setLoaded(previous=>{const next=new Set(previous);complete.forEach(src=>next.add(src));return next.size===previous.size?previous:next});
+   };
+   scan();images.forEach(img=>img.addEventListener("load",scan));
+   return()=>images.forEach(img=>img.removeEventListener("load",scan));
+ },[mode,signature,inset?.src]);
 
  useEffect(()=>{
-   if(!stage.current||(!ready&&mode!=="depth"))return;
+   if(!stage.current||!ready||mode==="depth")return;
    const el=stage.current;
-   let resize:ResizeObserver|undefined;
    const ctx=gsap.context(()=>{
      const tl=gsap.timeline({paused:true,repeat:-1});
      timeline.current=tl;
-     if(mode==="depth"){
-       const panels=gsap.utils.toArray<HTMLElement>("[data-depth-panel]",el);
-       const clock={phase:0};
-       let w=el.clientWidth,h=el.clientHeight;
-       const paint=()=>{
-         if(!w||!h)return;
-         panels.forEach((panel,i)=>{
-           const shape=depthPanel(i,clock.phase+offset.current,panels.length,w,h,config.depth);
-           const visibility=shape.visible?"visible":"hidden";
-           if(panel.style.visibility!==visibility)panel.style.visibility=visibility;
-           if(shape.visible)panel.style.transform=shape.matrix;
-         });
-       };
-       repaint.current=paint;
-       paint();
-       if(typeof ResizeObserver!=="undefined"){
-         resize=new ResizeObserver(()=>{w=el.clientWidth;h=el.clientHeight;paint()});
-         resize.observe(el);
-       }
-       tl.to(clock,{phase:panels.length,duration:panels.length*1.05,ease:"none",onUpdate:paint},0);
-     }else if(mode==="layers"){
+     if(mode==="layers"){
        const panels=gsap.utils.toArray<HTMLElement>("[data-lab-tile]",el);
        const pictures=panels.map(panel=>panel.querySelector("img")).filter(Boolean);
        gsap.set(panels,{yPercent:0,rotation:0});
@@ -130,28 +163,37 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
      tl.timeScale(config.speed);
      if(runningRef.current)tl.play();
    },el);
-   return()=>{resize?.disconnect();timeline.current?.kill();timeline.current=null;repaint.current=()=>{};ctx.revert()};
+   return()=>{timeline.current?.kill();timeline.current=null;ctx.revert()};
  },[mode,ready,signature,config.speed,config.depth,publicHero]);
 
  useEffect(()=>{
+   if(mode==="depth"){syncDepth.current();return;}
    if(running&&!drag.current)timeline.current?.play();
    else timeline.current?.pause();
  },[running,mode,ready]);
 
+ // Release a drag even if a mouse-up lands outside the gallery or the window loses focus.
+ useEffect(()=>{
+   function release(){if(!drag.current)return;drag.current=null;syncDepth.current();if(runningRef.current)timeline.current?.play()}
+   function finish(e:PointerEvent){if(drag.current?.id===e.pointerId)release()}
+   window.addEventListener("pointerup",finish);window.addEventListener("pointercancel",finish);window.addEventListener("blur",release);
+   return()=>{window.removeEventListener("pointerup",finish);window.removeEventListener("pointercancel",finish);window.removeEventListener("blur",release)};
+ },[]);
+
  const onLoaded=(src:string)=>setLoaded(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const onFailed=(src:string)=>setFailed(prev=>prev.has(src)?prev:new Set([...prev,src]));
- const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small&&!adminPreview} loading={index===0&&!small&&!adminPreview?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
+ const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" data-motion-index={usable.findIndex(item=>item.src===frame.src)} fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small&&!adminPreview} loading={index===0&&!small&&!adminPreview?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
  const select=(next:HeroLabMode)=>{setMode(next);offset.current=0;setChoice("on")};
 
  return <div className="vock-hero-lab" data-lab-mode={mode} data-public-hero={publicHero?"yes":"no"}>
    <section className="vock-hero vock-lab-hero" data-mode={mode} data-background={background} data-background-motion={backgroundMotion&&enabled&&visible&&inView?"yes":"no"} style={{"--vock-ambient-strength":backgroundIntensity} as CSSProperties} data-lighting={config.lighting?"yes":"no"} data-intro={config.intro?"yes":"no"} aria-labelledby={adminPreview?"hero-admin-title":"hero-title"}>
      {mode==="depth"&&<div className="vock-depth-atmosphere" aria-hidden="true"><div className="vock-ambient-glow"/><div className="vock-ambient-architecture"/><div className="vock-ambient-grain"/></div>}
-     <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-images-ready={ready?"yes":"no"} data-draggable={mode==="depth"&&config.interactive&&enabled?"yes":"no"} aria-hidden="true"
-       onPointerDown={e=>{if(mode!=="depth"||!config.interactive||!enabled||e.button!==0)return;drag.current={x:e.clientX,offset:offset.current,id:e.pointerId};timeline.current?.pause();e.currentTarget.setPointerCapture(e.pointerId)}}
-       onPointerMove={e=>{if(!drag.current||drag.current.id!==e.pointerId)return;offset.current=drag.current.offset-(e.clientX-drag.current.x)/Math.max(30,e.currentTarget.clientWidth/10);repaint.current()}}
-       onLostPointerCapture={()=>{drag.current=null;if(runningRef.current)timeline.current?.play()}}
+     <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-motion-preference={motionPreference} data-images-ready={ready?"yes":"no"} data-draggable={mode==="depth"&&config.interactive&&enabled?"yes":"no"} aria-hidden="true"
+       onPointerDown={e=>{if(mode!=="depth"||!config.interactive||!enabled||e.button!==0)return;drag.current={x:e.clientX,offset:offset.current,id:e.pointerId};timeline.current?.pause();syncDepth.current();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{drag.current=null;syncDepth.current()}}}
+       onPointerMove={e=>{if(!drag.current||drag.current.id!==e.pointerId)return;if(e.pointerType==="mouse"&&e.buttons===0){drag.current=null;syncDepth.current();return}offset.current=drag.current.offset-(e.clientX-drag.current.x)/Math.max(30,e.currentTarget.clientWidth/10);repaint.current()}}
+       onLostPointerCapture={()=>{drag.current=null;syncDepth.current();if(runningRef.current)timeline.current?.play()}}
        onPointerUp={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}}
-       onPointerCancel={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);drag.current=null;if(runningRef.current)timeline.current?.play()}}>
+       onPointerCancel={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);drag.current=null;syncDepth.current();if(runningRef.current)timeline.current?.play()}}>
        {mode==="depth"&&shots.length===1?<div className="vock-lab-canvas"><div className="vock-lab-scene">{photo(shots[0],0)}</div></div>:mode==="depth"?<div className="vock-depth-track">{Array.from({length:depthCount},(_,i)=>{const frame=shots[i%shots.length];return <div key={i} data-depth-panel className="vock-depth-panel">{photo(frame,i)}</div>})}</div>:mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
          {shots.map((frame,i)=><div key={frame.src} className="vock-lab-scene" data-lab-scene>{photo(frame,i)}</div>)}
        </div>}
@@ -163,7 +205,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{description}</p>
        <div className="vock-hero-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>
      </div>
-     {publicHero&&systemAllowed&&config.autoplay&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
+     {publicHero&&(previewOverride||(systemAllowed&&config.autoplay))&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
    </section>
    {!publicHero&&<div className="vock-lab-toolbar">
      <div className="vock-lab-toolbar-inner">

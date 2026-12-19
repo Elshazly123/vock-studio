@@ -46,7 +46,7 @@ export default async function HomePage() {
 
   return (
     <>
-      {labPhotos.length>=2?<HeroMotionLab config={config} frames={heroFrames(labPhotos)} ar={ar} title1={s.hero_title_1} title2={s.hero_title_2} eyebrow={s.hero_eyebrow} description={s.hero_sub} cta={s.hero_cta}/>:<section className="vock-hero vock-cinematic-hero" aria-labelledby="hero-title">
+      {labPhotos.length>=2?<HeroMotionLab config={config} allowPreviewMotion={process.env.VERCEL_ENV==="preview"} frames={heroFrames(labPhotos)} ar={ar} title1={s.hero_title_1} title2={s.hero_title_2} eyebrow={s.hero_eyebrow} description={s.hero_sub} cta={s.hero_cta}/>:<section className="vock-hero vock-cinematic-hero" aria-labelledby="hero-title">
         <CinematicHeroMedia frames={frames.map(src=>({src,unoptimized:publicCatalogUrl(src)||src.startsWith("data:")}))} videoSrc={heroVideo} ar={ar} staticOnly/>
         <div className="vock-intro vock-cinematic-intro">
           <p className="vock-hero-eyebrow font-mono">{s.hero_eyebrow}</p>
