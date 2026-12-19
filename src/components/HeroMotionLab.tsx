@@ -5,11 +5,13 @@ import Link from "next/link";
 import {useEffect, useRef, useState} from "react";
 import {gsap} from "gsap";
 import {HERO_LAB_MODES,type HeroLabMode} from "@/lib/hero-lab";
+import {depthPanel,depthPanelCount} from "@/lib/hero-depth";
 
 type Frame={src:string;unoptimized:boolean};
 type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string};
 
 const labels={
+ depth:{en:"Depth gallery",ar:"معرض المنظور"},
  cinematic:{en:"Cinematic reveal",ar:"كشف سينمائي"},
  layers:{en:"Living collage",ar:"كولاج حي"},
  editorial:{en:"Editorial studio",ar:"عرض تحريري"},
@@ -18,7 +20,7 @@ const labels={
 export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta}:Props){
  const stage=useRef<HTMLDivElement>(null);
  const timeline=useRef<gsap.core.Timeline|null>(null);
- const [mode,setMode]=useState<HeroLabMode>("cinematic");
+ const [mode,setMode]=useState<HeroLabMode>("depth");
  const [systemAllowed,setSystemAllowed]=useState(false);
  const [choice,setChoice]=useState<"system"|"on"|"off">("system");
  const [visible,setVisible]=useState(false);
@@ -27,7 +29,8 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  const [failed,setFailed]=useState<Set<string>>(new Set());
  const enabled=choice==="on"||(choice==="system"&&systemAllowed);
  const usable=frames.filter(frame=>!failed.has(frame.src));
- const shots=usable.slice(0,mode==="layers"?4:3);
+ const shots=usable.slice(0,mode==="depth"?7:mode==="layers"?4:3);
+ const depthCount=depthPanelCount(shots.length);
  const inset=usable[Math.min(3,usable.length-1)];
  const ready=shots.length>=2&&shots.every(frame=>loaded.has(frame.src))&&(mode!=="editorial"||!inset||loaded.has(inset.src));
  const signature=shots.map(frame=>frame.src).join("|");
@@ -49,12 +52,31 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  },[]);
 
  useEffect(()=>{
-   if(!stage.current||!ready)return;
+   if(!stage.current||(!ready&&mode!=="depth"))return;
    const el=stage.current;
+   let resize:ResizeObserver|undefined;
    const ctx=gsap.context(()=>{
      const tl=gsap.timeline({paused:true,repeat:-1});
      timeline.current=tl;
-     if(mode==="layers"){
+     if(mode==="depth"){
+       const panels=gsap.utils.toArray<HTMLElement>("[data-depth-panel]",el);
+       const clock={phase:0};
+       let w=el.clientWidth,h=el.clientHeight;
+       const paint=()=>{
+         if(!w||!h)return;
+         panels.forEach((panel,i)=>{
+           const shape=depthPanel(i,clock.phase,panels.length,w,h);
+           panel.style.visibility=shape.visible?"visible":"hidden";
+           if(shape.visible)panel.style.transform=shape.matrix;
+         });
+       };
+       paint();
+       if(typeof ResizeObserver!=="undefined"){
+         resize=new ResizeObserver(()=>{w=el.clientWidth;h=el.clientHeight;paint()});
+         resize.observe(el);
+       }
+       tl.to(clock,{phase:panels.length,duration:panels.length*1.05,ease:"none",onUpdate:paint},0);
+     }else if(mode==="layers"){
        const panels=gsap.utils.toArray<HTMLElement>("[data-lab-tile]",el);
        const pictures=panels.map(panel=>panel.querySelector("img")).filter(Boolean);
        gsap.set(panels,{yPercent:0,rotation:0});
@@ -97,7 +119,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
      }
      if(runningRef.current)tl.play();
    },el);
-   return()=>{timeline.current?.kill();timeline.current=null;ctx.revert()};
+   return()=>{resize?.disconnect();timeline.current?.kill();timeline.current=null;ctx.revert()};
  },[mode,ready,signature]);
 
  useEffect(()=>{
@@ -107,13 +129,13 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
 
  const onLoaded=(src:string)=>setLoaded(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const onFailed=(src:string)=>setFailed(prev=>prev.has(src)?prev:new Set([...prev,src]));
- const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small} loading={index===0&&!small?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
+ const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small} loading={index===0&&!small?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
  const select=(next:HeroLabMode)=>{setMode(next);setChoice("on")};
 
  return <div className="vock-hero-lab" data-lab-mode={mode}>
    <section className="vock-hero vock-lab-hero" data-mode={mode} aria-labelledby="hero-title">
      <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-images-ready={ready?"yes":"no"} aria-hidden="true">
-       {mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
+       {mode==="depth"?<div className="vock-depth-track">{Array.from({length:depthCount},(_,i)=>{const frame=shots[i%shots.length];return <div key={i} data-depth-panel className="vock-depth-panel">{photo(frame,i)}</div>})}</div>:mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
          {shots.map((frame,i)=><div key={frame.src} className="vock-lab-scene" data-lab-scene>{photo(frame,i)}</div>)}
        </div>}
        {mode==="editorial"&&inset&&<div className="vock-lab-inset">{photo(inset,4,true)}</div>}

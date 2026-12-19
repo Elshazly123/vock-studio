@@ -633,3 +633,21 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-lab-modes{justify-content:center;gap:5px}
  .vock-lab-modes button,.vock-lab-play{padding:8px 10px;font-size:11px}
 }
+
+/* VOCK Depth Gallery — the photo strip sits below the copy, in its own space. */
+.vock-lab-hero[data-mode="depth"]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;min-height:0;background:radial-gradient(ellipse at 50% 90%,#251710 0%,#100d0c 48%,#0b0b0b 86%);padding-block:0 10px;overflow:hidden}
+.vock-lab-hero[data-mode="depth"]::before{display:none}
+.vock-lab-hero[data-mode="depth"] .vock-lab-copy{grid-row:1;width:min(100%,58rem);padding:clamp(28px,3.6vw,54px) 18px 20px;text-shadow:none}
+.vock-lab-hero[data-mode="depth"] .vock-lab-copy h1{font-size:clamp(2.2rem,3.8vw,4.05rem);margin-block:12px 10px}
+.vock-lab-hero[data-mode="depth"] .vock-hero-actions{margin-top:20px}
+.vock-lab-hero[data-mode="depth"] .vock-lab-stage{position:relative;grid-row:2;inset:auto;width:100%;height:clamp(220px,26vw,350px);z-index:0;overflow:hidden}
+.vock-depth-track{position:absolute;inset:0;overflow:hidden}
+.vock-depth-panel{position:absolute;top:0;left:0;width:240px;height:280px;transform-origin:0 0;visibility:hidden;overflow:hidden;background:#181310;backface-visibility:hidden;border:1px solid #e3b18a35}
+.vock-depth-panel img{object-fit:cover;object-position:center;filter:saturate(.96) contrast(1.02)}
+.vock-lab-hero[data-mode="depth"] .vock-lab-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#100b080d,transparent 28%);border-bottom:1px solid #b56c3b15}
+@media(max-width:680px){
+ .vock-lab-hero[data-mode="depth"] .vock-lab-copy{padding-top:30px;padding-bottom:16px}
+ .vock-lab-hero[data-mode="depth"] .vock-lab-copy h1{font-size:clamp(1.95rem,7.7vw,3rem)}
+ .vock-lab-hero[data-mode="depth"] .vock-lab-stage{height:clamp(170px,48vw,240px)}
+ .vock-lab-hero[data-mode="depth"] .vock-hero-actions{margin-top:16px}
+}
