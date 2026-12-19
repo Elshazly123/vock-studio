@@ -6,7 +6,7 @@ import { filmstripLayout, filmstripReady, heroMotionEnabled, type HeroMotionChoi
 
 type Frame={src:string;unoptimized:boolean};
 
-export default function CinematicHeroMedia({frames,videoSrc,ar}:{frames:Frame[];videoSrc:string|null;ar:boolean}){
+export default function CinematicHeroMedia({frames,videoSrc,ar,staticOnly=false}:{frames:Frame[];videoSrc:string|null;ar:boolean;staticOnly?:boolean}){
   const stage=useRef<HTMLDivElement>(null);
   const video=useRef<HTMLVideoElement>(null);
   const loaded=useRef(new Set<number>());
@@ -18,8 +18,8 @@ export default function CinematicHeroMedia({frames,videoSrc,ar}:{frames:Frame[];
   const [ready,setReady]=useState(false);
   const [videoReady,setVideoReady]=useState(false);
   const [videoFailed,setVideoFailed]=useState(false);
-  const enabled=heroMotionEnabled(choice,systemAllowed);
-  const allowed=enabled||activated;
+  const enabled=!staticOnly&&heroMotionEnabled(choice,systemAllowed);
+  const allowed=!staticOnly&&(enabled||activated);
   const running=enabled&&inView&&visible;
   const repeated=allowed&&frames.length>1;
   const changeMotion=()=>{
@@ -75,7 +75,7 @@ export default function CinematicHeroMedia({frames,videoSrc,ar}:{frames:Frame[];
       {allowed&&videoSrc&&!videoFailed&&<video ref={video} className={"vock-hero-video vock-cinematic-video"+(videoReady?" is-ready":"")} src={videoSrc} muted playsInline loop preload="metadata" onPlaying={()=>setVideoReady(true)} onError={()=>{setVideoReady(false);setVideoFailed(true);}}/>}
       <div className="vock-cinematic-light"/>
     </div>
-    {(frames.length>1||videoSrc)&&<button type="button" className="vock-motion-toggle" data-motion-enabled={enabled?"yes":"no"} onClick={changeMotion} aria-label={enabled?(ar?"إيقاف حركة الخلفية":"Pause background motion"):(ar?"تشغيل حركة الخلفية":"Play background motion")} title={enabled?(ar?"إيقاف الحركة":"Pause motion"):(ar?"تشغيل الحركة":"Play motion")}>
+    {!staticOnly&&(frames.length>1||videoSrc)&&<button type="button" className="vock-motion-toggle" data-motion-enabled={enabled?"yes":"no"} onClick={changeMotion} aria-label={enabled?(ar?"إيقاف حركة الخلفية":"Pause background motion"):(ar?"تشغيل حركة الخلفية":"Play background motion")} title={enabled?(ar?"إيقاف الحركة":"Pause motion"):(ar?"تشغيل الحركة":"Play motion")}>
       <span aria-hidden="true" className={enabled?"vock-motion-pause":"vock-motion-play"}/>
       <span className="vock-motion-label">{enabled?(ar?"إيقاف الحركة":"Pause motion"):(ar?"تشغيل الحركة":"Play motion")}</span>
     </button>}

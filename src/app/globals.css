@@ -897,3 +897,127 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 
 .vock-home-flow .vock-social-section{padding-block:clamp(24px,2.6vw,36px)}
 .vock-home-flow .vock-social-heading{margin-bottom:12px}
+
+
+/* Public editorial homepage — studio photographs lead, controls stay out of the hero. */
+@media(prefers-reduced-motion:no-preference){
+ .vock-hero-lab[data-public-hero="yes"] .vock-ambient-glow{animation:vock-brand-light 4.5s ease-out 1 both;animation-play-state:paused;will-change:auto}
+ .vock-hero-lab[data-public-hero="yes"] .vock-lab-hero[data-background-motion="yes"] .vock-ambient-glow{animation-play-state:running}
+}
+.vock-home-flow{background:#0c0b0a;color:#f4f1ee}
+.vock-home-flow .vock-home-shell{width:min(100%,80rem);padding-inline:clamp(20px,4vw,56px)}
+.vock-home-flow .vock-section-heading{align-items:flex-end;margin-bottom:20px}
+.vock-home-flow .vock-section-heading h2,.vock-studio-story h2,.vock-plan-section h2{font-size:clamp(1.7rem,2.9vw,2.65rem);line-height:1.21;font-weight:700;letter-spacing:-.035em;color:#f8f5f1}
+[dir="rtl"] .vock-home-flow :is(.vock-section-heading h2,.vock-studio-story h2,.vock-plan-section h2){letter-spacing:0}
+.vock-home-flow .vock-section-heading p{font-size:14px;color:#b4aaa5;line-height:1.6;margin-top:7px}
+.vock-home-flow .vock-inline-link{color:#f6a46a;text-underline-offset:5px}
+
+/* A restrained, readable service index — no repeated image blocks or arrows. */
+.vock-home-flow .vock-service-strip{width:min(calc(100% - 40px),72.8rem);max-width:none;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #342923;background:linear-gradient(110deg,#1b1411,#100e0d 70%);border-radius:11px;margin:clamp(16px,2.3vw,28px) auto 0;overflow:hidden}
+.vock-home-flow .vock-service-link{min-width:0;min-height:87px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:start;gap:5px;padding:17px clamp(12px,2.3vw,26px);border:0;background:transparent}
+.vock-home-flow .vock-service-link+.vock-service-link{border-inline-start:1px solid #3a2e27}
+.vock-home-flow .vock-service-name{font-size:clamp(14px,1.3vw,17px);line-height:1.35;font-weight:650;color:#f6f0eb}
+.vock-home-flow .vock-service-detail{font-size:12px;line-height:1.45;font-weight:400;color:#b5a9a2}
+.vock-home-flow .vock-service-link:is(:hover,:focus-visible){background:#281a13}
+.vock-home-flow .vock-service-link:is(:hover,:focus-visible) .vock-service-name{color:#f9ad76}
+.vock-home-flow .vock-service-link::after{inset-inline:18px;bottom:0;height:1px;background:#f97316}
+
+/* Large, real set photos, with readable names and booking action integrated into the image. */
+.vock-home-flow .vock-locations-section{padding-block:clamp(36px,5.1vw,64px) clamp(30px,4vw,52px)}
+.vock-home-flow .vock-rail-locations .vock-set-catalog-rail{grid-auto-columns:calc((100% - 36px)/3.2);gap:18px;align-items:stretch}
+.vock-home-flow .vock-rail-locations .vock-set-card{position:relative;display:block;isolation:isolate;border:1px solid #3b2d25;border-radius:11px;overflow:hidden;background:#171310;min-width:0}
+.vock-home-flow .vock-rail-locations .vock-set-photo{aspect-ratio:4/3;border:0;border-radius:0;box-shadow:none}
+.vock-home-flow .vock-rail-locations .vock-set-card .vock-set-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0b0909ec 0%,#0b0909af 17%,#0b09092b 48%,transparent 68%);z-index:1;pointer-events:none}
+.vock-home-flow .vock-rail-locations .vock-set-card-copy{position:absolute;z-index:2;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:18px 16px;pointer-events:none}
+.vock-home-flow .vock-rail-locations .vock-set-card-copy h3{font-size:clamp(17px,1.6vw,22px);line-height:1.2;color:#fff;font-weight:650}
+.vock-home-flow .vock-rail-locations .vock-set-card-copy p{color:#ded4ce;font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vock-home-flow .vock-rail-locations .vock-set-card-action{display:inline-flex;flex:none;align-self:flex-end;padding:5px 0;border-bottom:1px solid #f4a36b;color:#ffd1af;font-size:11px;white-space:nowrap}
+.vock-home-flow .vock-rail-locations .vock-set-card:focus-visible{outline:2px solid #fb923c;outline-offset:-3px}
+.vock-home-flow .vock-rail-locations .vock-set-card:is(:hover,:focus-visible) .vock-primary-photo{transform:scale(1.045)}
+.vock-home-flow .vock-rail{display:flex;flex-direction:column;min-width:0}
+.vock-home-flow .vock-rail-controls{order:2;align-self:stretch;margin:7px 0 0!important;gap:8px}
+.vock-home-flow .vock-rail-controls .rail-arrow{min-height:36px;min-width:36px;border-radius:8px;background:#171310;border:1px solid #3a2d26;color:#f8e9df}
+.vock-home-flow .vock-rail-controls .rail-arrow:disabled{opacity:.35}
+
+/* A separate gallery rhythm for the portfolio; compact project captions, single row. */
+.vock-home-flow #home-portfolio.vock-home-work{padding-block:clamp(30px,4vw,52px);background:#14110f;border-block:1px solid #2b211d}
+.vock-home-flow #home-portfolio .vock-home-shell{padding-inline:clamp(20px,4vw,56px)}
+.vock-home-flow #home-portfolio .vock-section-heading{margin-bottom:20px}
+.vock-home-flow .vock-home-work-row{grid-auto-columns:calc((100% - 48px)/5);gap:12px}
+.vock-home-flow .vock-home-work-row .vock-work-thumb{aspect-ratio:5/4;border:1px solid #3a2e27;border-radius:8px}
+.vock-home-flow .vock-home-work-row .vock-work-caption{padding:10px 2px 2px}
+.vock-home-flow .vock-home-work-row .vock-work-caption p{color:#e4a77e;font-size:11px}
+.vock-home-flow .vock-home-work-row .vock-work-caption h3{font-size:14px;line-height:1.45;color:#f2ede8}
+.vock-home-flow .vock-home-work-row .vock-work-thumb .portfolio-compact-open{width:36px;height:36px;inset-block-end:8px;inset-inline-end:8px}
+
+/* Studio introduction: a genuine interior photo, a short description and a quote link. */
+.vock-studio-story{padding-block:clamp(38px,5vw,68px);background:#0c0b0a}
+.vock-studio-story-inner{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(27px,5vw,72px);align-items:center}
+.vock-studio-story.has-studio-photo .vock-studio-story-inner{grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr)}
+.vock-studio-story-photo{position:relative;aspect-ratio:16/10;overflow:hidden;border-radius:10px;border:1px solid #3a2d25;background:#191410}
+.vock-studio-story-photo::after{position:absolute;content:"";inset:0;background:linear-gradient(125deg,#130a0720,transparent 65%);pointer-events:none}
+.vock-studio-story .vock-about-copy>p{color:#c3b8b1;max-width:57ch;font-size:15px;line-height:1.85}
+.vock-studio-story .vock-about-copy{padding-block:8px}
+
+/* Booking and FAQ share one compact panel, without altering policies or availability. */
+.vock-plan-section{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,5vw,70px);padding-block:0 clamp(42px,5.7vw,72px)}
+.vock-plan-section .vock-booking-guide,.vock-plan-section .vock-faq{min-width:0;padding:clamp(20px,2.5vw,30px);background:linear-gradient(155deg,#201712,#14110e 72%);border:1px solid #3c2d25;border-radius:11px}
+.vock-plan-section .vock-faq{display:block}
+.vock-plan-section h2{font-size:clamp(1.4rem,2.2vw,2rem);margin-bottom:20px}
+.vock-plan-section .vock-booking-guide ol{margin:0;gap:17px}
+.vock-plan-section .vock-booking-guide li>span{width:30px;height:30px;border-color:#68462f;color:#f7a86e;background:#291b13}
+.vock-plan-section .vock-booking-guide p,.vock-plan-section .vock-faq p{color:#bcaea5}
+.vock-plan-section .vock-faq details{border-color:#45352b}
+.vock-plan-section .vock-booking-actions{margin-top:22px}
+
+/* Instagram gets a dedicated compact editorial layout, not a second portfolio. */
+.vock-home-flow .vock-social-section{padding-block:clamp(22px,3vw,42px);border-block:1px solid #30251f;background:#15110f}
+.vock-home-flow .vock-social-section>.vock-home-shell{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,2.8fr);align-items:center;gap:clamp(18px,3vw,36px)}
+.vock-home-flow .vock-social-heading{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:0}
+.vock-home-flow .vock-social-row{grid-auto-columns:calc((100% - 48px)/5)}
+.vock-home-flow .vock-social-row[data-count="1"]{grid-auto-columns:minmax(0,220px)}
+.vock-home-flow .vock-social-row[data-count="2"]{grid-auto-columns:minmax(0,min(220px,calc((100% - 12px)/2)))}
+.vock-home-flow .vock-social-row[data-count="3"]{grid-auto-columns:minmax(0,min(220px,calc((100% - 24px)/3)))}
+.vock-home-flow .vock-social-row[data-count="4"]{grid-auto-columns:calc((100% - 36px)/4)}
+.vock-home-flow .vock-social-card{border-radius:9px;aspect-ratio:4/5}
+.vock-home-flow .vock-contact-section{background:#0f0d0c;border-color:#2d241e}
+.vock-home-flow .vock-contact-inner{padding-block:clamp(32px,4vw,52px)}
+.vock-home-flow .vock-contact-inner iframe{height:clamp(200px,22vw,255px)}
+
+@media(max-width:1023px){
+ .vock-home-flow .vock-rail-locations .vock-set-catalog-rail{grid-auto-columns:calc((100% - 28px)/2.45);gap:14px}
+ .vock-home-flow .vock-home-work-row{grid-auto-columns:calc((100% - 36px)/4)}
+ .vock-home-flow .vock-social-section>.vock-home-shell{grid-template-columns:minmax(0,1fr);gap:16px}
+ .vock-home-flow .vock-social-heading{flex-direction:row;align-items:center;justify-content:space-between}
+ .vock-home-flow .vock-social-row{grid-auto-columns:calc((100% - 36px)/4)}
+}
+@media(max-width:760px){
+ .vock-home-flow .vock-service-strip{grid-template-columns:repeat(2,minmax(0,1fr));width:calc(100% - 32px);margin-top:12px}
+ .vock-home-flow .vock-service-link{min-height:74px;padding:13px 14px}
+ .vock-home-flow .vock-service-link:nth-child(3){border-inline-start:0}
+ .vock-home-flow .vock-service-link:nth-child(n+3){border-top:1px solid #3a2e27}
+ .vock-home-flow .vock-section-heading{margin-bottom:16px;align-items:center}
+ .vock-home-flow .vock-section-heading p{font-size:12px}
+ .vock-home-flow .vock-rail-locations .vock-set-catalog-rail{grid-auto-columns:calc((100% - 12px)/1.7);gap:12px}
+ .vock-home-flow .vock-rail-locations .vock-set-card-copy{padding:12px;display:block}
+ .vock-home-flow .vock-rail-locations .vock-set-card-action{margin-top:3px;padding:2px 0}
+ .vock-home-flow .vock-home-work-row{grid-auto-columns:calc((100% - 24px)/3)}
+ .vock-studio-story.has-studio-photo .vock-studio-story-inner{grid-template-columns:minmax(0,1fr);gap:20px}
+ .vock-studio-story{padding-block:34px}
+ .vock-plan-section{grid-template-columns:minmax(0,1fr);gap:14px}
+ .vock-plan-section .vock-booking-guide,.vock-plan-section .vock-faq{padding:20px}
+ .vock-home-flow .vock-social-section>.vock-home-shell{gap:14px}
+ .vock-home-flow .vock-social-row,.vock-home-flow .vock-social-row[data-count]{grid-auto-columns:calc((100% - 24px)/3)}
+}
+@media(max-width:479px){
+ .vock-home-flow .vock-home-shell,.vock-home-flow #home-portfolio .vock-home-shell{padding-inline:16px}
+ .vock-home-flow .vock-service-detail{font-size:11px}
+ .vock-home-flow .vock-rail-locations .vock-set-catalog-rail{grid-auto-columns:calc((100% - 12px)/1.32)}
+ .vock-home-flow .vock-home-work-row{grid-auto-columns:calc((100% - 12px)/2.1)}
+ .vock-home-flow .vock-social-row,.vock-home-flow .vock-social-row[data-count]{grid-auto-columns:calc((100% - 12px)/2)}
+ .vock-home-flow .vock-social-heading .vock-inline-link{font-size:11px}
+ .vock-home-flow .vock-rail-controls .rail-arrow{min-width:40px;min-height:40px}
+}
+@media(prefers-reduced-motion:reduce){
+ .vock-home-flow .vock-rail-locations .vock-set-card .vock-primary-photo{transition:none;transform:none}
+}
