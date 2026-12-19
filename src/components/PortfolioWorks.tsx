@@ -142,7 +142,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
             return <li key={project.id} className={(portrait?"vock-home-work-portrait":"vock-home-work-landscape")+(reel?" vock-work-showreel":"")}>
               <HoverWorkThumb previewUrl={previewUrl}>
                 <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="absolute inset-0 group">
-                  <ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />
+                  {project.coverVersion>0?<ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />:<div className="vock-home-cover-fallback" aria-hidden="true"><strong>VOCK<span>©</span></strong><span>{text.category}</span></div>}
                 </Link>
                 {video&&<ProjectPlay project={project} locale={locale} compact />}
               </HoverWorkThumb>

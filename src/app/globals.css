@@ -1214,3 +1214,20 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-home-flow.vock-editorial-home .vock-home-work-row .vock-work-thumb{border-radius:5px}
 }
 @media(prefers-reduced-motion:reduce){.vock-service-photo img{transition:none;transform:none}}
+
+/* Refine the rhythm for a small set of published projects or social covers. */
+.vock-home-flow.vock-editorial-home #home-portfolio.vock-home-work{padding-block:25px}
+.vock-home-flow.vock-editorial-home #home-portfolio .vock-home-work-row{
+ --editorial-work-h:clamp(126px,11vw,152px);width:100%;min-width:0;justify-content:safe center;
+}
+.vock-home-flow.vock-editorial-home .vock-home-work-row>li{scroll-snap-align:start}
+.vock-home-flow.vock-editorial-home .vock-home-work-row>.vock-home-work-portrait{width:calc(var(--editorial-work-h)*.87)}
+.vock-home-cover-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;text-align:center;padding:8px;background:radial-gradient(ellipse at 70% 15%,#66391f 0%,#24150e 45%,#100d0b 100%);color:#e9d3c3;overflow-wrap:anywhere}
+.vock-home-cover-fallback strong{font-size:clamp(16px,2vw,22px);letter-spacing:-.04em;color:#f9eee6;font-weight:700}
+.vock-home-cover-fallback strong>span{color:#f78f40}
+.vock-home-cover-fallback>span{font-size:11px;color:#e2ad81}
+.vock-home-flow.vock-editorial-home .vock-social-heading h2{font-size:clamp(1.25rem,2vw,1.75rem);line-height:1.3}
+.vock-home-flow.vock-editorial-home .vock-social-row[data-count]{justify-content:safe center}
+@media(max-width:760px){
+ .vock-home-flow.vock-editorial-home #home-portfolio .vock-home-work-row,.vock-home-flow.vock-editorial-home .vock-social-row[data-count]{justify-content:safe start}
+}

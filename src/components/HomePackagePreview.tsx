@@ -12,7 +12,7 @@ export default function HomePackagePreview({categories,locale}:{categories:HomeP
       {categories.map(c=><Link key={c.id} href="/pricing#prices" className="vock-price-preview">
         <h3>{ar?c.label:c.labelEn||c.label}</h3>
         <div className="vock-price-amount"><span>{ar?"من":"From"}</span><strong>{formatEGP(c.price,locale)}</strong></div>
-        <p>{ar?"باقة":"Package"} · {c.hours} {hoursLabel(c.hours,locale)}</p>
+        <p>{ar?"باقة":"Package"} · {ar&&c.hours===2?"ساعتين":c.hours+" "+hoursLabel(c.hours,locale)}</p>
       </Link>)}
     </div>
     <p className="vock-price-note">{ar?"راجع تفاصيل الباقة والأسعار الحالية والعربون قبل الحجز.":"See current pricing, inclusions and deposit before booking."}</p>
