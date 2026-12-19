@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
+import {formatInTimeZone} from "date-fns-tz";
 import {clients,jobsBoard,saveJob,saveLead,showcase,mediaBoard,linkWork,publishStory,convertQuote} from "@/lib/studio-workflow";
 const fields=(f:FormData)=>Object.fromEntries(f.entries());
 const stages={received:"استلام الملفات",editing:"المونتاج",review:"مراجعة العميل",changes:"التعديلات",delivered:"تم التسليم"};
@@ -13,9 +14,9 @@ function EditForm({id,job,run}:{id:string;job?:Omit<Job,"client">;run:(f:()=>Pro
  <label>المرحلة<select name="stage" defaultValue={job?.stage}>{Object.entries(stages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  <button>حفظ المونتاج</button></form>
 }
-export function StudioBoard({mode}:{mode:string}){
+export function StudioBoard({mode,initialSearch=""}:{mode:string;initialSearch?:string}){
  const [data,set]=useState<Awaited<ReturnType<typeof clients>>>(),[jobs,setJobs]=useState<Job[]>(),[media,setMedia]=useState<Awaited<ReturnType<typeof mediaBoard>>>(),[stories,setStories]=useState<Awaited<ReturnType<typeof showcase>>>();
- const [q,search]=useState(""),[page,goto]=useState(0),[refresh,reload]=useState(0),[message,msg]=useState(""),[busy,lock]=useState(false),[filter,select]=useState("");
+ const [q,search]=useState(initialSearch),[page,goto]=useState(0),[refresh,reload]=useState(0),[message,msg]=useState(""),[busy,lock]=useState(false),[filter,select]=useState("");
  useEffect(()=>{let active=true;
  (async()=>{if(mode==="crm"){const result=await clients(q,page*30);if(active)set(result)}
  else if(mode==="jobs"){const list=await jobsBoard();if(active)setJobs(list)}
@@ -31,19 +32,26 @@ export function StudioBoard({mode}:{mode:string}){
  <div className="flex flex-wrap items-center gap-4"><button onClick={()=>reload(i=>i+1)}>تحديث البيانات</button><p role="status" className="text-orange-300">{message}</p></div>
  {mode==="crm"&&<>
  <form action={f=>{search(String(f.get("q")));goto(0)}}><input name="q" placeholder="الاسم أو الموبايل" maxLength={100} defaultValue={q} key={q}/><button>بحث</button><button type="button" onClick={()=>{search("");goto(0)}}>الكل</button></form>
+ {!data&&<p role="status">جاري تحميل ملفات العملاء…</p>}
  {data&&<><h3>متابعات مستحقة</h3><div className="flex flex-wrap gap-2">{data.history.map(l=><button key={l.phone} onClick={()=>{search(l.phone);goto(0)}}>{l.phone} · {l.follow}</button>)}{!data.history.length&&"مفيش متابعات مستحقة"}</div>
  <h3>ملفات العملاء</h3>{!data.items.length&&"لا توجد نتائج"}
- {data.items.map(c=><details key={c.phone}><summary>{c.name} · {c.phone} · {c.sessions.length} جلسة مؤكدة</summary>
- <p>قيمة الحجوزات {c.total.toFixed(2)} ج.م · متبقي {c.due.toFixed(2)} ج.م · رصيد {c.hours} ساعة</p>
+ <div className="va-crm-grid">{data.items.map(c=><details key={c.phone}>
+ <summary><span className="va-client-title"><strong dir="auto">{c.name}</strong><small dir="ltr">{c.phone}</small></span><small className="va-muted">{c.sessions.length} جلسة مؤكدة · {c.lead?.owner||"غير مسند لموظف"}</small></summary>
+ <div className="va-client-summary"><span>قيمة الحجوزات<strong>{c.total.toFixed(2)} ج.م</strong></span><span>المتبقي<strong>{c.due.toFixed(2)} ج.م</strong></span><span>الرصيد<strong>{c.hours} ساعة</strong></span></div>
  <form key={c.lead?.version??0} action={f=>run(()=>saveLead({...fields(f),phone:c.phone,version:c.lead?.version??0}))}>
  <label>المسؤول<input name="owner" defaultValue={c.lead?.owner}/></label><label>مصدر العميل<input name="source" defaultValue={c.lead?.source}/></label>
  <label>المتابعة القادمة<input type="date" name="follow" defaultValue={c.lead?.follow}/></label><label>ملاحظات<textarea name="note" defaultValue={c.lead?.note}/></label><button>حفظ الملف</button></form>
- {c.sessions.map(b=><details key={b.id}><summary>{b.date} · {b.service} · {b.job?"تعديل المونتاج":"إضافة مونتاج"}</summary><EditForm id={b.id} job={b.job} run={run} key={b.job?.version??0}/></details>)}</details>)}
+ {c.sessions.map(b=><details key={b.id}><summary>{b.date} · {b.service} · {b.job?"تعديل المونتاج":"إضافة مونتاج"}</summary><EditForm id={b.id} job={b.job} run={run} key={b.job?.version??0}/></details>)}</details>)}</div>
  <button disabled={!page} onClick={()=>goto(page-1)}>السابق</button> {page+1} <button disabled={!data.more} onClick={()=>goto(page+1)}>التالي</button></>}
  </>}
- {mode==="jobs"&&<><h3>متابعة التسليمات</h3><p>أضف الشغل من الجلسة المؤكدة داخل ملف العميل.</p>
+ {mode==="jobs"&&<><h3>متابعة التسليمات</h3><p>كل عمود يعرض مرحلة. افتح بطاقة لتعديل المونتير والموعد والمرحلة. إضافة عمل جديد من جلسة مؤكدة داخل ملف العميل.</p>
  <select aria-label="فلتر المونتاج" value={filter} onChange={e=>select(e.target.value)}><option value="">كل المراحل</option>{Object.entries(stages).map(([k,v])=><option key={k} value={k}>{v} · {jobs?.filter(j=>j.stage===k).length??0}</option>)}</select>
- {jobs?.filter(j=>!filter||j.stage===filter).map(j=><details key={j.booking}><summary>{j.client?.customerName} · {j.editor} · {j.due} · {stages[j.stage as keyof typeof stages]} · {j.reels} ريلز / {j.episodes} حلقات</summary>{j.client?.status==="confirmed"?<EditForm id={j.booking} job={j} run={run} key={j.version}/>:<p>الحجز غير مؤكد</p>}</details>)}</>}
+ {!jobs?<p role="status">جاري تحميل التسليمات…</p>:<div className="va-kanban" style={filter?{gridTemplateColumns:"minmax(205px,1fr)"}:undefined}>
+ {Object.entries(stages).filter(([k])=>!filter||k===filter).map(([k,label])=>{
+   const items=jobs.filter(j=>j.stage===k);
+   return <section className="va-kanban-column" key={k}><h4>{label}<span>{items.length}</span></h4>{!items.length&&<p className="va-muted">لا توجد أعمال</p>}
+   {items.map(j=><details key={j.booking}><summary><strong dir="auto">{j.client?.customerName||"عميل"}</strong><small>{j.editor}</small><span className="va-edit-meta">{j.reels} ريلز · {j.episodes} حلقات</span><small className="va-due">{j.due||"بدون تاريخ"} {j.stage!=="delivered"&&j.due&&j.due<=formatInTimeZone(new Date(),"Africa/Cairo","yyyy-MM-dd")?"· مستحق":""}</small></summary>{j.client?.status==="confirmed"?<EditForm id={j.booking} job={j} run={run} key={j.version}/>:<p>الحجز غير مؤكد</p>}</details>)}</section>
+ })}</div>}</>}
  {media&&<><h3>اتصور هنا</h3><p>اختار مكان التصوير الفعلي لكل عمل عشان يظهر على صفحة السيت.</p>{media.projects.map(p=><form key={p.id} action={f=>run(()=>linkWork(p.id,String(f.get("location"))))}><strong>{p.titleAr||p.titleEn}</strong><select name="location" defaultValue={media.links.find(l=>l.project===p.id)?.location??""}><option value="">بدون ربط</option>{media.sets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button>حفظ الربط</button></form>)}</>}
  {stories&&<><h3>آراء العملاء والكواليس</h3><p>انشر محتوى حقيقي بعد موافقة صاحبه. شيل علامة النشر لإخفائه.</p>{[...stories,null].map(s=><form key={s?.key??"new"+refresh} action={f=>run(()=>publishStory({...fields(f),key:s?.key??crypto.randomUUID(),published:f.has("published")}))}><select name="kind" defaultValue={s?.kind}><option value="review">تقييم</option><option value="client">عميل</option><option value="bts">كواليس</option></select><input name="title" required placeholder="الاسم أو العنوان" defaultValue={s?.title}/><textarea name="body" required placeholder="التفاصيل" defaultValue={s?.body}/><label><input type="checkbox" name="published" defaultChecked={s?.published}/> نشر</label><button>{s?"تحديث":"إضافة"}</button></form>)}</>}
  </fieldset>

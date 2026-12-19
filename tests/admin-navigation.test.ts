@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {adminNavigation,dashboardSection} from "../src/lib/admin-navigation";
+import type {SessionPayload} from "../src/lib/auth";
+
+const staff:SessionPayload={id:"qa",name:"Test",username:"qa",isOwner:false,canBookings:false,canSets:false,canPricing:false,canTeam:false,canSettings:false,canPortfolio:false,canQuotations:false};
+const ids=(u:SessionPayload)=>adminNavigation(u).flatMap(g=>g.items.map(i=>i.id));
+test("limited user has overview and account security only",()=>{
+ assert.deepEqual(ids(staff),["overview","account"]);
+ for(const target of ["bookings","finance","team","health","quotations","invalid"])assert.equal(dashboardSection(staff,target),"overview");
+});
+test("booking permission retains all booking-related workflows, not owner controls",()=>{
+ const u={...staff,canBookings:true};
+ for(const id of ["bookings","agenda","availability","waitlist","crm","jobs","hours","finance"])assert.ok(ids(u).some(x=>x===id));
+ assert.equal(dashboardSection(u,"finance"),"finance");
+ for(const target of ["health","team","pricing","deposit","portfolio","conversions"])assert.equal(dashboardSection(u,target),"overview");
+});
+test("owner sections and separate page links preserve original permission boundaries",()=>{
+ const owner={...staff,isOwner:true};
+ assert.ok(ids(owner).includes("health"));
+ assert.ok(ids(owner).includes("quotations"));
+ assert.ok(ids(owner).includes("portfolio"));
+ assert.equal(dashboardSection(owner,"quotations"),"overview");
+ assert.equal(dashboardSection(owner,"account"),"overview");
+ assert.equal(dashboardSection(owner,"bookings"),"overview");
+});
+test("all permitted sections appear once",()=>{
+ const all={...staff,isOwner:true,canBookings:true,canSets:true,canPricing:true,canTeam:true,canSettings:true,canPortfolio:true,canQuotations:true};
+ const list=ids(all);assert.equal(list.length,23);assert.equal(new Set(list).size,list.length);
+});

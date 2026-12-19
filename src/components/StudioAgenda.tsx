@@ -10,13 +10,13 @@ const today=()=>formatInTimeZone(new Date(),"Africa/Cairo","yyyy-MM-dd");
 type Data=Awaited<ReturnType<typeof studioAgenda>>;
 export default function Agenda({ar}:{ar:boolean}){
  const [start,setStart]=useState(today),[phone,setPhone]=useState(""),[search,setSearch]=useState("");
- const [period,setPeriod]=useState("week");
+ const [period,setPeriod]=useState("week"),[chosen,setChosen]=useState("");
  const first=period==="month"?start.slice(0,7)+"-01":start;
  const span=period==="month"?new Date(Date.UTC(+first.slice(0,4),+first.slice(5,7),0)).getUTCDate():period==="day"?1:7;
  const [data,setData]=useState<Data|null>(null),[err,setErr]=useState(false),[refresh,reload]=useState(0);
  const t=(a:string,b:string)=>ar?a:b;
  useEffect(()=>{
-  let current=true;setErr(false);setData(null);
+  let current=true;setErr(false);setData(null);setChosen("");
   studioAgenda(first,phone,span).then(result=>{if(current)setData(result)}).catch(()=>{if(current)setErr(true)});
   return ()=>{current=false};
  },[phone,first,span,refresh]);
@@ -53,8 +53,14 @@ export default function Agenda({ar}:{ar:boolean}){
   <p className="text-sm text-neutral-400">{t("الأرقام تخص الحجوزات المؤكدة حسب تاريخ الجلسة. صافي المسجل هو الدفعات المسجلة بعد خصم المبالغ المستردة.","Confirmed sessions by session date. Net includes recorded payments less refunds.")}</p>
   {!days.length&&<p>{t("مفيش حجوزات بالرقم ده","No bookings for this number")}</p>}
   {!phone&&<p>{t("مراجعة التحويل","Awaiting review")} · {rows.filter(b=>b.status==="pending_verification").length}　 {t("انتظار العربون","Pending deposit")} · {rows.filter(b=>b.status==="pending_deposit").length}</p>}
-  {days.map(d=><details key={d} open className="rounded border border-neutral-800 p-4">
+  {!phone&&period!=="day"&&<div className="va-panel"><div className="va-section-head"><h2>{t("اختر يومًا من التقويم","Select a calendar day")}</h2>{chosen&&<button type="button" className="va-link-button" onClick={()=>setChosen("")}>{t("عرض كل الأيام","Show all days")}</button>}</div>
+  <div className="va-calendar-grid" data-mode={period}>{days.map(d=>{
+   const sessions=rows.filter(b=>b.date===d),c=sessions.filter(b=>b.status==="confirmed").length;
+   return <button type="button" key={d} className="va-calendar-cell" data-selected={d===chosen} aria-pressed={d===chosen} onClick={()=>setChosen(v=>v===d?"":d)}><strong>{new Date(d+"T12:00:00Z").toLocaleDateString(ar?"ar-EG":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"})}</strong><span>{c} {t("مؤكد","confirmed")}</span><small>{sessions.length-c} {t("طلبات","requests")}</small>{d===today()&&<small>{t("اليوم","Today")}</small>}</button>
+  })}</div></div>}
+  {days.filter(d=>!chosen||chosen===d).map(d=><details key={d} open className="rounded border border-neutral-800 p-4">
    <summary className="cursor-pointer font-bold">{new Date(d).toLocaleDateString(ar?"ar-EG":"en-GB",{weekday:"long",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"})} · {rows.filter(b=>b.date===d).length}</summary>
+   {!rows.some(b=>b.date===d)&&<p className="my-3 text-sm text-neutral-400">{t("لا توجد حجوزات أو طلبات","No bookings or requests")}</p>}
    {rows.filter(b=>b.date===d).map(b=><div className="mt-3 grid gap-2 border-t border-neutral-800 pt-3 text-sm md:grid-cols-4" key={b.id}>
     <div>{clock(b.startTime,ar)} – {clock(b.startTime,ar,b.tierHours)}
     {b.status==="confirmed"&&<p className="text-neutral-400">{t("تجهيز لحد ","Reset until ")}{clock(b.startTime,ar,b.tierHours+1)}</p>}</div>

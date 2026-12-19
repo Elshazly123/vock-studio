@@ -8,7 +8,7 @@ import { getDepositPolicy } from "@/lib/deposit-policy";
 import {queryBookingPage,PAGE_SIZE} from "@/lib/booking-list";
 import AdminDashboard from "@/components/AdminDashboard";
 
-export default async function AdminPage() {
+export default async function AdminPage({searchParams}:{searchParams:Promise<{section?:string}>}) {
   const session = await getAccountSession();
   if (!session) return redirect("/admin/login");
   if (session.mustChangePassword) return redirect("/admin/account");
@@ -36,6 +36,7 @@ export default async function AdminPage() {
   return (
     <AdminDashboard
       user={user}
+      initialSection={(await searchParams).section}
       locale={await getLocale()}
       initialBookings={bookings.rows}
       initialBookingTotal={bookings.total}

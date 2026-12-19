@@ -1,5 +1,8 @@
 "use client";
 import StudioHealth from "./StudioHealth";
+import AdminShell from "./AdminShell";
+import AdminOverview from "./AdminOverview";
+import {dashboardSection,type AdminSection} from "../lib/admin-navigation";
 import {StudioBoard} from "./StudioBoard";
 import StudioAgenda from "./StudioAgenda";
 
@@ -112,7 +115,7 @@ type BlockedSlotRow = { id: string; date: string; setId: string | null; reason: 
 const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   pending_deposit: { label: "مستني تحويل", cls: "text-neutral-500" },
   pending_verification: { label: "بانتظار المراجعة", cls: "text-orange-400" },
-  confirmed: { label: "مؤكد", cls: "text-orange-500" },
+  confirmed: { label: "مؤكد", cls: "text-green-400" },
   cancelled: {label:"ملغي",cls:"text-red-400"},
 };
 
@@ -125,6 +128,7 @@ export default function AdminDashboard({
   initialDepositPolicy,
   initialTeam,
   initialBlockedSlots,
+  initialSection,
   locale,
 }: {
   user: SessionPayload;
@@ -135,84 +139,37 @@ export default function AdminDashboard({
   initialDepositPolicy: DepositPolicyData;
   initialTeam: TeamRow[];
   initialBlockedSlots: BlockedSlotRow[];
+  initialSection?: string;
   locale: Locale;
 }) {
-  const router = useRouter();
   const ar = locale === "ar";
-  const tabs = [
-    {id:"health",label:ar?"حالة النظام":"System health",show:user.isOwner},
-    { id: "bookings", label: ar ? "الحجوزات" : "Bookings", show: user.canBookings },
-    {id:"agenda",label:ar?"الأسبوع والعملاء":"Week & customers",show:user.canBookings},
-    {id:"crm",label:ar?"العملاء":"CRM",show:user.canBookings},
-    {id:"jobs",label:ar?"المونتاج":"Editing",show:user.canBookings},
-    {id:"links",label:ar?"ربط الأعمال":"Project sets",show:user.isOwner||user.canPortfolio},
-    {id:"stories",label:ar?"التقييمات والكواليس":"Stories",show:user.isOwner||user.canSettings},
-    {id:"hours",label:ar?"رصيد الساعات":"Hours balance",show:user.canBookings},
-    { id: "availability", label: ar ? "المواعيد" : "Availability", show: user.canBookings },
-    { id: "waitlist", label: ar ? "قائمة الانتظار" : "Waitlist", show: user.canBookings },
-    { id: "sets", label: ar ? "السيتات والصور" : "Sets & photos", show: user.canSets },
-    { id: "pricing", label: ar ? "الأسعار" : "Pricing", show: user.canPricing },
-    { id: "deposit", label: ar ? "إعدادات العربون" : "Deposit settings", show: user.isOwner || user.canPricing },
-    { id: "coupons", label: ar ? "الكوبونات" : "Coupons", show: user.canPricing },
-    { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & permissions", show: user.canTeam },
-    { id: "conversions", label: ar ? "تحويلات الموقع" : "Website conversions", show: user.isOwner },
-    { id: "portfolio", label: ar ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
-    { id: "hero", label: ar ? "التحكم في الهيرو" : "Hero control", show: user.canSettings },
-    { id: "settings", label: ar ? "الإعدادات العامة" : "General settings", show: user.canSettings },
-  ].filter((t) => t.show);
-  const [selectedTab, setTab] = useState(tabs[0]?.id ?? "");
-  const tab = tabs.some((t) => t.id === selectedTab) ? selectedTab : (tabs[0]?.id ?? "");
-
-  async function handleLogout() {
-    await logout();
-    router.push("/admin/login");
-    router.refresh();
+  const [selectedTab, setTab] = useState<AdminSection>(()=>dashboardSection(user,initialSection));
+  const [bookingOptions,setBookingOptions]=useState<{manual?:boolean;status?:string;search?:string}>({});
+  const [clientSearch,setClientSearch]=useState("");
+  const tab=dashboardSection(user,selectedTab);
+  useEffect(()=>{
+    function restore(){setTab(dashboardSection(user,new URLSearchParams(window.location.search).get("section")??undefined));setBookingOptions({});setClientSearch("")}
+    window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);
+  },[user]);
+  function navigate(section:AdminSection,options?:{manual?:boolean;status?:string;search?:string}){
+    const target=dashboardSection(user,section);
+    setTab(target);
+    setBookingOptions(target==="bookings"?options??{}:{});
+    setClientSearch(target==="crm"?options?.search??"":"");
+    const url=new URL(window.location.href);
+    if(target==="overview")url.searchParams.delete("section");else url.searchParams.set("section",target);
+    // Preserve the preview-share parameter and browser Back/Forward.
+    if(url.href!==window.location.href)window.history.pushState(null,"",url);
+    window.scrollTo({top:0,behavior:"auto"});
   }
-
   return (
-    <section className="mx-auto max-w-4xl px-5 py-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 break-words text-sm text-neutral-400">
-          {ar ? "مسجل دخول كـ" : "Signed in as"} <span className="text-orange-500">{user.name}</span>
-        </p>
-        <button type="button" onClick={handleLogout} className="rounded-sm px-3 py-2 text-sm text-neutral-400 hover:text-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
-          {ar ? "تسجيل خروج" : "Sign out"}
-        </button>
-      </div>
-
-      <nav aria-label={ar ? "أقسام لوحة التحكم" : "Dashboard sections"} className="mb-8 flex flex-wrap gap-2">
-        {(user.isOwner || user.canQuotations) && <Link href="/admin/quotations" className="inline-flex min-h-10 items-center rounded-sm border border-orange-500/50 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/10">{ar ? "عروض الأسعار" : "Quotations"}</Link>}
-        <Link href="/admin/account" className="inline-flex min-h-10 items-center gap-2 rounded-sm border border-orange-500 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-300 hover:bg-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
-            <path d="m9 12 2 2 4-4" />
-          </svg>
-          {ar ? "أمان الحساب" : "Account security"}
-        </Link>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={
-              "min-h-10 rounded-sm border px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 " +
-              (tab === t.id ? "border-orange-500 bg-orange-600 text-white" : "border-neutral-800 text-neutral-300 hover:border-neutral-600")
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
-
-      {!tab && <p className="rounded-sm border border-neutral-800 p-4 text-sm text-neutral-300">
-        {ar ? "لا توجد أقسام عمل متاحة لحسابك حاليًا. يمكنك إدارة كلمة السر وطرق الاستعادة من أمان الحساب." : "No work sections are currently assigned to your account. You can manage your password and recovery methods in Account security."}
-      </p>}
-
-      {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} />}
+    <AdminShell user={user} locale={locale} active={tab} onNavigate={navigate}>
+      {tab==="overview"&&<AdminOverview user={user} locale={locale} onNavigate={navigate}/>}
+      {tab==="finance"&&user.canBookings&&<AdminOverview user={user} locale={locale} onNavigate={navigate} finance/>}
+      {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} options={bookingOptions} />}
       {tab==="health"&&user.isOwner&&<StudioHealth/>}
       {tab==="agenda"&&user.canBookings&&<StudioAgenda ar={ar}/>}
-      {["crm","jobs","links","stories"].includes(tab)&&<StudioBoard key={tab} mode={tab}/>}
+      {["crm","jobs","links","stories"].includes(tab)&&<StudioBoard key={tab} mode={tab} initialSearch={clientSearch}/>}
       {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
@@ -225,7 +182,7 @@ export default function AdminDashboard({
       {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
       {tab === "hero" && user.canSettings && <HeroControlPanel locale={locale}/>}
       {tab === "settings" && user.canSettings && <DeferredSettingsTab locale={locale} />}
-    </section>
+    </AdminShell>
   );
 }
 
@@ -245,10 +202,10 @@ function DeferredSettingsTab({ locale }: { locale: Locale }) {
   return <SettingsTab settings={settings} locale={locale} />;
 }
 
-function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[] }) {
+function BookingsTab({ initialBookings,initialTotal, sets, categories,options }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[];options:{manual?:boolean;status?:string;search?:string} }) {
   const router = useRouter();
   const [lightbox, setLightbox] = useState<string | null>(null);
-  const [showManualForm, setShowManualForm] = useState(false);
+  const [showManualForm, setShowManualForm] = useState(!!options.manual);
   const [manageId,setManageId]=useState<string|null>(null);
   const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
   async function load(p=page,q=query,st=status){
@@ -256,6 +213,9 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
     try{const r=await loadBookingPage(p,q,st);setBookings(r.rows);setTotal(r.total);setPage(r.page);setQuery(q);setStatus(st);}
     catch{window.alert("تعذر تحميل الحجوزات");}finally{setLoading(false);}
   }
+
+  useEffect(()=>{if(options.status){void load(1,"",options.status)}},[options.status]);
+  useEffect(()=>{if(options.manual)setShowManualForm(true)},[options.manual]);
 
   async function confirm(id: string) {
     try { const result = await confirmBooking(id);
@@ -312,7 +272,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-black tracking-tight text-2xl text-neutral-50">الحجوزات ({total})</h1>
         <div className="flex gap-2">
           <button onClick={() => setShowManualForm((v) => !v)} className="rounded-sm border border-orange-500 px-3 py-1.5 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
@@ -381,7 +341,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initi
                       <span className="text-xs text-neutral-600">—</span>
                     )}
                   </td>
-                  <td className={"py-2 pr-2 " + st.cls}>{st.label}{b.conflict&&<strong className="mt-1 block max-w-44 whitespace-normal text-xs text-amber-300">{b.conflict==="confirmed"?"تعارض مع حجز مؤكد أو ساعة التجهيز":b.conflict==="review"?"طلب متعارض قيد المراجعة. راجع التحويلات قبل التأكيد":"طلب تاني على نفس الفترة أو ساعة التجهيز"}</strong>}</td>
+                  <td className={"py-2 pr-2 " + st.cls}><span className="va-status" data-status={b.status}>{st.label}</span>{b.conflict&&<strong className="mt-1 block max-w-44 whitespace-normal text-xs text-amber-300">{b.conflict==="confirmed"?"تعارض مع حجز مؤكد أو ساعة التجهيز":b.conflict==="review"?"طلب متعارض قيد المراجعة. راجع التحويلات قبل التأكيد":"طلب تاني على نفس الفترة أو ساعة التجهيز"}</strong>}</td>
                   <td className="py-2 pr-2">
                     <div className="flex gap-2">
                       {["pending_deposit","pending_verification"].includes(b.status) && (
@@ -1163,7 +1123,7 @@ function StatsSummary() {
   } | null>(null);
 
   useEffect(() => {
-    getStats().then(setStats);
+    let live=true;getStats().then(r=>{if(live)setStats(r)}).catch(()=>{});return()=>{live=false};
   }, []);
 
   if (!stats) return null;
