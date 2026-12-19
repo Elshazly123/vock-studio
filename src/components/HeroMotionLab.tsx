@@ -147,7 +147,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        onLostPointerCapture={()=>{drag.current=null;if(runningRef.current)timeline.current?.play()}}
        onPointerUp={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}}
        onPointerCancel={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);drag.current=null;if(runningRef.current)timeline.current?.play()}}>
-       {mode==="depth"?<div className="vock-depth-track">{Array.from({length:depthCount},(_,i)=>{const frame=shots[i%shots.length];return <div key={i} data-depth-panel className="vock-depth-panel">{photo(frame,i)}</div>})}</div>:mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
+       {mode==="depth"&&shots.length===1?<div className="vock-lab-canvas"><div className="vock-lab-scene">{photo(shots[0],0)}</div></div>:mode==="depth"?<div className="vock-depth-track">{Array.from({length:depthCount},(_,i)=>{const frame=shots[i%shots.length];return <div key={i} data-depth-panel className="vock-depth-panel">{photo(frame,i)}</div>})}</div>:mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
          {shots.map((frame,i)=><div key={frame.src} className="vock-lab-scene" data-lab-scene>{photo(frame,i)}</div>)}
        </div>}
        {mode==="editorial"&&inset&&<div className="vock-lab-inset">{photo(inset,4,true)}</div>}
