@@ -6,6 +6,7 @@ import {useEffect, useRef, useState,type CSSProperties} from "react";
 import {gsap} from "gsap";
 import {HERO_LAB_MODES,type HeroLabMode} from "@/lib/hero-lab";
 import {depthPanel,depthPanelCount} from "@/lib/hero-depth";
+import {heroPlaybackEnabled,heroImagesReady} from "@/lib/hero-motion-runtime";
 import {DEFAULT_HERO_MOTION,type HeroMotionSettings} from "@/lib/hero-motion-settings";
 
 type Frame={src:string;unoptimized:boolean};
@@ -36,12 +37,13 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  const [inView,setInView]=useState(false);
  const [loaded,setLoaded]=useState<Set<string>>(new Set());
  const [failed,setFailed]=useState<Set<string>>(new Set());
- const enabled=publicHero ? (previewOverride||(systemAllowed&&config.autoplay))&&choice!=="off" : choice==="on"||(choice==="system"&&systemAllowed&&config.autoplay);
+ const enabled=heroPlaybackEnabled(choice,systemAllowed,config.autoplay,previewOverride);
  const usable=frames.filter(frame=>!failed.has(frame.src));
  const shots=usable.slice(0,mode==="depth"?7:mode==="layers"?4:3);
  const depthCount=depthPanelCount(shots.length);
  const inset=usable[Math.min(3,usable.length-1)];
- const ready=shots.length>=2&&shots.every(frame=>loaded.has(frame.src))&&(mode!=="editorial"||!inset||loaded.has(inset.src));
+ const ready=heroImagesReady(mode,shots.length,shots.filter(frame=>loaded.has(frame.src)).length,mode!=="editorial"||!inset||loaded.has(inset.src));
+ const fallback=mode==="depth"?shots.find(frame=>loaded.has(frame.src)):undefined;
  const signature=shots.map(frame=>frame.src).join("|");
  const running=enabled&&visible&&inView&&ready;
  const runningRef=useRef(running);runningRef.current=running;
@@ -54,16 +56,34 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
    const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
    const force=allowPreviewMotion&&new URLSearchParams(window.location.search).get("motion")==="on";
    setPreviewOverride(force);
-   const motion=()=>{setSystemAllowed(!preference.matches&&!connection?.saveData);setMotionPreference(force?"preview-override":preference.matches?"reduced-motion":connection?.saveData?"save-data":"normal")};
-   const visibility=()=>setVisible(!document.hidden);
-   motion();visibility();
-   preference.addEventListener("change",motion);
-   document.addEventListener("visibilitychange",visibility);
+   // Playing already loaded images does not fetch additional media. Respect the explicit
+   // reduced-motion preference, but data saving by itself must not freeze the gallery.
+   const motion=()=>{setSystemAllowed(!preference.matches);setMotionPreference(force?"preview-override":preference.matches?"reduced-motion":connection?.saveData?"save-data":"normal")};
    const hero=stage.current?.closest("section");
-   if(hero){const bounds=hero.getBoundingClientRect();setInView(bounds.bottom>0&&bounds.top<window.innerHeight);}else setInView(true);
-   const observer=hero&&typeof IntersectionObserver!=="undefined"?new IntersectionObserver(([entry])=>setInView(entry.isIntersecting),{threshold:0}):null;
+   const refresh=()=>{
+     setVisible(!document.hidden);
+     if(hero){const bounds=hero.getBoundingClientRect();setInView(bounds.height>0&&bounds.bottom>0&&bounds.top<window.innerHeight);}else setInView(true);
+   };
+   motion();refresh();
+   if(typeof preference.addEventListener==="function")preference.addEventListener("change",motion);
+   else preference.addListener?.(motion);
+   document.addEventListener("visibilitychange",refresh);
+   window.addEventListener("pageshow",refresh);
+   window.addEventListener("focus",refresh);
+   window.addEventListener("scroll",refresh,{passive:true});
+   window.addEventListener("resize",refresh);
+   // Measure the visible page rather than trusting a potentially stale observer entry
+   // after history restoration, browser tab switches, or viewport resizing.
+   const observer=hero&&typeof IntersectionObserver!=="undefined"?new IntersectionObserver(refresh,{threshold:0}):null;
    if(hero&&observer)observer.observe(hero);
-   return()=>{preference.removeEventListener("change",motion);document.removeEventListener("visibilitychange",visibility);observer?.disconnect()};
+   return()=>{
+     if(typeof preference.removeEventListener==="function")preference.removeEventListener("change",motion);
+     else preference.removeListener?.(motion);
+     document.removeEventListener("visibilitychange",refresh);
+     window.removeEventListener("pageshow",refresh);window.removeEventListener("focus",refresh);
+     window.removeEventListener("scroll",refresh);window.removeEventListener("resize",refresh);
+     observer?.disconnect();
+   };
  },[allowPreviewMotion]);
 
  // The perspective gallery uses its own browser animation clock, independently of GSAP.
@@ -96,9 +116,12 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
    };
    const size=()=>{w=el.clientWidth;h=el.clientHeight;paint()};
    repaint.current=paint;syncDepth.current=sync;paint();sync();
+   // A stopped RAF must be restarted even if visibility and React updates arrive in
+   // a different order. No motion frames are scheduled while playback is disabled.
+   const watchdog=window.setInterval(sync,250);
    const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(size):null;
    resize?.observe(el);window.addEventListener("resize",size);
-   return()=>{if(frameId)cancelAnimationFrame(frameId);resize?.disconnect();window.removeEventListener("resize",size);repaint.current=()=>{};syncDepth.current=()=>{}};
+   return()=>{window.clearInterval(watchdog);if(frameId)cancelAnimationFrame(frameId);resize?.disconnect();window.removeEventListener("resize",size);repaint.current=()=>{};syncDepth.current=()=>{}};
  },[mode,signature,config.speed,config.depth]);
 
  // A cached Next.js image can finish loading before the component's callback registers.
@@ -183,7 +206,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
 
  const onLoaded=(src:string)=>setLoaded(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const onFailed=(src:string)=>setFailed(prev=>prev.has(src)?prev:new Set([...prev,src]));
- const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" data-motion-index={usable.findIndex(item=>item.src===frame.src)} fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small&&!adminPreview} loading={index===0&&!small&&!adminPreview?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
+ const photo=(frame:Frame,index:number,small=false,concealed=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" data-motion-index={usable.findIndex(item=>item.src===frame.src)} fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small&&!adminPreview} loading={index===0&&!small&&!adminPreview?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} style={concealed?{visibility:"hidden"}:undefined} className="vock-lab-image"/>;
  const select=(next:HeroLabMode)=>{setMode(next);offset.current=0;setChoice("on")};
 
  return <div className="vock-hero-lab" data-lab-mode={mode} data-public-hero={publicHero?"yes":"no"}>
@@ -195,7 +218,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        onLostPointerCapture={()=>{drag.current=null;syncDepth.current();if(runningRef.current)timeline.current?.play()}}
        onPointerUp={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}}
        onPointerCancel={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);drag.current=null;syncDepth.current();if(runningRef.current)timeline.current?.play()}}>
-       {mode==="depth"&&shots.length===1?<div className="vock-lab-canvas"><div className="vock-lab-scene">{photo(shots[0],0)}</div></div>:mode==="depth"?<div className="vock-depth-track">{Array.from({length:depthCount},(_,i)=>{const frame=shots[i%shots.length];return <div key={i} data-depth-panel className="vock-depth-panel">{photo(frame,i)}</div>})}</div>:mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
+       {mode==="depth"&&shots.length===1?<div className="vock-lab-canvas"><div className="vock-lab-scene">{photo(shots[0],0)}</div></div>:mode==="depth"?<div className="vock-depth-track">{Array.from({length:depthCount},(_,i)=>{const frame=shots[i%shots.length];const waiting=!!fallback&&!loaded.has(frame.src);return <div key={i} data-depth-panel className="vock-depth-panel">{waiting&&photo(fallback!,i,true)}{photo(frame,i,false,waiting)}</div>})}</div>:mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
          {shots.map((frame,i)=><div key={frame.src} className="vock-lab-scene" data-lab-scene>{photo(frame,i)}</div>)}
        </div>}
        {mode==="editorial"&&inset&&<div className="vock-lab-inset">{photo(inset,4,true)}</div>}
@@ -207,7 +230,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        {!actionsBelow&&<div className="vock-hero-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>}
      </div>
      {actionsBelow&&<div className="vock-hero-actions vock-depth-actions"><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>}
-     {publicHero&&(previewOverride||(systemAllowed&&config.autoplay))&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
+     {publicHero&&(previewOverride||config.autoplay||choice==="on")&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
    </section>
    {!publicHero&&<div className="vock-lab-toolbar">
      <div className="vock-lab-toolbar-inner">
