@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import type {Prisma} from "@prisma/client";
 import {prisma} from "./prisma";
 import {boundedPublicCache} from "./public-cache";
-import {decodeInstagramLinks,decodeInstagramCovers,instagramCards,INSTAGRAM_SHOWCASE_ID,INSTAGRAM_SHOWCASE_TAG,INSTAGRAM_LIMIT,MAX_COVER_BYTES,type InstagramCover} from "./instagram-showcase";
+import {decodeInstagramLinks,decodeInstagramCovers,instagramCards,INSTAGRAM_SHOWCASE_ID,INSTAGRAM_SHOWCASE_TAG,INSTAGRAM_LIMIT,MAX_COVER_BYTES,INITIAL_INSTAGRAM_COVERS,type InstagramCover} from "./instagram-showcase";
 
 const hash=(raw:string)=>createHash("sha256").update(raw).digest("hex");
 export function publicInstagramCover(cover:string){
@@ -14,7 +14,7 @@ export async function readInstagramState(tx:Prisma.TransactionClient=prisma){
   tx.siteSettings.findUnique({where:{id:INSTAGRAM_SHOWCASE_ID},select:{instagramPosts:true}})
  ]);
  const linksRaw=main?.instagramPosts??"[]",coversRaw=media?.instagramPosts??"[]";
- const links=decodeInstagramLinks(linksRaw),covers=decodeInstagramCovers(coversRaw);
+ const links=decodeInstagramLinks(linksRaw),covers=media?decodeInstagramCovers(coversRaw):INITIAL_INSTAGRAM_COVERS.filter(c=>links.includes(c.url));
  return {mainExists:!!main,mediaExists:!!media,linksRaw,coversRaw,links,covers,
   revision:hash(JSON.stringify([!!main,linksRaw,!!media,coversRaw]))};
 }
@@ -23,7 +23,7 @@ export function presentInstagramState(current:Awaited<ReturnType<typeof readInst
 }
 export const getInstagramCovers=boundedPublicCache(async()=>{
  const row=await prisma.siteSettings.findUnique({where:{id:INSTAGRAM_SHOWCASE_ID},select:{instagramPosts:true}});
- return decodeInstagramCovers(row?.instagramPosts).map(c=>({...c,cover:publicInstagramCover(c.cover)}));
+ return (row?decodeInstagramCovers(row.instagramPosts):INITIAL_INSTAGRAM_COVERS).map(c=>({...c,cover:publicInstagramCover(c.cover)}));
 },INSTAGRAM_SHOWCASE_TAG);
 export async function readInlineInstagramCover(digest:string){
  if(!/^[a-f0-9]{64}$/.test(digest))return null;

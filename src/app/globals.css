@@ -894,3 +894,6 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-header-link,.vock-social-card,.vock-social-card img,.vock-set-photo .vock-primary-photo{transition:none}
  .vock-social-card:hover img,.vock-social-card:focus-visible img{transform:none}
 }
+
+.vock-home-flow .vock-social-section{padding-block:clamp(24px,2.6vw,36px)}
+.vock-home-flow .vock-social-heading{margin-bottom:12px}

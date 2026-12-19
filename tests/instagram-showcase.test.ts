@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeInstagramPostUrl,instagramProfile,instagramPostType,decodeInstagramLinks,decodeInstagramCovers,instagramCards,validInstagramCover} from "../src/lib/instagram-showcase";
+import {normalizeInstagramPostUrl,instagramProfile,instagramPostType,decodeInstagramLinks,decodeInstagramCovers,instagramCards,validInstagramCover,INITIAL_INSTAGRAM_COVERS} from "../src/lib/instagram-showcase";
 test("Instagram links are canonicalized and tracking removed",()=>{
  assert.equal(normalizeInstagramPostUrl("https://instagram.com/reel/DemkhTJEWQO/?utm_source=ig_web_copy_link"),"https://www.instagram.com/reel/DemkhTJEWQO/");
  assert.equal(normalizeInstagramPostUrl("https://www.instagram.com/reels/ABC123/"),"https://www.instagram.com/reel/ABC123/");
@@ -22,4 +22,11 @@ test("legacy links retain order and covers attach only to exact canonical posts"
  assert.equal(validInstagramCover("data:image/svg+xml,<svg>"),false);
  assert.equal(validInstagramCover("data:image/jpeg;base64,"+"A".repeat(170000)),false);
  assert.equal(instagramCards(urls,covers,1).length,1);
+});
+
+test("original VOCK covers map only to their own post and survive saving",()=>{
+ const covers=decodeInstagramCovers(JSON.stringify(INITIAL_INSTAGRAM_COVERS));
+ assert.equal(covers.length,3);
+ assert.deepEqual(instagramCards(covers.map(c=>c.url).reverse(),covers),[...covers].reverse());
+ assert.equal(validInstagramCover("/images/instagram/unknown.jpg"),false);
 });

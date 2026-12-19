@@ -7,6 +7,8 @@ export const INSTAGRAM_HOME_LIMIT=12;
 export const MAX_COVER_BYTES=120*1024;
 export type InstagramCover={url:string;cover:string};
 export type InstagramCard={url:string;cover:string|null};
+// Original covers of the studio's existing published posts; explicit admin changes take precedence.
+export const INITIAL_INSTAGRAM_COVERS:InstagramCover[]=[{"url":"https://www.instagram.com/reel/DemkhTJEWQO/","cover":"/images/instagram/DemkhTJEWQO.jpg"},{"url":"https://www.instagram.com/p/Df5FtI4Bv8b/","cover":"/images/instagram/Df5FtI4Bv8b.jpg"},{"url":"https://www.instagram.com/reel/DgAnDfFQp5P/","cover":"/images/instagram/DgAnDfFQp5P.jpg"}];
 
 export function normalizeInstagramPostUrl(input:unknown):string|null{
  if(typeof input!=="string"||input.length>2048)return null;
@@ -28,7 +30,7 @@ export function instagramProfile(input:unknown):string|null{
 }
 export function instagramPostType(url:string){return /\/(?:reel|tv)\//.test(url)?"video":"post";}
 export function validInstagramCover(cover:unknown):cover is string{
- return typeof cover==="string"&&(publicCatalogUrl(cover)||/^\/catalog-media\/[a-f0-9]{64}\.jpg$/.test(cover)||
+ return typeof cover==="string"&&(INITIAL_INSTAGRAM_COVERS.some(c=>c.cover===cover)||publicCatalogUrl(cover)||/^\/catalog-media\/[a-f0-9]{64}\.jpg$/.test(cover)||
  (cover.length<=Math.ceil(MAX_COVER_BYTES/3)*4+23&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(cover)));
 }
 export function decodeInstagramLinks(raw:string|null|undefined):string[]{
