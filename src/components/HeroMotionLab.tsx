@@ -24,6 +24,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  const syncDepth=useRef<()=>void>(()=>{});
  const [mode,setMode]=useState<HeroLabMode>(config.mode);
  const publicHero=!adminPreview&&!showModes;
+ const actionsBelow=publicHero&&mode==="depth";
  const drag=useRef<{x:number;offset:number;id:number}|null>(null);
  const offset=useRef(0);
  const repaint=useRef<()=>void>(()=>{});
@@ -203,8 +204,9 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        <p className="vock-hero-eyebrow font-mono">{eyebrow}</p>
        <h1 id={adminPreview?"hero-admin-title":"hero-title"}>{title1} <span>{title2}</span></h1>
        <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{description}</p>
-       <div className="vock-hero-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>
+       {!actionsBelow&&<div className="vock-hero-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>}
      </div>
+     {actionsBelow&&<div className="vock-hero-actions vock-depth-actions"><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>}
      {publicHero&&(previewOverride||(systemAllowed&&config.autoplay))&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
    </section>
    {!publicHero&&<div className="vock-lab-toolbar">

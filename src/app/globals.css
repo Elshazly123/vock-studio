@@ -1069,3 +1069,21 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-hero-lab[data-public-hero="yes"] .vock-lab-hero[data-mode="depth"] .vock-hero-actions{margin-top:14px}
  .vock-hero-lab[data-public-hero="yes"] .vock-lab-hero[data-mode="depth"] .vock-lab-stage{height:clamp(175px,45vw,264px)}
 }
+
+
+/* Keep the public Depth gallery uninterrupted; move both calls to action into its lower central opening. */
+.vock-hero-lab[data-public-hero="yes"] .vock-lab-hero[data-mode="depth"] .vock-depth-actions{
+ position:absolute;inset-inline:0;inset-block-end:26px;z-index:4;
+ display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;
+ margin:0;padding-inline:12px;pointer-events:none;
+}
+.vock-hero-lab[data-public-hero="yes"] .vock-depth-actions>a{pointer-events:auto;min-height:44px}
+@media(prefers-reduced-motion:no-preference){
+ .vock-hero-lab[data-public-hero="yes"] .vock-lab-hero[data-intro="yes"] .vock-depth-actions{animation:vock-intro-in 650ms cubic-bezier(.2,.75,.25,1) 100ms both}
+}
+@media(max-width:760px){
+ .vock-hero-lab[data-public-hero="yes"] .vock-lab-hero[data-mode="depth"]{grid-template-rows:auto auto auto}
+ .vock-hero-lab[data-public-hero="yes"] .vock-lab-hero[data-mode="depth"] .vock-depth-actions{
+  position:relative;grid-row:3;inset:auto;margin:0;padding:4px 16px 10px;gap:8px;
+ }
+}
