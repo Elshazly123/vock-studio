@@ -1,7 +1,7 @@
 import {publicCatalogUrl} from "./catalog-blob-policy";
 
 export const INSTAGRAM_SHOWCASE_ID="instagram-showcase-v1";
-export const INSTAGRAM_SHOWCASE_TAG="vock:instagram-showcase:v1";
+export const INSTAGRAM_SHOWCASE_TAG="vock:instagram-showcase:v2";
 export const INSTAGRAM_LIMIT=30;
 export const INSTAGRAM_HOME_LIMIT=12;
 export const MAX_COVER_BYTES=120*1024;
