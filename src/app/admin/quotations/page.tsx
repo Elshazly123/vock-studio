@@ -1,4 +1,5 @@
 import AdminShell from "@/components/AdminShell";
+import Link from "next/link";
 import {getLocale} from "@/lib/locale";
 import {QuoteBooking} from "@/components/StudioBoard";
 import { redirect } from "next/navigation";
@@ -10,18 +11,35 @@ import { cancelQuotation } from "@/lib/quotation-actions";
 import { formatInTimeZone } from "date-fns-tz";
 import QuotationDraft from "@/components/QuotationDraft";
 export const dynamic="force-dynamic";
-export default async function QuotationPage({searchParams}:{searchParams:Promise<{edit?:string}>}){
+export default async function QuotationPage({searchParams}:{searchParams:Promise<{edit?:string;new?:string}>}){
  const session=await getAccountSession();
  if(!session)redirect("/admin/login");
  if(session.mustChangePassword)redirect("/admin/account");
  if(!session.isOwner&&!session.canQuotations)redirect("/admin");
- const {edit}=await searchParams;
+ const {edit,new:creating}=await searchParams;
+ const locale=await getLocale(), ar=locale==="ar";
+ const t=(a:string,b:string)=>ar?a:b;
  const policy=await getDepositPolicy();
  const quotes=await prisma.quotation.findMany({orderBy:{createdAt:"desc"},take:100});
  const q=edit?await prisma.quotation.findFirst({where:{id:edit,status:"draft"}}):null;
  const [sets,cats,links]=await Promise.all([prisma.set.findMany({where:{isActive:true},select:{id:true,name:true}}),prisma.pricingCategory.findMany({where:{isActive:true},select:{id:true,label:true}}),prisma.studioQuote.findMany({where:{quote:{in:quotes.map(x=>x.id)}}})]);
  const initial=q?{id:q.id,reference:q.reference,template:q.template as QuoteTemplate,client:q.client,project:q.project,validUntil:formatInTimeZone(q.expiresAt,"Africa/Cairo","yyyy-MM-dd"),terms:q.terms,rows:(q.lines as {name:string;quantity:number;unitPrice:number}[]).map((r,i)=>({id:i+1,name:r.name,quantity:String(r.quantity),price:String(r.unitPrice/100)})),discount:String(q.discount/100),deposit:String(q.depositPercent)}:undefined;
- return <AdminShell user={{id:session.id,name:session.name,username:session.username,isOwner:session.isOwner,canBookings:session.canBookings,canSets:session.canSets,canPricing:session.canPricing,canTeam:session.canTeam,canSettings:session.canSettings,canPortfolio:session.canPortfolio,canQuotations:session.canQuotations}} locale={await getLocale()} active="quotations"><QuotationDraft key={q?.id??"new"} defaultDeposit={policy.standardPercent} initial={initial}/><section className="mx-auto max-w-6xl p-5 text-white"><h2 className="text-xl font-bold">العروض المحفوظة</h2><a href="/admin/quotations" className="text-orange-400">عرض جديد</a>{quotes.map(item=>{
- const status=effectiveQuoteStatus(item.status as QuoteStatus,item.expiresAt,new Date());
- return <div key={item.id} className="my-2 flex flex-wrap items-center gap-3 rounded border border-neutral-700 p-3"><strong dir="auto">{item.client}</strong><span>{item.total/100} EGP</span><span>{status}</span><span>{item.reference}</span>{status==="draft"&&<a className="text-orange-400" href={"/admin/quotations?edit="+item.id}>تعديل</a>}{["sent","viewed","accepted"].includes(status)&&<a className="text-orange-400" href={"/quote/"+item.token}>رابط العميل</a>}{["draft","sent","viewed"].includes(status)&&<form action={async()=>{"use server";await cancelQuotation(item.id);}}><button className="text-red-400">إلغاء</button></form>}{status==="accepted"&&(session.isOwner||session.canBookings)&&(links.some(l=>l.quote===item.id)?<span>مرتبط بطلب حجز</span>:<QuoteBooking id={item.id} sets={sets} categories={cats.map(c=>({id:c.id,name:c.label}))}/>)}</div>})}</section></AdminShell>;
+ const editor=!!q||creating==="1";
+ const user={id:session.id,name:session.name,username:session.username,isOwner:session.isOwner,canBookings:session.canBookings,canSets:session.canSets,canPricing:session.canPricing,canTeam:session.canTeam,canSettings:session.canSettings,canPortfolio:session.canPortfolio,canQuotations:session.canQuotations};
+ const statusText:Record<string,[string,string]>={draft:["مسودة","Draft"],sent:["تم الإرسال","Sent"],viewed:["تمت المشاهدة","Viewed"],accepted:["مقبول","Accepted"],expired:["منتهي","Expired"],cancelled:["ملغي","Cancelled"]};
+ return <AdminShell user={user} locale={locale} active="quotations">
+  <div className="va-pageintro mb-6"><div><p className="va-muted">{t("المبيعات","Sales")}</p><h1>{editor?(q?t("تعديل عرض السعر","Edit quotation"):t("إنشاء عرض سعر","Create quotation")):t("عروض الأسعار","Quotations")}</h1><p>{t("إدارة عروض العملاء ومتابعة حالتها وتحويل المقبول إلى حجز.","Manage proposals, track status and convert accepted quotes to bookings.")}</p></div>
+  {editor?<Link href="/admin/quotations" className="va-link-button">{t("كل العروض","All quotations")}</Link>:<Link href="/admin/quotations?new=1" className="va-primary">+ {t("عرض جديد","New quotation")}</Link>}</div>
+  {edit&&!q&&<p role="alert" className="va-error">{t("المسودة غير متاحة للتعديل. يمكنك إنشاء عرض جديد.","This draft is unavailable for editing. Create a new quotation.")}</p>}
+  {editor?<QuotationDraft key={q?.id??"new"} defaultDeposit={policy.standardPercent} initial={initial}/>:<section className="va-panel"><div className="va-section-head"><h2>{t("العروض المحفوظة","Saved quotations")}</h2><span className="va-muted">{t("آخر","Latest")} {quotes.length} {t("عرض","quotes")}</span></div>
+  {!quotes.length&&<p className="va-empty">{t("لا توجد عروض محفوظة. أنشئ أول عرض سعر.","No saved quotations. Create your first quote.")}</p>}
+  <div className="va-quote-list">{quotes.map(item=>{
+   const status=effectiveQuoteStatus(item.status as QuoteStatus,item.expiresAt,new Date()),statusLabel=statusText[status]??[status,status];
+   return <article key={item.id} className="va-quote-item"><div className="va-quote-main"><div><small dir="ltr">{item.reference}</small><strong dir="auto">{item.client}</strong><small dir="auto">{item.project}</small></div><div><span className="va-status" data-status={status==="accepted"?"confirmed":status==="cancelled"||status==="expired"?"cancelled":status}>{statusLabel[ar?0:1]}</span><strong>{new Intl.NumberFormat(ar?"ar-EG":"en-EG",{style:"currency",currency:"EGP",maximumFractionDigits:2}).format(item.total/100)}</strong></div></div>
+   <div className="va-action-row">{status==="draft"&&<Link className="va-link-button" href={"/admin/quotations?edit="+item.id}>{t("تعديل","Edit")}</Link>}
+   {["sent","viewed","accepted"].includes(status)&&<a className="va-link-button" href={"/quote/"+item.token}>{t("رابط العميل","Client link")}</a>}
+   {["draft","sent","viewed"].includes(status)&&<form action={async()=>{"use server";await cancelQuotation(item.id);}}><button className="va-link-button text-red-300">{t("إلغاء","Cancel")}</button></form>}
+   {status==="accepted"&&(session.isOwner||session.canBookings)&&(links.some(l=>l.quote===item.id)?<span className="va-muted">{t("مرتبط بطلب حجز","Linked to booking")}</span>:<QuoteBooking id={item.id} sets={sets} categories={cats.map(c=>({id:c.id,name:c.label}))}/>)}</div></article>
+  })}</div></section>}
+ </AdminShell>;
 }

@@ -126,3 +126,14 @@ body:has(.vock-admin-shell) > a[title="راسلنا على واتساب"] { disp
  .va-menu{display:inline-flex;align-items:center;justify-content:center;padding:9px;border:1px solid #64554a;border-radius:7px;background:#34291f;font-size:12px;min-height:40px;white-space:nowrap}.va-topbar{padding:12px;gap:9px;min-height:64px}.va-top-actions{gap:5px}.va-top-actions .va-link-button{padding:6px 8px;font-size:11px;min-height:36px}.va-heading strong{font-size:14px}.va-main{padding:16px 12px}.va-pageintro{gap:11px}.va-overview{gap:17px}.va-metrics{gap:8px}.va-metric{padding:12px;gap:7px;min-height:105px}.va-metric strong{font-size:21px}.va-metric p{min-height:0;font-size:11px}.va-agenda-row{gap:7px;grid-template-columns:61px minmax(0,1fr) auto}.va-status{padding:5px 6px;font-size:10px;max-width:80px}.va-calendar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.va-calendar-cell{min-height:80px;padding:7px}
 }
 @media(prefers-reduced-motion:reduce){.va-nav-item{transition:none}}
+.va-quote-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.va-quote-item{border:1px solid #4b4037;border-radius:10px;padding:15px;background:#1a1816;min-width:0;display:grid;gap:12px;align-content:start}
+.va-quote-main{display:flex;justify-content:space-between;align-items:start;gap:10px;min-width:0}
+.va-quote-main>div{display:grid;gap:5px;min-width:0}
+.va-quote-main strong{font-size:15px;font-weight:750;overflow-wrap:anywhere}
+.va-quote-main small{color:var(--va-muted);font-size:11px;overflow-wrap:anywhere}
+.va-quote-item .va-action-row{padding-top:10px;border-top:1px solid var(--va-line)}
+.va-quote-item .va-action-row>details{width:100%}
+.va-quotation-editor #vock-quote{min-width:0}
+@media(max-width:1050px){.va-quote-list{grid-template-columns:1fr}}
+@media print{.vock-admin-shell{display:block!important}.vock-admin-shell .va-sidebar,.vock-admin-shell .va-topbar{display:none!important}.vock-admin-shell .va-main{padding:0}}

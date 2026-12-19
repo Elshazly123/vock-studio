@@ -19,7 +19,7 @@ export default function AdminOverview({user,locale,onNavigate,finance=false}:{us
  const period=data?new Date(data.monthLabel+"-01T12:00:00Z").toLocaleDateString(ar?"ar-EG":"en-GB",{month:"long",year:"numeric",timeZone:"UTC"}):"";
  return <section className="va-overview">
   <div className="va-pageintro"><div><p className="va-muted">{date||t("إدارة الاستوديو","Studio management")}</p><h1>{finance?t("الحجوزات والتحصيل","Bookings & collections"):t("أهلاً، "+user.name,"Welcome, "+user.name)}</h1><p>{finance?t("ملخص مالي للحجوزات المؤكدة حسب تاريخ الجلسة","Financial summary of confirmed bookings by session date"):t("نظم يومك وتابع الحجوزات والعملاء والتسليمات.","Manage your day, bookings, clients and deliveries.")}</p></div>
-   <div className="va-action-row">{user.canBookings&&<button className="va-primary" type="button" onClick={()=>onNavigate("bookings",{manual:true})}>+ {t("حجز جديد","New booking")}</button>}{(user.isOwner||user.canQuotations)&&<Link href="/admin/quotations" className="va-link-button">+ {t("عرض سعر","Quotation")}</Link>}</div>
+   <div className="va-action-row">{user.canBookings&&<button className="va-primary" type="button" onClick={()=>onNavigate("bookings",{manual:true})}>+ {t("حجز جديد","New booking")}</button>}{(user.isOwner||user.canQuotations)&&<Link href="/admin/quotations?new=1" className="va-link-button">+ {t("عرض سعر","Quotation")}</Link>}</div>
   </div>
   {!user.canBookings&&!finance&&<div className="va-panel"><h2>{t("مساحة عملك","Your workspace")}</h2><p className="va-muted">{t("اختر من القائمة الأقسام المتاحة لحسابك. بيانات التشغيل والمالية تظهر فقط لمن لديه صلاحية الحجوزات.","Choose your assigned sections. Booking and financial summaries require booking permission.")}</p></div>}
   {user.canBookings&&<>

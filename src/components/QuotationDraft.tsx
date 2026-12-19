@@ -38,11 +38,9 @@ export default function QuotationDraft({defaultDeposit,initial}:{defaultDeposit:
   const p=PACKAGE_PRESETS[Number(i)]; if(!p)return;
   setRows([{id:nextId,name:p.name,quantity:"1",price:String(p.standard/100)}]);setNextId(n=>n+1);setDiscount(String((p.standard-p.offer)/100));
  }
- return <main className="min-h-screen bg-neutral-950 p-4 text-white md:p-8">
+ return <div className="va-quotation-editor text-white">
  <style>{`@media print { @page { size:A4; margin:12mm; } body { background:white!important; } body * { visibility:hidden; } #vock-quote,#vock-quote * { visibility:visible; } #vock-quote { position:absolute; inset:0; width:100%; background:white!important; color:black!important; box-shadow:none!important; border:0!important; padding:8mm!important; } #vock-quote .quote-total { background:#f5f5f5!important;color:black!important; } #vock-quote .quote-muted{color:#555!important;} #vock-quote tr{break-inside:avoid;} }`}</style>
  <div className="mx-auto max-w-6xl">
- <a href="/admin" className="text-orange-400">← لوحة الإدارة</a>
- <h1 className="my-3 text-2xl font-bold">VOCK Quotation Manager</h1>
  <p className="mb-5 text-sm text-neutral-400">أنشئ العرض واحفظه أو أصدر رابطاً خاصاً للعميل. العرض المرسل لا يتغير.</p>
  <div className="grid gap-6 lg:grid-cols-2">
  <section className="space-y-4 rounded-xl border border-neutral-800 p-4" dir="rtl"><fieldset disabled={!!share||busy} className="space-y-4">
@@ -75,5 +73,5 @@ export default function QuotationDraft({defaultDeposit,initial}:{defaultDeposit:
  </article>
  </div>
  </div>
- </main>;
+ </div>;
 }

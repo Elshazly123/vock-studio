@@ -16,12 +16,12 @@ function EditForm({id,job,run}:{id:string;job?:Omit<Job,"client">;run:(f:()=>Pro
 }
 export function StudioBoard({mode,initialSearch=""}:{mode:string;initialSearch?:string}){
  const [data,set]=useState<Awaited<ReturnType<typeof clients>>>(),[jobs,setJobs]=useState<Job[]>(),[media,setMedia]=useState<Awaited<ReturnType<typeof mediaBoard>>>(),[stories,setStories]=useState<Awaited<ReturnType<typeof showcase>>>();
- const [q,search]=useState(initialSearch),[page,goto]=useState(0),[refresh,reload]=useState(0),[message,msg]=useState(""),[busy,lock]=useState(false),[filter,select]=useState("");
- useEffect(()=>{let active=true;
+ const [q,search]=useState(initialSearch),[page,goto]=useState(0),[refresh,reload]=useState(0),[message,msg]=useState(""),[busy,lock]=useState(false),[filter,select]=useState(""),[loadError,setLoadError]=useState(false);
+ useEffect(()=>{let active=true;setLoadError(false);
  (async()=>{if(mode==="crm"){const result=await clients(q,page*30);if(active)set(result)}
  else if(mode==="jobs"){const list=await jobsBoard();if(active)setJobs(list)}
  else if(mode==="links"){const links=await mediaBoard();if(active)setMedia(links)}
- else {const s=await showcase();if(active)setStories(s)}})().catch(()=>{if(active)msg("تعذر التحميل. راجع صلاحياتك وأعد المحاولة")});
+ else {const s=await showcase();if(active)setStories(s)}})().catch(()=>{if(active){setLoadError(true);msg("تعذر التحميل. راجع صلاحياتك وأعد المحاولة")}});
  return ()=>{active=false}
  },[q,page,mode,refresh]);
  async function run(action:()=>Promise<unknown>){
@@ -32,7 +32,7 @@ export function StudioBoard({mode,initialSearch=""}:{mode:string;initialSearch?:
  <div className="flex flex-wrap items-center gap-4"><button onClick={()=>reload(i=>i+1)}>تحديث البيانات</button><p role="status" className="text-orange-300">{message}</p></div>
  {mode==="crm"&&<>
  <form action={f=>{search(String(f.get("q")));goto(0)}}><input name="q" placeholder="الاسم أو الموبايل" maxLength={100} defaultValue={q} key={q}/><button>بحث</button><button type="button" onClick={()=>{search("");goto(0)}}>الكل</button></form>
- {!data&&<p role="status">جاري تحميل ملفات العملاء…</p>}
+ {!data&&!loadError&&<p role="status">جاري تحميل ملفات العملاء…</p>}
  {data&&<><h3>متابعات مستحقة</h3><div className="flex flex-wrap gap-2">{data.history.map(l=><button key={l.phone} onClick={()=>{search(l.phone);goto(0)}}>{l.phone} · {l.follow}</button>)}{!data.history.length&&"مفيش متابعات مستحقة"}</div>
  <h3>ملفات العملاء</h3>{!data.items.length&&"لا توجد نتائج"}
  <div className="va-crm-grid">{data.items.map(c=><details key={c.phone}>
@@ -46,7 +46,7 @@ export function StudioBoard({mode,initialSearch=""}:{mode:string;initialSearch?:
  </>}
  {mode==="jobs"&&<><h3>متابعة التسليمات</h3><p>كل عمود يعرض مرحلة. افتح بطاقة لتعديل المونتير والموعد والمرحلة. إضافة عمل جديد من جلسة مؤكدة داخل ملف العميل.</p>
  <select aria-label="فلتر المونتاج" value={filter} onChange={e=>select(e.target.value)}><option value="">كل المراحل</option>{Object.entries(stages).map(([k,v])=><option key={k} value={k}>{v} · {jobs?.filter(j=>j.stage===k).length??0}</option>)}</select>
- {!jobs?<p role="status">جاري تحميل التسليمات…</p>:<div className="va-kanban" style={filter?{gridTemplateColumns:"minmax(205px,1fr)"}:undefined}>
+ {!jobs?(loadError?null:<p role="status">جاري تحميل التسليمات…</p>):<div className="va-kanban" style={filter?{gridTemplateColumns:"minmax(205px,1fr)"}:undefined}>
  {Object.entries(stages).filter(([k])=>!filter||k===filter).map(([k,label])=>{
    const items=jobs.filter(j=>j.stage===k);
    return <section className="va-kanban-column" key={k}><h4>{label}<span>{items.length}</span></h4>{!items.length&&<p className="va-muted">لا توجد أعمال</p>}
