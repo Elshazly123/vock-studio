@@ -10,9 +10,9 @@ export default function ContentRail({ children, label, ar, kind = "wide" }: { ch
     const update=()=>{const extent=Math.max(0,el.scrollWidth-el.clientWidth),pos=Math.abs(el.scrollLeft);setEdges(old=>{
       const previous=pos>2,next=extent-pos>2;return old.previous===previous&&old.next===next?old:{previous,next};
     });};
-    const ro=new ResizeObserver(update);ro.observe(el);if(el.firstElementChild)ro.observe(el.firstElementChild);
+    const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;ro?.observe(el);if(el.firstElementChild)ro?.observe(el.firstElementChild);window.addEventListener("resize",update);
     el.addEventListener("scroll",update,{passive:true});update();
-    return()=>{ro.disconnect();el.removeEventListener("scroll",update)};
+    return()=>{ro?.disconnect();window.removeEventListener("resize",update);el.removeEventListener("scroll",update)};
   },[children]);
   function move(forward:boolean) {
     const el=track.current; if(!el) return;
@@ -36,8 +36,8 @@ export default function ContentRail({ children, label, ar, kind = "wide" }: { ch
     suppressClick.current=d.moved;drag.current=null;el.classList.remove("is-dragging");if(el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId);
   }
   return <div className={`vock-rail vock-rail-${kind}`}>
-    {(edges.previous||edges.next)&&<div className="mb-2 flex items-center justify-end gap-2">
-      <span className="me-auto text-xs text-neutral-400">{ar?"اسحب للمزيد":"Swipe to explore"}</span>
+    {(edges.previous||edges.next)&&<div className="vock-rail-controls mb-2 flex items-center justify-end gap-2">
+      <span className="me-auto text-xs text-neutral-400">{ar?"اسحب للاستكشاف":"Swipe to explore"}</span>
       <button type="button" className="rail-arrow" disabled={!edges.previous} onClick={()=>move(false)} aria-label={ar?"السابق":"Previous"}>{ar?"→":"←"}</button>
       <button type="button" className="rail-arrow" disabled={!edges.next} onClick={()=>move(true)} aria-label={ar?"التالي":"Next"}>{ar?"←":"→"}</button>
     </div>}

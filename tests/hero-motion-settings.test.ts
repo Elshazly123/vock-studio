@@ -19,3 +19,12 @@ test("stronger depth shrinks the center without shifting the outer edge",()=>{
  assert.ok(depthEdge(.5,1200,300,1.25).height<depthEdge(.5,1200,300,.75).height);
  assert.ok(Math.abs(depthEdge(0,1200,300,1.25).height-depthEdge(0,1200,300,.75).height)<.001);
 });
+
+test("legacy hero settings retain their choices and receive atmosphere defaults",()=>{
+ const {background,backgroundIntensity,backgroundMotion,...legacy}=DEFAULT_HERO_MOTION;
+ const saved=decodeHeroMotion(JSON.stringify({...legacy,speed:1.2,mode:"editorial"}));
+ assert.equal(saved?.speed,1.2);assert.equal(saved?.mode,"editorial");assert.equal(saved?.background,"ambient");assert.equal(saved?.backgroundIntensity,.65);assert.equal(saved?.backgroundMotion,true);
+ assert.equal(heroMotionSchema.safeParse({...DEFAULT_HERO_MOTION,background:"invalid"}).success,false);
+ assert.equal(heroMotionSchema.safeParse({...DEFAULT_HERO_MOTION,backgroundIntensity:1.2}).success,false);
+ assert.equal(heroMotionSchema.safeParse({...DEFAULT_HERO_MOTION,backgroundMotion:"yes"}).success,false);
+});

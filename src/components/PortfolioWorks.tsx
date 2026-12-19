@@ -59,15 +59,16 @@ export function WorkGrid({ projects, locale, layout="mixed", collection=false, p
         const {portrait,photos}=projectFormat(project);
         const video=Boolean(projectVideo(project));
         const aspect=portrait?(video?"aspect-[9/16]":"aspect-[4/5]"):(video?"aspect-video":"aspect-[4/3]");
+        const previewUrl=hoverVideoUrl(project.assets.find(a=>a.kind==="video"),projectVideo(project));
         return <li key={project.id} className={`portfolio-work ${portrait ? "portfolio-work-portrait" : ""}`}>
-          <div className={`relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect} ${collection?"portfolio-media-card":""}`} data-aspect={video?(portrait?"9:16":"16:9"):(portrait?"4:5":"4:3")}>
+          <HoverWorkThumb previewUrl={previewUrl} className={`vock-collection-thumb relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect} ${collection?"portfolio-media-card":""}`}>
             <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="group absolute inset-0">
               <ProjectCover project={project} className={`${!video?"!object-contain":""} motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]`} />
             </Link>
             {(!collection||!video)&&<div className={`pointer-events-none absolute rounded-full border border-white/15 bg-black/75 font-medium text-white ${collection?"start-2 top-2 px-2 py-0.5 text-[10px]":"start-3 top-3 px-3 py-1 text-xs"}`}>{video?(portrait?"9:16":"16:9"):(locale==="ar"?photos+" صور":photos+" photos")}</div>}
             <ProjectPlay project={project} locale={locale} compact={collection} />
             {!video&&(collection&&photos>0?<PortfolioPhotoGallery photos={project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id))} title={text.title} ar={locale==="ar"} overlay compact/>:<Link href={`/portfolio/${project.slug}`} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>)}
-          </div>
+          </HoverWorkThumb>
           <div className={collection?"portfolio-compact-caption":"pt-4"}>
             {(!collection||text.service&&text.service!==text.category)&&<p className={`font-medium text-orange-400 ${collection?"truncate text-[11px]":"text-xs"}`}>{collection?text.service:text.category+(text.service&&text.service!==text.category?` · ${text.service}`:"")}</p>}
             <h3 className={`break-words font-semibold leading-tight ${collection?"text-sm":"mt-1 text-xl"}`}>

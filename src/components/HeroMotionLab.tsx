@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState,type CSSProperties} from "react";
 import {gsap} from "gsap";
 import {HERO_LAB_MODES,type HeroLabMode} from "@/lib/hero-lab";
 import {depthPanel,depthPanelCount} from "@/lib/hero-depth";
@@ -136,11 +136,12 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
 
  const onLoaded=(src:string)=>setLoaded(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const onFailed=(src:string)=>setFailed(prev=>prev.has(src)?prev:new Set([...prev,src]));
- const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small} loading={index===0&&!small?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
+ const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small&&!adminPreview} loading={index===0&&!small&&!adminPreview?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
  const select=(next:HeroLabMode)=>{setMode(next);offset.current=0;setChoice("on")};
 
  return <div className="vock-hero-lab" data-lab-mode={mode}>
-   <section className="vock-hero vock-lab-hero" data-mode={mode} data-lighting={config.lighting?"yes":"no"} data-intro={config.intro?"yes":"no"} aria-labelledby={adminPreview?"hero-admin-title":"hero-title"}>
+   <section className="vock-hero vock-lab-hero" data-mode={mode} data-background={config.background} data-background-motion={config.backgroundMotion&&enabled&&visible&&inView?"yes":"no"} style={{"--vock-ambient-strength":config.backgroundIntensity} as CSSProperties} data-lighting={config.lighting?"yes":"no"} data-intro={config.intro?"yes":"no"} aria-labelledby={adminPreview?"hero-admin-title":"hero-title"}>
+     {mode==="depth"&&config.background!=="minimal"&&<div className="vock-depth-atmosphere" aria-hidden="true"><div className="vock-ambient-glow"/><div className="vock-ambient-architecture"/><div className="vock-ambient-grain"/></div>}
      <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-images-ready={ready?"yes":"no"} data-draggable={mode==="depth"&&config.interactive&&enabled?"yes":"no"} aria-hidden="true"
        onPointerDown={e=>{if(mode!=="depth"||!config.interactive||!enabled||e.button!==0)return;drag.current={x:e.clientX,offset:offset.current,id:e.pointerId};timeline.current?.pause();e.currentTarget.setPointerCapture(e.pointerId)}}
        onPointerMove={e=>{if(!drag.current||drag.current.id!==e.pointerId)return;offset.current=drag.current.offset-(e.clientX-drag.current.x)/Math.max(30,e.currentTarget.clientWidth/10);repaint.current()}}

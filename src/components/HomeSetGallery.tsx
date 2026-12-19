@@ -1,4 +1,5 @@
 import SetPhotoPreview from "./SetPhotoPreview";
+import ContentRail from "./ContentRail";
 import Link from "next/link";
 import {publicCatalogUrl} from "@/lib/catalog-blob-policy";
 import {localizeSet,type SetSummary} from "@/lib/types";
@@ -12,7 +13,7 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
     return rank(a.slug)-rank(b.slug);
   }).slice(0,all?sets.length:7);
   if(!featured.length)return null;
-  return <ul data-vock-reveal className="vock-set-catalog" aria-label={ar?"سيتات التصوير":"Studio sets"}>
+  const cards=<ul data-vock-reveal className={"vock-set-catalog"+(!all?" vock-set-catalog-rail":"")} aria-label={ar?"سيتات التصوير":"Studio sets"}>
     {featured.map(set=>{
       const text=localizeSet(set,locale);
       const src=set.images[0];
@@ -27,9 +28,11 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
               <h3>{text.name}</h3>
               {text.tag&&<p>{text.tag}</p>}
             </div>
+            <span className="vock-set-card-action">{ar?"استكشف":"Explore"}</span>
           </div>
         </Link>
       </li>;
     })}
   </ul>;
+  return all?cards:<ContentRail ar={ar} label={ar?"استكشف سيتات التصوير":"Explore studio sets"} kind="locations">{cards}</ContentRail>;
 }

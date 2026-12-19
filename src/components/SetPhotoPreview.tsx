@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from "react";
 import {permitsPointerMotion} from "@/lib/pointer-motion";
 
 type Photo={src:string;unoptimized:boolean};
-const sizes="(max-width:639px) 47vw, (max-width:1023px) 31vw, 24vw";
+const sizes="(max-width:639px) 70vw, (max-width:1023px) 40vw, 28vw";
 
 export default function SetPhotoPreview({primary,secondary,alt,ar}:{primary:Photo|null;secondary:Photo|null;alt:string;ar:boolean}){
   const timer=useRef<number|null>(null);

@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {permitsPointerMotion} from "@/lib/pointer-motion";
 
-export default function HoverWorkThumb({previewUrl,children}:{previewUrl:string|null;children:ReactNode}){
+export default function HoverWorkThumb({previewUrl,children,className=""}:{previewUrl:string|null;children:ReactNode;className?:string}){
   const delay=useRef<number|null>(null);
   const limit=useRef<number|null>(null);
   const video=useRef<HTMLVideoElement>(null);
@@ -20,7 +20,7 @@ export default function HoverWorkThumb({previewUrl,children}:{previewUrl:string|
     document.addEventListener("visibilitychange",hidden);preference.addEventListener("change",change);
     return()=>{clear();document.removeEventListener("visibilitychange",hidden);preference.removeEventListener("change",change);};
   },[]);
-  return <div className="vock-work-thumb" onPointerEnter={event=>{
+  return <div className={"vock-work-thumb "+className} onPointerEnter={event=>{
     if(!previewUrl||event.pointerType!=="mouse"||!permitsPointerMotion())return;
     delay.current=window.setTimeout(()=>{
       delay.current=null;setActive(true);

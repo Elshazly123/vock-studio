@@ -9,10 +9,13 @@ export const heroMotionSchema=z.object({
  lighting:z.boolean(),
  interactive:z.boolean(),
  intro:z.boolean(),
- source:z.enum(["catalog","custom"])
+ source:z.enum(["catalog","custom"]),
+ background:z.enum(["ambient","architectural","minimal"]).default("ambient"),
+ backgroundIntensity:z.number().min(.15).max(1).default(.65),
+ backgroundMotion:z.boolean().default(true)
 }).strict();
 export type HeroMotionSettings=z.infer<typeof heroMotionSchema>;
-export const DEFAULT_HERO_MOTION:HeroMotionSettings={mode:"depth",autoplay:true,speed:.85,depth:1,lighting:true,interactive:true,intro:true,source:"catalog"};
+export const DEFAULT_HERO_MOTION:HeroMotionSettings={mode:"depth",autoplay:true,speed:.85,depth:1,lighting:true,interactive:true,intro:true,source:"catalog",background:"ambient",backgroundIntensity:.65,backgroundMotion:true};
 export function decodeHeroMotion(value:string|null|undefined):HeroMotionSettings|null{
  try{const parsed=heroMotionSchema.safeParse(JSON.parse(value??"null"));return parsed.success?parsed.data:null;}catch{return null;}
 }
