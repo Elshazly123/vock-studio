@@ -28,7 +28,7 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
               <h3>{text.name}</h3>
               {text.tag&&<p>{text.tag}</p>}
             </div>
-            <span className="vock-set-card-action">{ar?"استكشف":"Explore"}</span>
+            <span className="vock-set-card-action">{choice?(ar?"اختيار":"Select"):(ar?"احجز السيت":"Book set")}</span>
           </div>
         </Link>
       </li>;

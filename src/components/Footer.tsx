@@ -6,32 +6,35 @@ import { t, type Locale } from "@/lib/i18n";
 export default function Footer({ settings, locale }: { settings: ContactSettings; locale: Locale }) {
   const s = t(locale);
   return (
-    <footer className="border-t border-neutral-800">
-      <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-neutral-500 sm:flex-row">
-        <p>© {new Date().getFullYear()} VOCK — {settings.address}</p>
-        <div className="flex items-center gap-5">
-          <a href={toWhatsappLink(settings.whatsappNumber)} target="_blank" rel="noreferrer" className="hover:text-orange-500" title="WhatsApp">
+    <footer className="vock-site-footer">
+      <div className="vock-home-shell">
+       <div className="vock-footer-main">
+        <div className="vock-footer-brand"><Link href="/" className="text-2xl font-black tracking-tighter text-neutral-50" aria-label="VOCK Studio">VOCK<span className="text-orange-500">©</span></Link><p>{settings.address}</p></div>
+        <nav aria-label={locale==="ar"?"روابط الموقع":"Footer links"} className="vock-footer-nav">
+          <Link href="/sets">{s.nav_sets}</Link><Link href="/portfolio">{locale==="ar"?"أعمالنا":"Portfolio"}</Link><Link href="/pricing">{s.nav_pricing}</Link>
+        </nav>
+        <div className="vock-footer-social">
+          <a href={toWhatsappLink(settings.whatsappNumber)} target="_blank" rel="noreferrer" className="vock-footer-icon" aria-label="WhatsApp" title="WhatsApp">
             <WhatsIcon />
           </a>
           {settings.instagramUrl && (
-            <a href={settings.instagramUrl} target="_blank" rel="noreferrer" className="hover:text-orange-500" title="Instagram">
+            <a href={settings.instagramUrl} target="_blank" rel="noreferrer" className="vock-footer-icon" aria-label="Instagram" title="Instagram">
               <InstagramIcon />
             </a>
           )}
           {settings.facebookUrl && (
-            <a href={settings.facebookUrl} target="_blank" rel="noreferrer" className="hover:text-orange-500" title="Facebook">
+            <a href={settings.facebookUrl} target="_blank" rel="noreferrer" className="vock-footer-icon" aria-label="Facebook" title="Facebook">
               <FacebookIcon />
             </a>
           )}
           {settings.tiktokUrl && (
-            <a href={settings.tiktokUrl} target="_blank" rel="noreferrer" className="hover:text-orange-500" title="TikTok">
+            <a href={settings.tiktokUrl} target="_blank" rel="noreferrer" className="vock-footer-icon" aria-label="TikTok" title="TikTok">
               <TiktokIcon />
             </a>
           )}
-          <Link href="/policy" className="hover:text-orange-500">
-            {s.footer_privacy}
-          </Link>
         </div>
+       </div>
+       <div className="vock-footer-bottom"><span>© {new Date().getFullYear()} VOCK Studio</span><Link href="/policy">{s.footer_privacy}</Link></div>
       </div>
     </footer>
   );

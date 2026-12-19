@@ -21,13 +21,7 @@ export default function HomeMotion(){
     for(const node of nodes){if(node.getBoundingClientRect().top>window.innerHeight)observer.observe(node);}
     const motionChange=()=>{if(reduce.matches){observer.disconnect();animations.forEach(a=>a.cancel());animations.clear();}};
     reduce.addEventListener("change",motionChange);
-    const header=document.querySelector<HTMLElement>(".vock-site-header");
-    const hero=document.querySelector(".vock-hero");
-    const headerObserver=header&&hero?new IntersectionObserver(([entry])=>{
-      header.toggleAttribute("data-vock-pinned",!entry.isIntersecting&&entry.boundingClientRect.top<0);
-    },{threshold:0}):null;
-    if(headerObserver&&hero)headerObserver.observe(hero);
-    return()=>{observer.disconnect();headerObserver?.disconnect();header?.removeAttribute("data-vock-pinned");animations.forEach(a=>a.cancel());reduce.removeEventListener("change",motionChange);};
+    return()=>{observer.disconnect();animations.forEach(a=>a.cancel());reduce.removeEventListener("change",motionChange);};
   },[]);
   return null;
 }

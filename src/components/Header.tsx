@@ -1,36 +1,26 @@
+"use client";
 import Link from "next/link";
+import {usePathname} from "next/navigation";
+import {useEffect,useState} from "react";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { t, type Locale } from "@/lib/i18n";
+import {t,type Locale} from "@/lib/i18n";
 
-export default function Header({ locale }: { locale: Locale }) {
-  const s = t(locale);
-  return (
-    <header className="vock-site-header border-b border-neutral-800">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-4">
-        <Link href="/" className="flex items-baseline gap-2">
-          <span className="font-black tracking-tighter text-2xl text-neutral-50">
-            VOCK<span className="text-orange-500">©</span>
-          </span>
-          <span className="hidden font-mono text-[9px] uppercase tracking-[0.2em] text-neutral-500 sm:inline">
-            Visual Output Creators Kingdom
-          </span>
-        </Link>
-        <nav className="flex flex-wrap items-center gap-3">
-          <Link href="/portfolio" className="text-sm text-neutral-300 hover:text-orange-500">
-            {locale === "ar" ? "أعمالنا" : "Portfolio"}
-          </Link>
-          <Link href="/sets" className="text-sm text-neutral-300 hover:text-orange-500">
-            {s.nav_sets}
-          </Link>
-          <Link href="/pricing" className="hidden text-sm text-neutral-300 hover:text-orange-500 sm:inline">
-            {s.nav_pricing}
-          </Link>
-          <Link href="/sets" className="btn-primary">
-            {s.nav_book}
-          </Link>
-          <LanguageSwitcher locale={locale} />
-        </nav>
-      </div>
-    </header>
-  );
+export default function Header({locale}:{locale:Locale}){
+ const s=t(locale),ar=locale==="ar",path=usePathname()??"/";
+ const [pinned,setPinned]=useState(false);
+ useEffect(()=>{const update=()=>setPinned(window.scrollY>16);update();window.addEventListener("scroll",update,{passive:true});return()=>window.removeEventListener("scroll",update)},[]);
+ const links=[{href:"/portfolio",label:ar?"أعمالنا":"Portfolio"},{href:"/sets",label:s.nav_sets},{href:"/pricing",label:s.nav_pricing}];
+ return <header className="vock-site-header" data-vock-pinned={pinned?"yes":undefined}>
+  <div className="vock-header-inner">
+   <Link href="/" className="vock-header-brand" aria-label="VOCK Studio" aria-current={path==="/"?"page":undefined}>
+    <span className="font-black tracking-tighter text-2xl text-neutral-50">VOCK<span className="text-orange-500">©</span></span>
+    <span className="vock-header-tag font-mono">Visual Output Creators Kingdom</span>
+   </Link>
+   <nav aria-label={ar?"القائمة الرئيسية":"Main navigation"} className="vock-header-nav">
+    {links.map(link=><Link key={link.href} href={link.href} aria-current={path===link.href||path.startsWith(link.href+"/")?"page":undefined} className="vock-header-link">{link.label}</Link>)}
+    <Link href="/sets" className="btn-primary vock-header-book">{s.nav_book}</Link>
+   </nav>
+   <div className="vock-header-language"><LanguageSwitcher locale={locale}/></div>
+  </div>
+ </header>;
 }

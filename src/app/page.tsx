@@ -13,6 +13,9 @@ import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import HomeSetGallery from "@/components/HomeSetGallery";
 import InstagramFeed from "@/components/InstagramFeed";
+import ContentRail from "@/components/ContentRail";
+import {getInstagramCovers} from "@/lib/instagram-showcase-store";
+import {instagramCards,instagramProfile} from "@/lib/instagram-showcase";
 import CinematicHeroMedia from "@/components/CinematicHeroMedia";
 import HomeMotion from "@/components/HomeMotion";
 import HeroMotionLab from "@/components/HeroMotionLab";
@@ -24,10 +27,10 @@ export const revalidate = 30;
 export async function generateMetadata(){const locale=await getLocale();return publicMetadata("/",locale==="ar"?"استوديو تصوير وبودكاست في مدينة نصر، القاهرة":"Photography & podcast studio in Nasr City, Cairo",locale==="ar"?"احجز سيت تصوير في VOCK Studio بمدينة نصر. شاهد أعمال البودكاست والريلز والتصوير الفوتوغرافي، وراجع الباقات والأسعار والمواعيد.":"Book a VOCK Studio set in Nasr City. Explore podcast, reels and photography projects, compare packages and check availability.",locale);}
 
 export default async function HomePage() {
-  const [sets,settings,work,locale,stories,savedMotion]=await Promise.all([
+  const [sets,settings,work,locale,stories,savedMotion,instagramCovers]=await Promise.all([
     getPublicCatalog(),
     getHomeSettings(),getHomepagePortfolio(),getLocale(),
-    prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12}),getHeroMotion()
+    prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12}),getHeroMotion(),getInstagramCovers()
   ]);
   const frames=settings.heroImages.length ? settings.heroImages.slice(0,6) : (process.env.VERCEL_ENV==="preview" ? Array.from({length:6},(_,i)=>"/images/hero/scene-"+(i+1)+".jpg") : sets.flatMap(st=>st.images).slice(0,6));
   const heroVideo=settings.heroVideoUrl&&/\.(mp4|webm)(\?|$)/i.test(settings.heroVideoUrl)?settings.heroVideoUrl:null;
@@ -85,7 +88,7 @@ export default async function HomePage() {
               <div><h3>{step.t}</h3><p>{step.b}</p></div>
             </li>)}
           </ol>
-          <Link href="/pricing" className="vock-inline-link">{ar?"قارن الباقات والأسعار":"Compare packages"}</Link>
+          <div className="vock-booking-actions"><Link href="/sets" className="btn-primary">{ar?"احجز سيت":"Book a set"}</Link><Link href="/pricing" className="vock-inline-link">{ar?"قارن الباقات":"Compare packages"}</Link></div>
         </div>
       </section>
 
@@ -98,9 +101,10 @@ export default async function HomePage() {
 
       {["client","review","bts"].map(kind=>{
         const list=stories.filter(s=>s.kind===kind);
-        return list.length?<section key={kind} className="vock-home-shell vock-showcase"><h2 className="vock-minor-heading">{kind==="client"?(ar?"عملاؤنا":"Clients"):kind==="review"?(ar?"آراء العملاء":"Client reviews"):(ar?"من الكواليس":"On set")}</h2><div className="grid gap-5 sm:grid-cols-3">{list.map(s=><article key={s.key} className="vock-showcase-note"><h3 className="text-orange-300">{s.title}</h3><p className="mt-2 break-words">{s.body}</p></article>)}</div></section>:null;
+        const heading=kind==="client"?(ar?"عملاؤنا":"Clients"):kind==="review"?(ar?"آراء العملاء":"Client reviews"):(ar?"من الكواليس":"On set");
+        return list.length?<section key={kind} className="vock-home-shell vock-showcase" aria-labelledby={"showcase-"+kind}><div className="vock-section-heading" data-vock-reveal><h2 id={"showcase-"+kind}>{heading}</h2></div><ContentRail ar={ar} label={heading}><ul className="vock-showcase-row">{list.map(item=><li key={item.key} className="vock-showcase-note"><h3>{item.title}</h3>{kind==="review"?<blockquote className="mt-2 break-words">{item.body}</blockquote>:<p className="mt-2 break-words">{item.body}</p>}</li>)}</ul></ContentRail></section>:null;
       })}
-      <InstagramFeed posts={settings.instagramPosts} locale={locale} />
+      <InstagramFeed posts={instagramCards(settings.instagramPosts,instagramCovers)} profile={instagramProfile(settings.instagramUrl)} locale={locale} />
 
       <section className="vock-contact-section" data-vock-reveal>
           <div className="vock-home-shell vock-contact-inner">

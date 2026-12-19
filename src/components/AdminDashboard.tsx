@@ -46,10 +46,10 @@ import {
   getStats,
   loadBookingPage,
   loadAdminSettings,
-  updateInstagramPosts,
 } from "@/lib/admin-actions";
 
 const HeroControlPanel=dynamic(()=>import("./HeroControlPanel"));
+const InstagramShowcaseManager=dynamic(()=>import("./InstagramShowcaseManager"));
 const PortfolioManager = dynamic(() => import("./PortfolioManager"));
 const ConversionDashboard=dynamic(()=>import("./ConversionDashboard"));
 const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
@@ -242,7 +242,7 @@ function DeferredSettingsTab({ locale }: { locale: Locale }) {
   const ar = locale === "ar";
   if (failed) return <div role="alert" className="space-y-3"><p>{ar ? "تعذر تحميل الإعدادات" : "Could not load settings"}</p><button type="button" className="btn-secondary" onClick={() => setAttempt(v => v + 1)}>{ar ? "إعادة المحاولة" : "Retry"}</button></div>;
   if (!settings) return <p role="status">{ar ? "جاري تحميل الإعدادات…" : "Loading settings…"}</p>;
-  return <SettingsTab settings={settings} />;
+  return <SettingsTab settings={settings} locale={locale} />;
 }
 
 function BookingsTab({ initialBookings,initialTotal, sets, categories }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[] }) {
@@ -1040,12 +1040,11 @@ function resizeToDataUrl(file: File, maxWidth: number): Promise<string> {
   });
 }
 
-function SettingsTab({ settings }: { settings: SettingsRow }) {
+function SettingsTab({ settings,locale }: { settings: SettingsRow;locale:Locale }) {
   const router = useRouter();
   const [draft, setDraft] = useState(settings);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
-  const [newPostUrl, setNewPostUrl] = useState("");
 
   async function handleSave() {
     setSaving(true);
@@ -1063,21 +1062,6 @@ function SettingsTab({ settings }: { settings: SettingsRow }) {
     router.refresh();
   }
 
-  async function handleAddPost() {
-    if (!newPostUrl.trim()) return;
-    const next = [...draft.instagramPosts, newPostUrl.trim()];
-    setDraft({ ...draft, instagramPosts: next });
-    setNewPostUrl("");
-    await updateInstagramPosts(next);
-    router.refresh();
-  }
-
-  async function handleRemovePost(url: string) {
-    const next = draft.instagramPosts.filter((p) => p !== url);
-    setDraft({ ...draft, instagramPosts: next });
-    await updateInstagramPosts(next);
-    router.refresh();
-  }
 
 
   return (
@@ -1158,32 +1142,7 @@ function SettingsTab({ settings }: { settings: SettingsRow }) {
           </div>
         </div>
 
-        <div className="rounded-sm border border-dashed border-neutral-700 p-4">
-          <p className="mb-3 font-semibold text-neutral-50">بوستات انستجرام مختارة للعرض في الموقع</p>
-          <p className="mb-3 text-[11px] text-neutral-500">
-            انسخ لينك أي بوست من انستجرام (Copy Link) والصقه هنا.
-          </p>
-          <div className="mb-3 flex gap-2">
-            <input
-              dir="ltr"
-              placeholder="https://www.instagram.com/p/..."
-              value={newPostUrl}
-              onChange={(e) => setNewPostUrl(e.target.value)}
-              className="flex-1 rounded-sm border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm text-neutral-100"
-            />
-            <button onClick={handleAddPost} className="rounded-sm border border-orange-500 px-4 py-2 text-xs font-semibold text-orange-400 hover:bg-orange-600 hover:text-white">
-              + إضافة
-            </button>
-          </div>
-          <div className="space-y-2">
-            {draft.instagramPosts.map((url) => (
-              <div key={url} className="flex items-center justify-between rounded-sm border border-neutral-800 p-2 text-xs">
-                <span dir="ltr" className="truncate text-neutral-400">{url}</span>
-                <button onClick={() => handleRemovePost(url)} className="text-neutral-500 hover:text-red-400">✕</button>
-              </div>
-            ))}
-          </div>
-        </div>
+        <InstagramShowcaseManager locale={locale}/>
 
         <p className="text-sm text-neutral-400">إدارة صور وفيديو وحركة الصفحة الرئيسية متاحة في تبويب «التحكم في الهيرو».</p>
       </div>

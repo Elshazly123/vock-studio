@@ -796,3 +796,101 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-hero-admin-preview .vock-lab-hero[data-mode="depth"]{min-height:0;padding-block:0 10px}
  .vock-hero-admin-preview .vock-lab-hero[data-mode="depth"] .vock-lab-stage{height:180px}
 }
+
+
+/* Editorial finish — navigation and content share a quieter VOCK rhythm. */
+.vock-site-header{border-bottom:1px solid #302a27}
+.vock-header-inner{width:min(100%,76rem);margin:auto;padding:12px clamp(20px,3.2vw,36px);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:22px;align-items:center}
+.vock-header-brand{display:flex;align-items:baseline;gap:8px;min-width:0;color:#fff;line-height:1}
+.vock-header-tag{font-size:9px;text-transform:uppercase;letter-spacing:.13em;color:#aaa;white-space:nowrap}
+.vock-header-nav{display:flex;align-items:center;gap:18px}
+.vock-header-link{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-size:14px;color:#cfc9c5;white-space:nowrap;transition:color .2s ease}
+.vock-header-link[aria-current="page"]{color:#fff;font-weight:600}
+.vock-header-link[aria-current="page"]::after{content:"";position:absolute;inset-inline:12%;bottom:3px;height:2px;background:linear-gradient(90deg,#dc2626,#f97316);border-radius:100px}
+.vock-header-link:hover,.vock-header-link:focus-visible{color:#fb923c}
+.vock-header-language{justify-self:end}
+.vock-header-language button{min-height:32px}
+.vock-site-header[data-vock-pinned="yes"]{background:#100f0ef2;border-bottom-color:#493128;box-shadow:0 8px 24px #0005}
+.vock-site-header :is(a,button):focus-visible,.vock-site-footer a:focus-visible,.vock-social-card:focus-visible{outline:2px solid #fdba74;outline-offset:3px}
+.vock-service-strip{max-width:calc(74rem - 72px);border-color:#332a24}
+.vock-home-flow .vock-section-heading h2{font-weight:700}
+.vock-home-flow .vock-inline-link{color:#f7a56c}
+.vock-set-card-action{color:#f4a36b;font-weight:600;font-size:12px}
+.vock-set-card-copy h3{color:#f5f0ed}
+.vock-set-photo .vock-primary-photo{transition:transform .55s cubic-bezier(.2,.65,.25,1)}
+.vock-set-card:focus-visible .vock-set-photo{outline:2px solid #fb923c;outline-offset:3px}
+.vock-booking-actions{margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.vock-booking-actions .btn-primary{min-height:44px}
+.vock-showcase-row{display:grid;grid-auto-flow:column;grid-auto-columns:max(240px,calc((100% - 28px)/3));gap:14px;margin:0;padding:0;list-style:none}
+.vock-showcase-row .vock-showcase-note{min-width:0;scroll-snap-align:start;padding:17px;border:1px solid #342923;border-radius:9px;background:#141210;overflow-wrap:anywhere}
+.vock-showcase-note h3{color:#f3e5db;font-weight:600}
+.vock-showcase-note :is(p,blockquote){color:#c7bcb6;line-height:1.7}
+
+/* Compact Instagram: no third-party script or embed loads until a visitor opens a post. */
+.vock-social-section{padding-block:clamp(32px,4.4vw,56px);background:#10100f;border-block:1px solid #2e2622}
+.vock-social-heading{margin-bottom:12px}
+.vock-social-row{display:grid;width:100%;grid-auto-flow:column;grid-auto-columns:max(152px,calc((100% - 48px)/5));gap:12px;align-items:start;margin:0;padding:0;list-style:none}
+.vock-social-item{min-width:0;scroll-snap-align:start}
+.vock-social-card{position:relative;display:block;overflow:hidden;isolation:isolate;aspect-ratio:4/5;border:1px solid #40302a;border-radius:9px;background:#171210;color:#fff;transition:border-color .2s,box-shadow .2s}
+.vock-social-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.65,.25,1)}
+.vock-social-card:hover,.vock-social-card:focus-visible{border-color:#f97316;box-shadow:0 7px 24px #0004}
+.vock-social-card:hover img,.vock-social-card:focus-visible img{transform:scale(1.045)}
+.vock-social-placeholder{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:6px;padding:12px;background:radial-gradient(ellipse at 0% 0%,#78212080,transparent 64%),radial-gradient(ellipse at 100% 92%,#a64e1980,transparent 65%),#161210}
+.vock-social-placeholder>span:last-child{font-size:12px;color:#e5bba2}
+.vock-social-brand{color:#f5efec;font-size:clamp(1.4rem,3vw,2.05rem);font-weight:900;letter-spacing:-.06em}
+.vock-social-brand>span{color:#f97316}
+.vock-social-caption{position:absolute;inset-inline:0;bottom:0;display:flex;justify-content:space-between;align-items:center;min-height:42px;padding:10px 12px;gap:8px;background:linear-gradient(0deg,#080605e8,#0806059c 70%,transparent);font-size:12px;font-weight:600}
+.vock-social-play{display:block;flex:none;width:0;height:0;border-block:6px solid transparent;border-inline-start:9px solid currentColor;direction:ltr}
+.vock-social-instagram-icon{position:relative;display:block;flex:none;width:17px;height:17px;border:1.5px solid currentColor;border-radius:5px}
+.vock-social-instagram-icon::before{content:"";position:absolute;inset:4px;border:1.5px solid currentColor;border-radius:50%}
+.vock-social-instagram-icon::after{content:"";position:absolute;inset-block-start:2px;inset-inline-end:2px;background:currentColor;width:2px;height:2px;border-radius:50%}
+.vock-social-section .vock-rail-controls{margin-block:0 6px}
+.vock-social-dialog{width:min(94vw,480px);max-height:90vh;max-height:90dvh;overflow:auto;margin:auto;border:1px solid #4b3428;border-radius:12px;padding:14px;background:#13100f;color:#f9f4f1;box-shadow:0 18px 70px #000b}
+.vock-social-dialog::backdrop{background:#060505df}
+.vock-social-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.vock-social-dialog-head .btn-secondary{min-height:40px;padding:7px 15px}
+.vock-social-embed{display:block;width:100%;height:min(62vh,520px);border:0;background:#1b1715;border-radius:5px}
+.vock-site-footer{background:#0b0b0b;border-top:1px solid #332a25}
+.vock-footer-main{display:grid;grid-template-columns:1.2fr .8fr auto;gap:24px;align-items:center;padding-block:30px}
+.vock-footer-brand p{margin-top:7px;font-size:12px;line-height:1.6;color:#aaa;max-width:52ch;overflow-wrap:anywhere}
+.vock-footer-nav{display:flex;gap:17px;align-items:center;flex-wrap:wrap;font-size:13px;color:#d5ccc5}
+.vock-footer-nav a,.vock-footer-bottom a{min-height:44px;display:inline-flex;align-items:center}
+.vock-footer-nav a:hover,.vock-footer-bottom a:hover,.vock-footer-icon:hover{color:#fb923c}
+.vock-footer-social{display:flex;gap:8px;flex-wrap:wrap}
+.vock-footer-icon{display:grid;place-items:center;border:1px solid #3b322f;border-radius:50%;width:42px;height:42px;color:#e7ddd5}
+.vock-footer-bottom{border-top:1px solid #282320;min-height:52px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#a8a29e;font-size:12px}
+@media(max-width:1023px){
+ .vock-header-inner{gap:15px}
+ .vock-header-tag{display:none}
+ .vock-social-row{grid-auto-columns:max(150px,calc((100% - 36px)/4))}
+ .vock-showcase-row{grid-auto-columns:max(235px,calc((100% - 14px)/2))}
+ .vock-footer-main{grid-template-columns:1fr auto}
+ .vock-footer-social{grid-column:2;grid-row:1}
+ .vock-footer-nav{grid-column:1/-1;grid-row:2}
+}
+@media(max-width:767px){
+ .vock-site-header>div.vock-header-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;padding:9px 18px 3px}
+ .vock-site-header>div>a{margin:0}
+ .vock-header-brand{grid-row:1;grid-column:1}
+ .vock-header-language{grid-row:1;grid-column:2}
+ .vock-header-language button{min-height:34px}
+ .vock-site-header .vock-header-nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:0;border-top:1px solid #2b2522}
+ .vock-site-header .vock-header-nav .vock-header-book{display:none}
+ .vock-header-link{font-size:13px;min-height:43px}
+ .vock-social-row{grid-auto-columns:max(145px,calc((100% - 24px)/3));gap:12px}
+ .vock-showcase-row{grid-auto-columns:min(82%,310px)}
+ .vock-set-card-copy{display:block}
+ .vock-set-card-action{display:inline-flex;margin-top:3px;font-size:11px}
+ .vock-footer-main{display:grid;grid-template-columns:1fr;gap:14px;padding-block:25px}
+ .vock-footer-social,.vock-footer-nav{grid-column:auto;grid-row:auto}
+ .vock-footer-nav{gap:14px}
+ .vock-footer-bottom{font-size:11px}
+}
+@media(max-width:479px){
+ .vock-social-row{grid-auto-columns:calc((100% - 12px)/2)}
+ .vock-social-caption{padding:8px 9px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .vock-header-link,.vock-social-card,.vock-social-card img,.vock-set-photo .vock-primary-photo{transition:none}
+ .vock-social-card:hover img,.vock-social-card:focus-visible img{transform:none}
+}

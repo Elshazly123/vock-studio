@@ -9,6 +9,7 @@ import Link from "next/link";
 import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/Header";
+import PublicPageTransition from "@/components/PublicPageTransition";
 import ConversionTracker from "@/components/ConversionTracker";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
@@ -69,7 +70,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {!admin&&<><StructuredData /><WhatsAppButton whatsappNumber={settings.whatsappNumber} /><ConversionTracker locale={locale}/><MobileBooking ar={locale==="ar"}/></>}
         <div className="flex min-h-screen flex-col">
           {admin?<header className="border-b border-neutral-800"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3"><Link href="/admin" className="font-black text-lg">VOCK <span className="text-xs font-medium text-orange-400">{locale==="ar"?"الإدارة":"Management"}</span></Link><LanguageSwitcher locale={locale}/></div></header>:<Header locale={locale} />}
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 min-w-0">{children}</main>
+          {!admin&&<PublicPageTransition/>}
           {!admin&&<Footer settings={settings} locale={locale} />}
         </div>
       </body>
