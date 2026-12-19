@@ -1,8 +1,8 @@
 "use client";
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode,type CSSProperties} from "react";
 import {permitsPointerMotion} from "@/lib/pointer-motion";
 
-export default function HoverWorkThumb({previewUrl,children,className=""}:{previewUrl:string|null;children:ReactNode;className?:string}){
+export default function HoverWorkThumb({previewUrl,children,className="",aspect}:{previewUrl:string|null;children:ReactNode;className?:string;aspect?:string}){
   const delay=useRef<number|null>(null);
   const limit=useRef<number|null>(null);
   const video=useRef<HTMLVideoElement>(null);
@@ -20,7 +20,7 @@ export default function HoverWorkThumb({previewUrl,children,className=""}:{previ
     document.addEventListener("visibilitychange",hidden);preference.addEventListener("change",change);
     return()=>{clear();document.removeEventListener("visibilitychange",hidden);preference.removeEventListener("change",change);};
   },[]);
-  return <div className={"vock-work-thumb "+className} onPointerEnter={event=>{
+  return <div className={"vock-work-thumb "+className} style={aspect?{"--vock-collection-aspect":aspect} as CSSProperties:undefined} onPointerEnter={event=>{
     if(!previewUrl||event.pointerType!=="mouse"||!permitsPointerMotion())return;
     delay.current=window.setTimeout(()=>{
       delay.current=null;setActive(true);

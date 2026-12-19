@@ -708,11 +708,7 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 .vock-home-work-row{grid-auto-columns:max(168px,calc((100% - 56px)/5.25))}
 .vock-home-work-row .vock-work-thumb{border:1px solid #302b28}
 .vock-home-work-row .vock-work-caption p{color:#d69b71}
-.vock-work-thumb.vock-collection-thumb{height:auto;aspect-ratio:auto}
-.vock-collection-thumb.aspect-video{aspect-ratio:16/9}
-.vock-collection-thumb.aspect-\\[9\\/16\\]{aspect-ratio:9/16}
-.vock-collection-thumb.aspect-\\[4\\/5\\]{aspect-ratio:4/5}
-.vock-collection-thumb.aspect-\\[4\\/3\\]{aspect-ratio:4/3}
+.vock-work-thumb.vock-collection-thumb{height:auto;aspect-ratio:var(--vock-collection-aspect,4/3)}
 #portfolio-page .portfolio-compact-tabs{scrollbar-width:thin;scrollbar-color:#5b4032 transparent}
 #portfolio-page .portfolio-compact-section+.portfolio-compact-section{border-top:1px solid #292522;padding-top:24px}
 @media(max-width:1023px){.vock-rail-locations .vock-set-catalog-rail{grid-auto-columns:calc((100% - 28px)/2.45);gap:14px}.vock-home-work-row{grid-auto-columns:max(155px,calc((100% - 42px)/4.15))}}

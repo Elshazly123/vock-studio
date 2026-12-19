@@ -61,7 +61,7 @@ export function WorkGrid({ projects, locale, layout="mixed", collection=false, p
         const aspect=portrait?(video?"aspect-[9/16]":"aspect-[4/5]"):(video?"aspect-video":"aspect-[4/3]");
         const previewUrl=hoverVideoUrl(project.assets.find(a=>a.kind==="video"),projectVideo(project));
         return <li key={project.id} className={`portfolio-work ${portrait ? "portfolio-work-portrait" : ""}`}>
-          <HoverWorkThumb previewUrl={previewUrl} className={`vock-collection-thumb relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect} ${collection?"portfolio-media-card":""}`}>
+          <HoverWorkThumb previewUrl={previewUrl} aspect={video?(portrait?"9 / 16":"16 / 9"):(portrait?"4 / 5":"4 / 3")} className={`vock-collection-thumb relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect} ${collection?"portfolio-media-card":""}`}>
             <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="group absolute inset-0">
               <ProjectCover project={project} className={`${!video?"!object-contain":""} motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]`} />
             </Link>
