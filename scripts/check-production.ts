@@ -56,6 +56,13 @@ export async function checkProductionReadiness(){
      has_table_privilege(current_user,'public."StudioLink"','DELETE') AND has_table_privilege(current_user,'public."StudioIncident"','DELETE')) AS safe
   `;
   if(!workflow?.safe)throw Error("Production studio workflow or monitoring privileges failed");
+  // Owner-only activity log and audited admin writes require these non-secret summary columns.
+  const [audit]=await db.$queryRaw<{can_read:boolean;immutable:boolean}[]>`
+   SELECT (SELECT bool_and(has_column_privilege(current_user,'public."AccountAudit"',c,'SELECT'))
+           FROM unnest(ARRAY['id','actorId','memberId','event','createdAt']) c) can_read,
+          NOT has_table_privilege(current_user,'public."AccountAudit"','UPDATE,DELETE,TRUNCATE') immutable
+  `;
+  if(!audit?.can_read||!audit.immutable)throw Error("Production account activity read/write protection failed");
   const [policy,portfolio]=await Promise.all([db.depositPolicy.findUnique({where:{id:"main"},select:{id:true}}),db.portfolioProject.count({where:{publishedAt:{not:null}}})]);
   if(!policy||portfolio===0)throw Error("Production policy or published portfolio is not initialized");
   console.log("Production read-only readiness checks passed.");

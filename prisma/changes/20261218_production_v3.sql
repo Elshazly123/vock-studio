@@ -18,4 +18,6 @@ CREATE TABLE public."StudioIncident" (
 CREATE INDEX "StudioIncident_lastSeen_idx" ON public."StudioIncident" ("lastSeen");
 GRANT SELECT, INSERT, UPDATE, DELETE ON public."StudioIncident" TO vock_production_runtime;
 GRANT SELECT ("bookingId", slot) ON public."BookingCapacityGuard" TO vock_production_runtime;
+-- The owner-only activity view needs only the audit summary fields (no account secrets or audit mutation).
+GRANT SELECT ("actorId", "memberId", event, "createdAt") ON public."AccountAudit" TO vock_production_runtime;
 COMMIT;
