@@ -51,13 +51,13 @@ export function dateRange(value: string) {
   return { gte, lt };
 }
 
-export async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+export async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, maxRetries = 5): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 5000, timeout: 12000 });
     } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034" || attempt >= 5) throw error;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(250,20 * 2 ** attempt) + Math.floor(Math.random()*30)));
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034" || attempt >= maxRetries) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.floor(Math.min(500, 35 * 2 ** attempt) * (0.5 + Math.random()))));
     }
   }
 }

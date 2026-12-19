@@ -1,4 +1,5 @@
 "use server";
+import {withBookingAdmission} from "./booking-admission";
 import {submitProofInTransaction} from "./booking-transitions";
 import {recordIncident} from "./incidents";
 
@@ -93,7 +94,7 @@ export async function createBooking(input: BookingInput,conversionVisitId?:strin
     operationalEvent("booking.create","rejected",started,"occupied");
     return {error:"الموعد غير متاح. بنسيب ساعة تجهيز بين الحجوزات، اختار موعد تاني"};
   }
-  const result = await serializable(async (tx) => {
+  const result = await withBookingAdmission(()=>serializable(async (tx) => {
     const previous=await replay(tx);
     if(previous)return previous;
     if(!isFutureBookingSlot(date,data.startTime))return {error:"اختار ميعاد لسه ماعداش"};
@@ -131,7 +132,7 @@ export async function createBooking(input: BookingInput,conversionVisitId?:strin
       select: { id: true },
     });
     return { bookingId: booking.id };
-  }).catch(async error=>{
+  }, 10)).catch(async error=>{
     const previous=await replay(prisma);
     if(previous)return previous;
     if(isCapacityConflict(error))return {error:"الموعد غير متاح. بنسيب ساعة تجهيز بين الحجوزات، اختار موعد تاني"};
