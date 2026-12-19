@@ -26,4 +26,4 @@ export function createAdmissionGate(concurrency:number,maxWaiting:number,waitMs:
     }
   };
 }
-export const withBookingAdmission=createAdmissionGate(4,120,20000);
+export const withBookingAdmission=createAdmissionGate(1,120,30000);
