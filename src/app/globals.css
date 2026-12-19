@@ -651,3 +651,20 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  .vock-lab-hero[data-mode="depth"] .vock-lab-stage{height:clamp(170px,48vw,240px)}
  .vock-lab-hero[data-mode="depth"] .vock-hero-actions{margin-top:16px}
 }
+
+/* Controlled motion: decorative light stays subtle and title never blocks the CTA. */
+.vock-lab-hero[data-mode="depth"] .vock-lab-stage::after{background:none}
+.vock-lab-hero[data-lighting="yes"][data-mode="depth"] .vock-lab-stage::after{background:radial-gradient(ellipse at 18% 24%,#d36b191c,transparent 49%),radial-gradient(ellipse at 90% 80%,#f39a2820,transparent 52%);mix-blend-mode:screen}
+.vock-lab-stage[data-draggable="yes"]{pointer-events:auto;touch-action:pan-y;cursor:grab}
+.vock-lab-stage[data-draggable="yes"]:active{cursor:grabbing}
+.vock-depth-panel{user-select:none;pointer-events:none}
+.vock-lab-toolbar-inner:has(>.vock-lab-play:first-child){justify-content:flex-end}
+@media(prefers-reduced-motion:no-preference){
+ .vock-lab-hero[data-intro="yes"] .vock-lab-copy>*{animation:vock-intro-in 650ms cubic-bezier(.2,.75,.25,1) both}
+ .vock-lab-hero[data-intro="yes"] .vock-lab-copy>h1{animation-delay:60ms}
+ .vock-lab-hero[data-intro="yes"] .vock-lab-copy>.vock-hero-actions{animation-delay:100ms}
+}
+.vock-hero-admin-preview{overflow:hidden;border:1px solid #3a302a;border-radius:8px}
+.vock-hero-admin-preview .vock-lab-copy{padding:24px 16px 12px}
+.vock-hero-admin-preview .vock-lab-copy h1{font-size:clamp(1.5rem,3vw,2.3rem)}
+.vock-hero-admin-preview .vock-lab-hero[data-mode="depth"] .vock-lab-stage{height:220px}

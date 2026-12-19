@@ -6,9 +6,10 @@ import {useEffect, useRef, useState} from "react";
 import {gsap} from "gsap";
 import {HERO_LAB_MODES,type HeroLabMode} from "@/lib/hero-lab";
 import {depthPanel,depthPanelCount} from "@/lib/hero-depth";
+import {DEFAULT_HERO_MOTION,type HeroMotionSettings} from "@/lib/hero-motion-settings";
 
 type Frame={src:string;unoptimized:boolean};
-type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string};
+type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string;config?:HeroMotionSettings;showModes?:boolean;adminPreview?:boolean};
 
 const labels={
  depth:{en:"Depth gallery",ar:"معرض المنظور"},
@@ -17,17 +18,20 @@ const labels={
  editorial:{en:"Editorial studio",ar:"عرض تحريري"},
 };
 
-export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta}:Props){
+export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta,config=DEFAULT_HERO_MOTION,showModes=false,adminPreview=false}:Props){
  const stage=useRef<HTMLDivElement>(null);
  const timeline=useRef<gsap.core.Timeline|null>(null);
- const [mode,setMode]=useState<HeroLabMode>("depth");
+ const [mode,setMode]=useState<HeroLabMode>(config.mode);
+ const drag=useRef<{x:number;offset:number;id:number}|null>(null);
+ const offset=useRef(0);
+ const repaint=useRef<()=>void>(()=>{});
  const [systemAllowed,setSystemAllowed]=useState(false);
  const [choice,setChoice]=useState<"system"|"on"|"off">("system");
  const [visible,setVisible]=useState(false);
  const [inView,setInView]=useState(false);
  const [loaded,setLoaded]=useState<Set<string>>(new Set());
  const [failed,setFailed]=useState<Set<string>>(new Set());
- const enabled=choice==="on"||(choice==="system"&&systemAllowed);
+ const enabled=choice==="on"||(choice==="system"&&systemAllowed&&config.autoplay);
  const usable=frames.filter(frame=>!failed.has(frame.src));
  const shots=usable.slice(0,mode==="depth"?7:mode==="layers"?4:3);
  const depthCount=depthPanelCount(shots.length);
@@ -65,11 +69,13 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        const paint=()=>{
          if(!w||!h)return;
          panels.forEach((panel,i)=>{
-           const shape=depthPanel(i,clock.phase,panels.length,w,h);
-           panel.style.visibility=shape.visible?"visible":"hidden";
+           const shape=depthPanel(i,clock.phase+offset.current,panels.length,w,h,config.depth);
+           const visibility=shape.visible?"visible":"hidden";
+           if(panel.style.visibility!==visibility)panel.style.visibility=visibility;
            if(shape.visible)panel.style.transform=shape.matrix;
          });
        };
+       repaint.current=paint;
        paint();
        if(typeof ResizeObserver!=="undefined"){
          resize=new ResizeObserver(()=>{w=el.clientWidth;h=el.clientHeight;paint()});
@@ -117,24 +123,30 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
          }
        }
      }
+     tl.timeScale(config.speed);
      if(runningRef.current)tl.play();
    },el);
-   return()=>{resize?.disconnect();timeline.current?.kill();timeline.current=null;ctx.revert()};
- },[mode,ready,signature]);
+   return()=>{resize?.disconnect();timeline.current?.kill();timeline.current=null;repaint.current=()=>{};ctx.revert()};
+ },[mode,ready,signature,config.speed,config.depth]);
 
  useEffect(()=>{
-   if(running)timeline.current?.play();
+   if(running&&!drag.current)timeline.current?.play();
    else timeline.current?.pause();
  },[running,mode,ready]);
 
  const onLoaded=(src:string)=>setLoaded(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const onFailed=(src:string)=>setFailed(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small} loading={index===0&&!small?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
- const select=(next:HeroLabMode)=>{setMode(next);setChoice("on")};
+ const select=(next:HeroLabMode)=>{setMode(next);offset.current=0;setChoice("on")};
 
  return <div className="vock-hero-lab" data-lab-mode={mode}>
-   <section className="vock-hero vock-lab-hero" data-mode={mode} aria-labelledby="hero-title">
-     <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-images-ready={ready?"yes":"no"} aria-hidden="true">
+   <section className="vock-hero vock-lab-hero" data-mode={mode} data-lighting={config.lighting?"yes":"no"} data-intro={config.intro?"yes":"no"} aria-labelledby={adminPreview?"hero-admin-title":"hero-title"}>
+     <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-images-ready={ready?"yes":"no"} data-draggable={mode==="depth"&&config.interactive&&enabled?"yes":"no"} aria-hidden="true"
+       onPointerDown={e=>{if(mode!=="depth"||!config.interactive||!enabled||e.button!==0)return;drag.current={x:e.clientX,offset:offset.current,id:e.pointerId};timeline.current?.pause();e.currentTarget.setPointerCapture(e.pointerId)}}
+       onPointerMove={e=>{if(!drag.current||drag.current.id!==e.pointerId)return;offset.current=drag.current.offset-(e.clientX-drag.current.x)/Math.max(30,e.currentTarget.clientWidth/10);repaint.current()}}
+       onLostPointerCapture={()=>{drag.current=null;if(runningRef.current)timeline.current?.play()}}
+       onPointerUp={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}}
+       onPointerCancel={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);drag.current=null;if(runningRef.current)timeline.current?.play()}}>
        {mode==="depth"?<div className="vock-depth-track">{Array.from({length:depthCount},(_,i)=>{const frame=shots[i%shots.length];return <div key={i} data-depth-panel className="vock-depth-panel">{photo(frame,i)}</div>})}</div>:mode==="layers"?<div className="vock-lab-tiles">{shots.map((frame,i)=><div key={frame.src} className="vock-lab-tile" data-lab-tile>{photo(frame,i)}</div>)}</div>:<div className="vock-lab-canvas">
          {shots.map((frame,i)=><div key={frame.src} className="vock-lab-scene" data-lab-scene>{photo(frame,i)}</div>)}
        </div>}
@@ -142,16 +154,16 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
      </div>
      <div className="vock-intro vock-lab-copy">
        <p className="vock-hero-eyebrow font-mono">{eyebrow}</p>
-       <h1 id="hero-title">{title1} <span>{title2}</span></h1>
+       <h1 id={adminPreview?"hero-admin-title":"hero-title"}>{title1} <span>{title2}</span></h1>
        <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{description}</p>
-       <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
+       <div className="vock-hero-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>
      </div>
    </section>
    <div className="vock-lab-toolbar">
      <div className="vock-lab-toolbar-inner">
-       <div className="vock-lab-modes" role="group" aria-label={ar?"اختار تصميم الهيرو":"Choose hero design"}>
+       {showModes&&<div className="vock-lab-modes" role="group" aria-label={ar?"اختار تصميم الهيرو":"Choose hero design"}>
          {HERO_LAB_MODES.map(item=><button key={item} type="button" aria-pressed={mode===item} onClick={()=>select(item)}>{labels[item][ar?"ar":"en"]}</button>)}
-       </div>
+       </div>}
        <button type="button" className="vock-lab-play" data-enabled={enabled?"yes":"no"} onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة الهيرو":"Pause hero motion"):(ar?"تشغيل حركة الهيرو":"Play hero motion")}>
          <span aria-hidden="true" className={enabled?"vock-motion-pause":"vock-motion-play"}/>{enabled?(ar?"إيقاف الحركة":"Pause motion"):(ar?"تشغيل الحركة":"Play motion")}
        </button>

@@ -51,6 +51,7 @@ import {
   updateHeroVideo,
 } from "@/lib/admin-actions";
 
+const HeroControlPanel=dynamic(()=>import("./HeroControlPanel"));
 const PortfolioManager = dynamic(() => import("./PortfolioManager"));
 const ConversionDashboard=dynamic(()=>import("./ConversionDashboard"));
 const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
@@ -158,6 +159,7 @@ export default function AdminDashboard({
     { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & permissions", show: user.canTeam },
     { id: "conversions", label: ar ? "تحويلات الموقع" : "Website conversions", show: user.isOwner },
     { id: "portfolio", label: ar ? "معرض الأعمال" : "Portfolio", show: user.isOwner || user.canPortfolio },
+    { id: "hero", label: ar ? "التحكم في الهيرو" : "Hero control", show: user.canSettings },
     { id: "settings", label: ar ? "الإعدادات العامة" : "General settings", show: user.canSettings },
   ].filter((t) => t.show);
   const [selectedTab, setTab] = useState(tabs[0]?.id ?? "");
@@ -223,6 +225,7 @@ export default function AdminDashboard({
       {tab === "team" && <TeamTab team={initialTeam} actor={user} />}
       {tab === "conversions" && user.isOwner && <ConversionDashboard locale={locale}/>}
       {tab === "portfolio" && (user.isOwner || user.canPortfolio) && <PortfolioManager locale={locale} />}
+      {tab === "hero" && user.canSettings && <HeroControlPanel locale={locale}/>}
       {tab === "settings" && user.canSettings && <DeferredSettingsTab locale={locale} />}
     </section>
   );
