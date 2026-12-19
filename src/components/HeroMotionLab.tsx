@@ -23,7 +23,6 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  const timeline=useRef<gsap.core.Timeline|null>(null);
  const [mode,setMode]=useState<HeroLabMode>(config.mode);
  const publicHero=!adminPreview&&!showModes;
- const [introFinished,setIntroFinished]=useState(false);
  const drag=useRef<{x:number;offset:number;id:number}|null>(null);
  const offset=useRef(0);
  const repaint=useRef<()=>void>(()=>{});
@@ -33,14 +32,14 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  const [inView,setInView]=useState(false);
  const [loaded,setLoaded]=useState<Set<string>>(new Set());
  const [failed,setFailed]=useState<Set<string>>(new Set());
- const enabled=choice==="on"||(choice==="system"&&systemAllowed&&config.autoplay);
+ const enabled=publicHero ? systemAllowed&&config.autoplay&&choice!=="off" : choice==="on"||(choice==="system"&&systemAllowed&&config.autoplay);
  const usable=frames.filter(frame=>!failed.has(frame.src));
  const shots=usable.slice(0,mode==="depth"?7:mode==="layers"?4:3);
  const depthCount=depthPanelCount(shots.length);
  const inset=usable[Math.min(3,usable.length-1)];
  const ready=shots.length>=2&&shots.every(frame=>loaded.has(frame.src))&&(mode!=="editorial"||!inset||loaded.has(inset.src));
  const signature=shots.map(frame=>frame.src).join("|");
- const running=enabled&&visible&&inView&&ready&&(!publicHero||!introFinished);
+ const running=enabled&&visible&&inView&&ready;
  const runningRef=useRef(running);runningRef.current=running;
  const background=config.background??DEFAULT_HERO_MOTION.background;
  const backgroundIntensity=config.backgroundIntensity??DEFAULT_HERO_MOTION.backgroundIntensity;
@@ -65,7 +64,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
    const el=stage.current;
    let resize:ResizeObserver|undefined;
    const ctx=gsap.context(()=>{
-     const tl=gsap.timeline({paused:true,repeat:publicHero?0:-1,onComplete:()=>{if(publicHero)setIntroFinished(true)}});
+     const tl=gsap.timeline({paused:true,repeat:-1});
      timeline.current=tl;
      if(mode==="depth"){
        const panels=gsap.utils.toArray<HTMLElement>("[data-depth-panel]",el);
@@ -86,8 +85,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
          resize=new ResizeObserver(()=>{w=el.clientWidth;h=el.clientHeight;paint()});
          resize.observe(el);
        }
-       const duration=publicHero?Math.min(4.5*config.speed,panels.length*1.05):panels.length*1.05;
-       tl.to(clock,{phase:publicHero?duration/1.05:panels.length,duration,ease:publicHero?"sine.out":"none",onUpdate:paint},0);
+       tl.to(clock,{phase:panels.length,duration:panels.length*1.05,ease:"none",onUpdate:paint},0);
      }else if(mode==="layers"){
        const panels=gsap.utils.toArray<HTMLElement>("[data-lab-tile]",el);
        const pictures=panels.map(panel=>panel.querySelector("img")).filter(Boolean);
@@ -140,15 +138,6 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
    else timeline.current?.pause();
  },[running,mode,ready]);
 
- // After the short opening motion the depth gallery stays responsive to deliberate scroll and drag.
- useEffect(()=>{
-   if(!publicHero||mode!=="depth"||!enabled||!inView||!config.interactive)return;
-   let last=window.scrollY,raf=0;
-   const scroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const y=window.scrollY,dy=y-last;last=y;if(drag.current||!dy)return;offset.current+=Math.max(-180,Math.min(180,dy))*.006;repaint.current()})};
-   window.addEventListener("scroll",scroll,{passive:true});
-   return()=>{window.removeEventListener("scroll",scroll);cancelAnimationFrame(raf)};
- },[publicHero,mode,enabled,inView,config.interactive]);
-
  const onLoaded=(src:string)=>setLoaded(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const onFailed=(src:string)=>setFailed(prev=>prev.has(src)?prev:new Set([...prev,src]));
  const photo=(frame:Frame,index:number,small=false)=><Image src={frame.src} unoptimized={frame.unoptimized} alt="" fill sizes={mode==="depth"?"(max-width:680px) 45vw, 25vw":small?"(max-width:680px) 35vw, 25vw":mode==="layers"?"(max-width:680px) 45vw, 30vw":mode==="editorial"?"(max-width:680px) 100vw, 60vw":"100vw"} priority={index===0&&!small&&!adminPreview} loading={index===0&&!small&&!adminPreview?undefined:"eager"} onLoad={()=>onLoaded(frame.src)} onError={()=>onFailed(frame.src)} className="vock-lab-image"/>;
@@ -174,6 +163,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{description}</p>
        <div className="vock-hero-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>
      </div>
+     {publicHero&&systemAllowed&&config.autoplay&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
    </section>
    {!publicHero&&<div className="vock-lab-toolbar">
      <div className="vock-lab-toolbar-inner">
