@@ -3,13 +3,18 @@ import {performance} from "node:perf_hooks";
 import {prisma} from "../src/lib/prisma";
 import {verifyPreviewEnvironment} from "../src/lib/deployment";
 import {getAvailableSlots} from "../src/lib/booking-actions";
-import {activeBookings,blockedDays,isFutureBookingSlot,overlaps,overlapsBlockedDay} from "../src/lib/booking-rules";
+import {activeBookings,blockedDays,isFutureBookingSlot,overlaps,overlapsBlockedDay,conflictsWithTurnover} from "../src/lib/booking-rules";
 import {DAILY_SLOTS} from "../src/lib/types";
 
 async function legacy(setId:string,date:string,hours:number){
  const [blocked,existing]=await Promise.all([blockedDays(prisma,setId,date),activeBookings(prisma,date)]);
  const now=new Date();
- return DAILY_SLOTS.map(time=>({time,available:!overlapsBlockedDay(time,hours,blocked)&&isFutureBookingSlot(date,time,now)&&!existing.some(other=>overlaps(time,hours,other))}));
+ return DAILY_SLOTS.map(time=>{
+    const reason=!isFutureBookingSlot(date,time,now)?"past":overlapsBlockedDay(time,hours,blocked)?"closed":
+      existing.some(other=>overlaps(time,hours,other))?"booked":
+      existing.some(other=>conflictsWithTurnover(time,hours,other))?"turnover":"";
+    return {time,available:!reason,reason};
+  });
 }
 const percentile=(sorted:number[],p:number)=>sorted[Math.max(0,Math.ceil(sorted.length*p)-1)]??0;
 export async function runStagingLoadQA(){

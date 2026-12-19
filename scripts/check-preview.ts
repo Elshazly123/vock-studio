@@ -25,6 +25,11 @@ async function main() {
 main().catch((error: unknown) => {
   if(process.env.VOCK_STAGING_RELEASE_TEST==="20261204"&&error instanceof Error){const line=error.stack?.split("\n").find(l=>l.includes("staging-release-qa.ts"));const location=line?.match(/staging-release-qa\.ts:\d+:\d+/)?.[0];console.error("Release QA diagnostic:",error.name,typeof (error as {code?:unknown}).code==="string"&&/^P\d{4}$/.test((error as Error & {code:string}).code)?(error as Error & {code:string}).code:"",location??"no fixture location");}
 
+  // Only emit a sanitized source location; database errors may contain sensitive values.
+  if (process.env.VERCEL_ENV === "preview" && error instanceof Error) {
+    const source=error.stack?.match(/staging-[a-z-]+\.ts:\d+:\d+/)?.[0];
+    console.error("Preview QA diagnostic:",error.name,source??"no fixture location");
+  }
   console.error("Deployment environment or explicitly enabled QA check failed.");
   process.exitCode = 1;
 });
