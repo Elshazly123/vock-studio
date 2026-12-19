@@ -13,7 +13,7 @@ test("booking permission retains all booking-related workflows, not owner contro
  const u={...staff,canBookings:true};
  for(const id of ["bookings","agenda","availability","waitlist","crm","jobs","hours","finance"])assert.ok(ids(u).some(x=>x===id));
  assert.equal(dashboardSection(u,"finance"),"finance");
- for(const target of ["health","team","pricing","deposit","portfolio","conversions"])assert.equal(dashboardSection(u,target),"overview");
+ for(const target of ["health","reports","activity","team","pricing","deposit","portfolio","conversions"])assert.equal(dashboardSection(u,target),"overview");
 });
 test("owner sections and separate page links preserve original permission boundaries",()=>{
  const owner={...staff,isOwner:true};
@@ -26,5 +26,5 @@ test("owner sections and separate page links preserve original permission bounda
 });
 test("all permitted sections appear once",()=>{
  const all={...staff,isOwner:true,canBookings:true,canSets:true,canPricing:true,canTeam:true,canSettings:true,canPortfolio:true,canQuotations:true};
- const list=ids(all);assert.equal(list.length,23);assert.equal(new Set(list).size,list.length);
+ const list=ids(all);assert.equal(list.length,25);assert.equal(new Set(list).size,list.length);
 });

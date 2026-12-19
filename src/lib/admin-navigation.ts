@@ -1,5 +1,5 @@
 import type {SessionPayload} from "./auth";
-export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"stories"|"settings"|"conversions"|"team"|"account"|"health";
+export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity";
 export type AdminDestination = {id:AdminSection;ar:string;en:string;show:boolean;href?:string};
 export function adminNavigation(u:SessionPayload) {
  const ops=u.canBookings,owner=u.isOwner;
@@ -33,6 +33,8 @@ export function adminNavigation(u:SessionPayload) {
  {id:"settings",ar:"إعدادات الموقع",en:"Website settings",show:u.canSettings},
  ]),
  group("الإدارة والتقارير","Administration & reports",[
+ {id:"reports",ar:"التقارير التنفيذية",en:"Executive reports",show:owner&&ops},
+ {id:"activity",ar:"سجل نشاط الإدارة",en:"Activity log",show:owner},
  {id:"conversions",ar:"تحليلات الموقع",en:"Website analytics",show:owner},
  {id:"team",ar:"الفريق والصلاحيات",en:"Team & permissions",show:u.canTeam},
  {id:"health",ar:"حالة النظام والأعطال",en:"System health",show:owner},

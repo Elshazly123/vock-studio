@@ -14,7 +14,7 @@ async function staff(section:"canBookings"|"canPortfolio"|"canSettings"){
 }
 import {short,version,lead,job,quoteConversion,saveLeadInTransaction,saveJobInTransaction,convertQuoteInTransaction} from "./studio-workflow-core";
 export async function saveLead(input:unknown){
- await staff("canBookings");await serializable(tx=>saveLeadInTransaction(tx,lead.parse(input)));
+ const u=await staff("canBookings");await serializable(async tx=>{await saveLeadInTransaction(tx,lead.parse(input));await tx.accountAudit.create({data:{event:"crm.client_updated",actorId:u.id}})});
 }
 export async function saveJob(input:unknown){
  const u=await staff("canBookings");const {version,...v}=job.parse(input);
@@ -50,15 +50,15 @@ export async function mediaBoard(){
  return {projects,sets,links};
 }
 export async function linkWork(project:string,location:string){
- await staff("canPortfolio");recordId.parse(project);
- if(location){recordId.parse(location);await prisma.studioLink.upsert({where:{project},create:{project,location},update:{location}})}
- else await prisma.studioLink.deleteMany({where:{project}});
+ const u=await staff("canPortfolio");recordId.parse(project);
+ if(location)recordId.parse(location);
+ await serializable(async tx=>{if(location)await tx.studioLink.upsert({where:{project},create:{project,location},update:{location}});else await tx.studioLink.deleteMany({where:{project}});await tx.accountAudit.create({data:{actorId:u.id,event:"website.project_linked"}})});
  revalidatePath("/sets/[slug]","page");revalidatePath("/portfolio/[slug]","page");
 }
 export async function showcase(){await staff("canSettings");return prisma.studioShowcase.findMany({orderBy:{key:"asc"}})}
 export async function publishStory(input:unknown){
- await staff("canSettings");const v=z.object({key:recordId,title:short.min(1),body:z.string().trim().min(1).max(500),kind:z.enum(["review","client","bts"]),published:z.boolean()}).parse(input);
- await prisma.studioShowcase.upsert({where:{key:v.key},create:v,update:v});revalidatePath("/");
+ const u=await staff("canSettings");const v=z.object({key:recordId,title:short.min(1),body:z.string().trim().min(1).max(500),kind:z.enum(["review","client","bts"]),published:z.boolean()}).parse(input);
+ await serializable(async tx=>{await tx.studioShowcase.upsert({where:{key:v.key},create:v,update:v});await tx.accountAudit.create({data:{actorId:u.id,event:"website.showcase_updated"}})});revalidatePath("/");
 }
 export async function convertQuote(input:unknown){
  const u=await staff("canBookings");if(!u.isOwner&&!u.canQuotations)throw Error("Forbidden");

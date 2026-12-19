@@ -6,10 +6,12 @@ import type {SessionPayload} from "@/lib/auth";
 import type {AdminSection} from "@/lib/admin-navigation";
 import {loadAdminOverview} from "@/lib/admin-overview";
 import {formatEGP} from "@/lib/types";
+import {OutstandingPanel} from "./AdminExecutive";
+import {adminNavigation} from "@/lib/admin-navigation";
 import {clock} from "@/lib/package-choice";
 type Data=Awaited<ReturnType<typeof loadAdminOverview>>;
-type Navigate=(s:AdminSection,options?:{manual?:boolean;status?:string;search?:string})=>void;
-export default function AdminOverview({user,locale,onNavigate,finance=false}:{user:SessionPayload;locale:Locale;onNavigate:Navigate;finance?:boolean}){
+type Navigate=(s:AdminSection,options?:{manual?:boolean;status?:string;search?:string;task?:string})=>void;
+export default function AdminOverview({user,locale,onNavigate,finance=false,outstanding=false}:{user:SessionPayload;locale:Locale;onNavigate:Navigate;finance?:boolean;outstanding?:boolean}){
  const ar=locale==="ar",t=(a:string,b:string)=>ar?a:b;
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(false),[refresh,reload]=useState(0),[search,setSearch]=useState("");
  useEffect(()=>{if(!user.canBookings)return;let live=true;setData(null);setError(false);loadAdminOverview().then(r=>{if(live)setData(r)}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[user.canBookings,refresh]);
@@ -19,9 +21,9 @@ export default function AdminOverview({user,locale,onNavigate,finance=false}:{us
  const period=data?new Date(data.monthLabel+"-01T12:00:00Z").toLocaleDateString(ar?"ar-EG":"en-GB",{month:"long",year:"numeric",timeZone:"UTC"}):"";
  return <section className="va-overview">
   <div className="va-pageintro"><div><p className="va-muted">{date||t("إدارة الاستوديو","Studio management")}</p><h1>{finance?t("الحجوزات والتحصيل","Bookings & collections"):t("أهلاً، "+user.name,"Welcome, "+user.name)}</h1><p>{finance?t("ملخص مالي للحجوزات المؤكدة حسب تاريخ الجلسة","Financial summary of confirmed bookings by session date"):t("نظم يومك وتابع الحجوزات والعملاء والتسليمات.","Manage your day, bookings, clients and deliveries.")}</p></div>
-   <div className="va-action-row">{user.canBookings&&<button className="va-primary" type="button" onClick={()=>onNavigate("bookings",{manual:true})}>+ {t("حجز جديد","New booking")}</button>}{(user.isOwner||user.canQuotations)&&<Link href="/admin/quotations?new=1" className="va-link-button">+ {t("عرض سعر","Quotation")}</Link>}</div>
+   <div className="va-action-row">{user.isOwner&&user.canBookings&&!finance&&<button className="va-link-button" onClick={()=>onNavigate("reports")}>{t("التقارير التنفيذية","Executive dashboard")}</button>}{user.canBookings&&<button className="va-primary" type="button" onClick={()=>onNavigate("bookings",{manual:true})}>+ {t("حجز جديد","New booking")}</button>}{(user.isOwner||user.canQuotations)&&<Link href="/admin/quotations?new=1" className="va-link-button">+ {t("عرض سعر","Quotation")}</Link>}</div>
   </div>
-  {!user.canBookings&&!finance&&<div className="va-panel"><h2>{t("مساحة عملك","Your workspace")}</h2><p className="va-muted">{t("اختر من القائمة الأقسام المتاحة لحسابك. بيانات التشغيل والمالية تظهر فقط لمن لديه صلاحية الحجوزات.","Choose your assigned sections. Booking and financial summaries require booking permission.")}</p></div>}
+  {!finance&&<div className="va-panel va-workspace-shortcuts"><div className="va-section-head"><h2>{user.isOwner?t("مساحة المدير","Owner workspace"):t("أقسام عملك","Your workspace")}</h2><span className="va-muted">{t("حسب الصلاحيات المخصصة","Based on assigned permissions")}</span></div><div className="va-quick-grid">{adminNavigation(user).flatMap(g=>g.items).filter(i=>["bookings","agenda","crm","jobs","quotations","reports","activity","sets","portfolio","pricing","team","settings","health"].includes(i.id)).map(i=>i.href?<Link key={i.id} className="va-link-button" href={i.href}>{ar?i.ar:i.en}</Link>:<button key={i.id} type="button" className="va-link-button" onClick={()=>onNavigate(i.id)}>{ar?i.ar:i.en}</button>)}</div></div>}
   {user.canBookings&&<>
    <div className="va-section-head"><h2>{finance?t("ملخص الشهر الحالي","Current month summary"):t("مؤشرات العمل","Operational metrics")}</h2><button type="button" className="va-link-button" onClick={()=>reload(i=>i+1)}>{t("تحديث","Refresh")}</button></div>
    {error?<div role="alert" className="va-error">{t("تعذر تحميل الملخص. يمكنك فتح أقسام العمل من القائمة أو المحاولة مجددًا.","Summary unavailable. Open your work sections or retry.")} <button onClick={()=>reload(i=>i+1)} className="va-link-button">{t("إعادة المحاولة","Retry")}</button></div>:!data?<div className="va-loading" role="status">{t("جاري تحميل بيانات الاستوديو…","Loading studio data…")}</div>:<>
@@ -34,7 +36,7 @@ export default function AdminOverview({user,locale,onNavigate,finance=false}:{us
       ]:[
        {label:t("حجوزات اليوم المؤكدة","Today's confirmed bookings"),value:number(data.todayCount),detail:t("حسب تاريخ الجلسة","By session date")},
        {label:t("تحويلات بحاجة للمراجعة","Transfers awaiting review"),value:number(data.pendingReview),detail:t("كل الطلبات المفتوحة","All open requests")},
-       {label:t("قيمة حجوزات الشهر","Monthly confirmed booking value"),value:price(data.booked),detail:period},
+       user.isOwner?{label:t("قيمة حجوزات الشهر","Monthly confirmed booking value"),value:price(data.booked),detail:period}:{label:t("متابعات عملاء مستحقة","Due client follow-ups"),value:number(data.followups),detail:t("اليوم والمتأخرة","Today & overdue")},
        {label:t("تسليمات مستحقة","Deliveries due"),value:number(data.edits),detail:t("اليوم والمتأخرة","Today & overdue")},
       ]).map((m,i)=><article key={m.label} className={"va-metric va-metric-"+i}><p>{m.label}</p><strong>{m.value}</strong><small>{m.detail}</small></article>)}
     </div>
@@ -50,13 +52,14 @@ export default function AdminOverview({user,locale,onNavigate,finance=false}:{us
        {[
         {label:t("مراجعة تحويلات العربون","Review deposits"),count:data.pendingReview,target:"bookings" as const,status:"pending_verification"},
         {label:t("طلبات انتظار العربون","Awaiting deposits"),count:data.pendingDeposit,target:"bookings" as const,status:"pending_deposit"},
-        {label:t("متابعة العملاء","Client follow-ups"),count:data.followups,target:"crm" as const},
-        {label:t("تسليمات اليوم والمتأخرة","Due & overdue deliveries"),count:data.edits,target:"jobs" as const},
-       ].map(task=><button type="button" key={task.label} onClick={()=>onNavigate(task.target,{status:task.status})}><span>{task.label}</span><strong data-count={task.count>0}>{number(task.count)}</strong></button>)}
+        {label:t("متابعة العملاء","Client follow-ups"),count:data.followups,target:"crm" as const,task:"follow"},
+        {label:t("تسليمات اليوم والمتأخرة","Due & overdue deliveries"),count:data.edits,target:"jobs" as const,task:"due"},
+       ].map(task=><button type="button" key={task.label} onClick={()=>onNavigate(task.target,{status:task.status,task:task.task})}><span>{task.label}</span><strong data-count={task.count>0}>{number(task.count)}</strong></button>)}
       </div><form className="va-search-form" onSubmit={e=>{e.preventDefault();if(search.trim())onNavigate("crm",{search:search.trim()})}}><label htmlFor="va-customer-search">{t("بحث سريع عن عميل","Quick client search")}</label><div><input id="va-customer-search" maxLength={100} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("الاسم أو رقم الموبايل","Name or phone")}/><button className="va-link-button" type="submit">{t("بحث","Search")}</button></div></form>
       <button type="button" className="va-text-button" onClick={()=>onNavigate("finance")}>{t("عرض الملخص المالي","View financial summary")}</button></article>
      </div>}
    </>}
   </>}
+  {finance&&user.canBookings&&<OutstandingPanel locale={locale} initialOpen={outstanding}/>}
  </section>
 }

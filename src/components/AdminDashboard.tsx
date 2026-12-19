@@ -2,6 +2,8 @@
 import StudioHealth from "./StudioHealth";
 import AdminShell from "./AdminShell";
 import AdminOverview from "./AdminOverview";
+import {ExecutiveReport,AdminActivity} from "./AdminExecutive";
+import ClientWorkspace from "./ClientWorkspace";
 import {dashboardSection,type AdminSection} from "../lib/admin-navigation";
 import {StudioBoard} from "./StudioBoard";
 import StudioAgenda from "./StudioAgenda";
@@ -128,7 +130,7 @@ export default function AdminDashboard({
   initialDepositPolicy,
   initialTeam,
   initialBlockedSlots,
-  initialSection,
+  initialSection,initialBookingId,initialClientSearch,initialTask,
   locale,
 }: {
   user: SessionPayload;
@@ -139,24 +141,30 @@ export default function AdminDashboard({
   initialDepositPolicy: DepositPolicyData;
   initialTeam: TeamRow[];
   initialBlockedSlots: BlockedSlotRow[];
-  initialSection?: string;
+  initialSection?: string;initialBookingId?:string;initialClientSearch?:string;initialTask?:string;
   locale: Locale;
 }) {
   const ar = locale === "ar";
   const [selectedTab, setTab] = useState<AdminSection>(()=>dashboardSection(user,initialSection));
-  const [bookingOptions,setBookingOptions]=useState<{manual?:boolean;status?:string;search?:string}>({});
-  const [clientSearch,setClientSearch]=useState("");
+  const [bookingOptions,setBookingOptions]=useState<{manual?:boolean;status?:string;search?:string;bookingId?:string}>({bookingId:initialBookingId,status:initialTask==="review"?"pending_verification":initialTask==="deposit"?"pending_deposit":undefined});
+  const [clientSearch,setClientSearch]=useState(initialClientSearch??"");
+  const [task,setTask]=useState(initialTask??"");
+  useEffect(()=>{
+    setTab(dashboardSection(user,initialSection));setBookingOptions({bookingId:initialBookingId,status:initialTask==="review"?"pending_verification":initialTask==="deposit"?"pending_deposit":undefined});setClientSearch(initialClientSearch??"");setTask(initialTask??"");
+  },[initialSection,initialBookingId,initialClientSearch,initialTask]);
   const tab=dashboardSection(user,selectedTab);
   useEffect(()=>{
-    function restore(){setTab(dashboardSection(user,new URLSearchParams(window.location.search).get("section")??undefined));setBookingOptions({});setClientSearch("")}
+    function restore(){setTab(dashboardSection(user,new URLSearchParams(window.location.search).get("section")??undefined));setBookingOptions({});setClientSearch("");setTask("")}
     window.addEventListener("popstate",restore);return()=>window.removeEventListener("popstate",restore);
   },[user]);
-  function navigate(section:AdminSection,options?:{manual?:boolean;status?:string;search?:string}){
+  function navigate(section:AdminSection,options?:{manual?:boolean;status?:string;search?:string;task?:string}){
     const target=dashboardSection(user,section);
     setTab(target);
+    setTask(options?.task??"");
     setBookingOptions(target==="bookings"?options??{}:{});
     setClientSearch(target==="crm"?options?.search??"":"");
     const url=new URL(window.location.href);
+    url.searchParams.delete("booking");url.searchParams.delete("clientBooking");url.searchParams.delete("task");
     if(target==="overview")url.searchParams.delete("section");else url.searchParams.set("section",target);
     // Preserve the preview-share parameter and browser Back/Forward.
     if(url.href!==window.location.href)window.history.pushState(null,"",url);
@@ -165,11 +173,14 @@ export default function AdminDashboard({
   return (
     <AdminShell user={user} locale={locale} active={tab} onNavigate={navigate}>
       {tab==="overview"&&<AdminOverview user={user} locale={locale} onNavigate={navigate}/>}
-      {tab==="finance"&&user.canBookings&&<AdminOverview user={user} locale={locale} onNavigate={navigate} finance/>}
+      {tab==="finance"&&user.canBookings&&<AdminOverview user={user} locale={locale} onNavigate={navigate} finance outstanding={task==="unpaid"}/>}
+      {tab==="reports"&&user.isOwner&&user.canBookings&&<ExecutiveReport locale={locale}/>}
+      {tab==="activity"&&user.isOwner&&<AdminActivity locale={locale}/>}
+      {tab==="crm"&&user.canBookings&&<ClientWorkspace key={"crm-"+clientSearch+"-"+task} locale={locale} initialSearch={clientSearch} followOnly={task==="follow"}/>}
       {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} options={bookingOptions} />}
       {tab==="health"&&user.isOwner&&<StudioHealth/>}
       {tab==="agenda"&&user.canBookings&&<StudioAgenda ar={ar}/>}
-      {["crm","jobs","links","stories"].includes(tab)&&<StudioBoard key={tab} mode={tab} initialSearch={clientSearch}/>}
+      {["jobs","links","stories"].includes(tab)&&<StudioBoard key={tab+"-"+task} mode={tab} initialDue={task==="due"}/>}
       {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
@@ -202,11 +213,11 @@ function DeferredSettingsTab({ locale }: { locale: Locale }) {
   return <SettingsTab settings={settings} locale={locale} />;
 }
 
-function BookingsTab({ initialBookings,initialTotal, sets, categories,options }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[];options:{manual?:boolean;status?:string;search?:string} }) {
+function BookingsTab({ initialBookings,initialTotal, sets, categories,options }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[];options:{manual?:boolean;status?:string;search?:string;bookingId?:string} }) {
   const router = useRouter();
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [showManualForm, setShowManualForm] = useState(!!options.manual);
-  const [manageId,setManageId]=useState<string|null>(null);
+  const [manageId,setManageId]=useState<string|null>(options.bookingId??null);
   const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
   async function load(p=page,q=query,st=status){
     setLoading(true);
@@ -214,7 +225,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options }:
     catch{window.alert("تعذر تحميل الحجوزات");}finally{setLoading(false);}
   }
 
-  useEffect(()=>{if(options.status){void load(1,"",options.status)}},[options.status]);
+  useEffect(()=>{if(options.bookingId){setSearch(options.bookingId);void load(1,options.bookingId,"");setManageId(options.bookingId)}else if(options.status){void load(1,"",options.status)}},[options.status,options.bookingId]);
   useEffect(()=>{if(options.manual)setShowManualForm(true)},[options.manual]);
 
   async function confirm(id: string) {

@@ -14,9 +14,9 @@ function EditForm({id,job,run}:{id:string;job?:Omit<Job,"client">;run:(f:()=>Pro
  <label>المرحلة<select name="stage" defaultValue={job?.stage}>{Object.entries(stages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  <button>حفظ المونتاج</button></form>
 }
-export function StudioBoard({mode,initialSearch=""}:{mode:string;initialSearch?:string}){
+export function StudioBoard({mode,initialSearch="",initialDue=false}:{mode:string;initialSearch?:string;initialDue?:boolean}){
  const [data,set]=useState<Awaited<ReturnType<typeof clients>>>(),[jobs,setJobs]=useState<Job[]>(),[media,setMedia]=useState<Awaited<ReturnType<typeof mediaBoard>>>(),[stories,setStories]=useState<Awaited<ReturnType<typeof showcase>>>();
- const [q,search]=useState(initialSearch),[page,goto]=useState(0),[refresh,reload]=useState(0),[message,msg]=useState(""),[busy,lock]=useState(false),[filter,select]=useState(""),[loadError,setLoadError]=useState(false);
+ const [q,search]=useState(initialSearch),[page,goto]=useState(0),[refresh,reload]=useState(0),[message,msg]=useState(""),[busy,lock]=useState(false),[filter,select]=useState(""),[loadError,setLoadError]=useState(false),[dueOnly,setDueOnly]=useState(initialDue),[jobSearch,setJobSearch]=useState("");
  useEffect(()=>{let active=true;setLoadError(false);
  (async()=>{if(mode==="crm"){const result=await clients(q,page*30);if(active)set(result)}
  else if(mode==="jobs"){const list=await jobsBoard();if(active)setJobs(list)}
@@ -28,6 +28,8 @@ export function StudioBoard({mode,initialSearch=""}:{mode:string;initialSearch?:
  if(busy)return;lock(true);msg("جاري الحفظ…");
  try{await action();msg("تم الحفظ");reload(i=>i+1)}catch{msg("لم يتم الحفظ. راجع البيانات والأعداد وحدّث الصفحة لو فيه تعديل من زميل")}finally{lock(false)}
  }
+ const today=formatInTimeZone(new Date(),"Africa/Cairo","yyyy-MM-dd");
+ const filteredJobs=jobs?.filter(j=>j.client?.status==="confirmed"&&(!dueOnly||(j.stage!=="delivered"&&!!j.due&&j.due<=today))&&(!jobSearch.trim()||`${j.client?.customerName??""} ${j.client?.customerPhone??""} ${j.editor}`.toLowerCase().includes(jobSearch.trim().toLowerCase())));
  return <fieldset disabled={busy} dir="rtl" className="vock-tools">
  <div className="flex flex-wrap items-center gap-4"><button onClick={()=>reload(i=>i+1)}>تحديث البيانات</button><p role="status" className="text-orange-300">{message}</p></div>
  {mode==="crm"&&<>
@@ -45,10 +47,11 @@ export function StudioBoard({mode,initialSearch=""}:{mode:string;initialSearch?:
  <button disabled={!page} onClick={()=>goto(page-1)}>السابق</button> {page+1} <button disabled={!data.more} onClick={()=>goto(page+1)}>التالي</button></>}
  </>}
  {mode==="jobs"&&<><h3>متابعة التسليمات</h3><p>كل عمود يعرض مرحلة. افتح بطاقة لتعديل المونتير والموعد والمرحلة. إضافة عمل جديد من جلسة مؤكدة داخل ملف العميل.</p>
- <select aria-label="فلتر المونتاج" value={filter} onChange={e=>select(e.target.value)}><option value="">كل المراحل</option>{Object.entries(stages).map(([k,v])=><option key={k} value={k}>{v} · {jobs?.filter(j=>j.stage===k).length??0}</option>)}</select>
+ <div className="va-action-row"><input value={jobSearch} onChange={e=>setJobSearch(e.target.value)} placeholder="اسم العميل أو المونتير" aria-label="بحث المونتاج"/><label className="va-check-line"><input type="checkbox" checked={dueOnly} onChange={e=>setDueOnly(e.target.checked)}/> المستحق والمتأخر فقط</label></div>
+ <select aria-label="فلتر المونتاج" value={filter} onChange={e=>select(e.target.value)}><option value="">كل المراحل</option>{Object.entries(stages).map(([k,v])=><option key={k} value={k}>{v} · {filteredJobs?.filter(j=>j.stage===k).length??0}</option>)}</select>
  {!jobs?(loadError?null:<p role="status">جاري تحميل التسليمات…</p>):<div className="va-kanban" style={filter?{gridTemplateColumns:"minmax(205px,1fr)"}:undefined}>
  {Object.entries(stages).filter(([k])=>!filter||k===filter).map(([k,label])=>{
-   const items=jobs.filter(j=>j.stage===k);
+   const items=(filteredJobs??[]).filter(j=>j.stage===k);
    return <section className="va-kanban-column" key={k}><h4>{label}<span>{items.length}</span></h4>{!items.length&&<p className="va-muted">لا توجد أعمال</p>}
    {items.map(j=><details key={j.booking}><summary><strong dir="auto">{j.client?.customerName||"عميل"}</strong><small>{j.editor}</small><span className="va-edit-meta">{j.reels} ريلز · {j.episodes} حلقات</span><small className="va-due">{j.due||"بدون تاريخ"} {j.stage!=="delivered"&&j.due&&j.due<=formatInTimeZone(new Date(),"Africa/Cairo","yyyy-MM-dd")?"· مستحق":""}</small></summary>{j.client?.status==="confirmed"?<EditForm id={j.booking} job={j} run={run} key={j.version}/>:<p>الحجز غير مؤكد</p>}</details>)}</section>
  })}</div>}</>}

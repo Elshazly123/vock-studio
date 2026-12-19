@@ -137,3 +137,66 @@ body:has(.vock-admin-shell) > a[title="راسلنا على واتساب"] { disp
 .va-quotation-editor #vock-quote{min-width:0}
 @media(max-width:1050px){.va-quote-list{grid-template-columns:1fr}}
 @media print{.vock-admin-shell{display:block!important}.vock-admin-shell .va-sidebar,.vock-admin-shell .va-topbar{display:none!important}.vock-admin-shell .va-main{padding:0}}
+/* V4 operations workspace. All styles remain scoped to the authenticated admin. */
+.va-top-tool{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;min-height:38px;border:1px solid #50453c;border-radius:7px;color:#f3e4d5;background:#29231e;font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer}
+.va-top-tool:hover,.va-top-tool[aria-pressed=true]{background:#3e2c20;border-color:#ad7850;color:#ffd2a9}
+.va-top-tool kbd{color:#b5a798;border:1px solid #584d43;border-radius:4px;padding:2px 4px;font-size:10px}
+.va-pins{border-bottom:1px solid var(--va-line);padding-bottom:7px}
+.va-tool-dialog{width:min(590px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;position:fixed;inset:0;margin:auto;padding:23px;box-sizing:border-box;background:#211e1b;border:1px solid #66513e;border-radius:14px;color:#f6f0e8;box-shadow:0 24px 80px #0009}
+.va-tool-dialog::backdrop{background:#100d0bd9}
+.va-tool-dialog>*+*{margin-top:15px}
+.va-tool-dialog h2{font-weight:750;font-size:18px}
+.va-tool-group{display:grid;gap:7px}
+.va-tool-group h3{font-size:13px;font-weight:700;color:#d3ba9f}
+.va-tool-result{display:grid;gap:4px;padding:11px 13px;background:#24201d;border:1px solid #4b3c31;border-radius:8px;min-width:0;text-align:start}
+.va-tool-result:hover{border-color:#be895f;background:#35281d}
+.va-tool-result strong{color:#f9e8d8;font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.va-tool-result small{color:#c5baad;font-size:12px;overflow-wrap:anywhere}
+.va-task-link{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #423a34;border-radius:8px;background:#25211e;color:#ded5c9;text-align:start}
+.va-task-link:hover{border-color:#b27c50;background:#30261e}
+.va-task-link strong{min-width:28px;text-align:center;padding:4px 9px;border-radius:6px}
+.va-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.va-quick-grid .va-link-button{justify-content:flex-start;text-align:start;min-height:44px}
+.va-select{min-width:0;max-width:100%;background:#191614;border:1px solid #5e5146;color:#f5e7d9;border-radius:8px;padding:10px;font-size:13px}
+.va-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
+.va-report-table{width:100%;min-width:440px;border-collapse:collapse;text-align:start;font-size:13px}
+.va-report-table th,.va-report-table td{text-align:start;padding:10px 9px;border-bottom:1px solid var(--va-line);white-space:normal}
+.va-report-table th{color:#c8bdad;font-weight:650;font-size:12px}
+.va-ranked-list{display:grid;gap:12px}
+.va-ranked-list>div{display:grid;grid-template-columns:minmax(74px,.8fr) minmax(0,1.1fr) 34px;gap:10px;align-items:center}
+.va-ranked-list>div>div{height:10px;background:#37312b;border-radius:6px;overflow:hidden}
+.va-ranked-list i{display:block;border-radius:6px;height:100%;background:#d69a6d}
+.va-ranked-list strong{font-variant-numeric:tabular-nums;text-align:end}
+.va-heat-scroll{overflow-x:auto;max-width:100%}
+.va-heat-table{width:100%;min-width:610px;border-spacing:3px;border-collapse:separate;font-size:11px;text-align:center}
+.va-heat-table th{padding:6px;color:#cdbeb1}
+.va-heat-table td{padding:8px 3px!important;border-radius:4px;font-weight:650;min-width:37px;font-variant-numeric:tabular-nums}
+.va-heat-legend{display:flex;align-items:center;gap:8px;color:var(--va-muted);font-size:11px}
+.va-heat-legend i{display:block;width:110px;height:8px;border-radius:4px;background:linear-gradient(to right,#332a23,#e19a60)}
+.va-client-workspace{display:grid;grid-template-columns:minmax(190px,.7fr) minmax(0,2fr);gap:13px;align-items:start}
+.va-client-workspace>aside{padding:13px}
+.va-client-rows{display:grid;gap:6px;max-height:72vh;overflow:auto;scrollbar-width:thin}
+.va-client-rows button{display:grid;gap:4px;background:#211d19;border:1px solid #43392f;border-radius:7px;text-align:start;padding:11px;min-width:0}
+.va-client-rows button[data-selected=true]{background:#3b2a1e;border-color:#aa754e}
+.va-client-rows strong{font-weight:750;color:#f8e6d5;font-size:13px;overflow-wrap:anywhere}
+.va-client-rows small,.va-client-rows span{font-size:11px;color:#bcafa2;overflow-wrap:anywhere}
+.va-client-detail{display:grid;gap:13px;min-width:0}
+.va-client-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.va-client-totals>div{display:grid;gap:5px;padding:10px;border-radius:8px;background:#1b1816;border:1px solid #47392f;min-width:0}
+.va-client-totals small{color:#c0b4a8;font-size:11px}
+.va-client-totals strong{font-size:16px;color:#f4d3b6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.va-session-card{border:1px solid #493b2f;background:#1b1816;border-radius:9px;padding:12px;min-width:0}
+.va-session-card>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.va-session-card>summary small{display:block;color:var(--va-muted);font-size:11px;margin-top:4px}
+.va-session-card>summary::after{content:"+";color:var(--va-accent);font-weight:700}
+.va-session-card[open]>summary::after{content:"−"}
+.va-session-card[open]>summary{margin-bottom:10px}
+.va-session-card>.va-link-button{margin-block:9px}
+.va-full-field{flex-basis:100%}
+.va-full-field textarea{width:100%}
+.va-check-line{display:flex!important;align-items:center;gap:7px;font-size:12px;color:var(--va-muted)}
+.va-check-line input{accent-color:#de995e}
+.va-topbar{flex-wrap:wrap}
+@media(max-width:1100px){.va-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.va-client-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.va-report-grid,.va-client-workspace{grid-template-columns:1fr}.va-client-rows{max-height:38vh}}
+@media(max-width:700px){.va-topbar{gap:8px}.va-top-actions{width:100%;justify-content:flex-start;gap:5px}.va-top-tool{min-height:38px;padding:7px 8px;font-size:11px}.va-top-tool kbd{display:none}.va-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.va-tool-dialog{padding:16px}.va-client-totals strong{font-size:14px}.va-client-workspace>aside{padding:11px}}

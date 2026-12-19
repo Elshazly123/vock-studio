@@ -525,9 +525,10 @@ export async function addTeamMember(input: {
     return {error:"مش مسموحلك تمنح صلاحية مش عندك"};
   }
   try {
-    await prisma.teamMember.create({
-      data:{ ...grants, name:name.trim(), username:username.trim(), passwordHash:await hashPassword(password) },
-      select:{id:true},
+    const passwordHash=await hashPassword(password);
+    await serializable(async tx=>{
+      const created=await tx.teamMember.create({data:{...grants,name:name.trim(),username:username.trim(),passwordHash},select:{id:true}});
+      await tx.accountAudit.create({data:{actorId:actor.id,memberId:created.id,event:"team.member_added"}});
     });
     return {ok:true} as const;
   } catch (cause) {
@@ -546,7 +547,7 @@ export async function removeTeamMember(id: string) {
       (!actor.isOwner && permission.options.some((key) => member[key] && !actor[key]))) {
     throw new Error("مش مسموحلك تعدل الحساب ده");
   }
-  await prisma.teamMember.delete({ where: { id: recordId.parse(id) } });
+  await serializable(async tx=>{await tx.teamMember.delete({where:{id:member.id}});await tx.accountAudit.create({data:{actorId:actor.id,memberId:member.id,event:"team.member_removed"}})});
 }
 
 export async function toggleTeamPermission(
@@ -562,7 +563,7 @@ export async function toggleTeamPermission(
       (!actor.isOwner && (!actor[field] || permission.options.some((item) => member[item] && !actor[item])))) {
     throw new Error("مش مسموحلك تعدل الحساب ده");
   }
-  await prisma.teamMember.update({ where: { id: member.id }, data: { [field]: allowed } });
+  await serializable(async tx=>{await tx.teamMember.update({where:{id:member.id},data:{[field]:allowed}});await tx.accountAudit.create({data:{actorId:actor.id,memberId:member.id,event:"team.permission_updated"}})});
 }
 
 export async function updateDepositPolicy(input: DepositPolicyData): Promise<{ok:true;policy:DepositPolicyData}|{error:string}> {

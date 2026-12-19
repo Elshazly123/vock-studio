@@ -1,3 +1,4 @@
+import {recordId} from "@/lib/booking-rules";
 import { getLocale } from "@/lib/locale";
 import { redirect } from "next/navigation";
 import { teamSelect } from "@/lib/auth";
@@ -8,13 +9,17 @@ import { getDepositPolicy } from "@/lib/deposit-policy";
 import {queryBookingPage,PAGE_SIZE} from "@/lib/booking-list";
 import AdminDashboard from "@/components/AdminDashboard";
 
-export default async function AdminPage({searchParams}:{searchParams:Promise<{section?:string}>}) {
+export default async function AdminPage({searchParams}:{searchParams:Promise<{section?:string;booking?:string;clientBooking?:string;task?:string}>}) {
   const session = await getAccountSession();
   if (!session) return redirect("/admin/login");
   if (session.mustChangePassword) return redirect("/admin/account");
   const { sessionVersion, mustChangePassword, ...user } = session;
 
-  const bookings = user.canBookings ? await queryBookingPage(1,"","") : {rows:[],total:0,page:1,pageSize:PAGE_SIZE};
+  const params=await searchParams;
+  const booking=user.canBookings&&params.section==="bookings"&&recordId.safeParse(params.booking).success?params.booking:undefined;
+  const customer=user.canBookings&&params.section==="crm"&&recordId.safeParse(params.clientBooking).success?await prisma.booking.findUnique({where:{id:params.clientBooking},select:{customerPhone:true}}):null;
+  const task=typeof params.task==="string"&&["review","deposit","follow","due","unpaid"].includes(params.task)?params.task:undefined;
+  const bookings = user.canBookings ? await queryBookingPage(1,booking??"",params.section==="bookings"&&task==="review"?"pending_verification":params.section==="bookings"&&task==="deposit"?"pending_deposit":"") : {rows:[],total:0,page:1,pageSize:PAGE_SIZE};
 
   const sets = user.canSets
     ? await prisma.set.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, tag: true, description: true, images: true, isActive: true } })
@@ -36,7 +41,10 @@ export default async function AdminPage({searchParams}:{searchParams:Promise<{se
   return (
     <AdminDashboard
       user={user}
-      initialSection={(await searchParams).section}
+      initialSection={params.section}
+      initialBookingId={booking}
+      initialClientSearch={customer?.customerPhone}
+      initialTask={task}
       locale={await getLocale()}
       initialBookings={bookings.rows}
       initialBookingTotal={bookings.total}

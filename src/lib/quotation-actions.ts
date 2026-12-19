@@ -26,21 +26,24 @@ export async function saveQuotation(input: z.input<typeof inputSchema>){
  const totals=calculateQuote(x.lines,x.discount,x.depositPercent);
  if(totals.total<=0)throw new Error("قيمة العرض يجب أن تكون أكبر من صفر");
  const data={template:x.template,client:x.client,project:x.project,lines:x.lines,terms:x.terms,expiresAt,depositPercent:x.depositPercent,...totals,status:x.send?"sent":"draft"};
- let id=x.id;
- if(id){
-  const result=await prisma.quotation.updateMany({where:{id,status:"draft"},data});
-  if(result.count!==1)throw new Error("العرض المرسل غير قابل للتعديل، أنشئ عرضاً جديداً");
- }else{
-  id=randomUUID();
-  await prisma.quotation.create({data:{id,reference:"VK-"+id.toUpperCase(),token:randomBytes(32).toString("hex"),createdBy:user.id,...data}});
- }
- const q=await prisma.quotation.findUniqueOrThrow({where:{id},select:{id:true,reference:true,token:true,status:true}});
+ const q=await prisma.$transaction(async tx=>{
+  let id=x.id;
+  if(id){
+   const result=await tx.quotation.updateMany({where:{id,status:"draft"},data});
+   if(result.count!==1)throw new Error("العرض المرسل غير قابل للتعديل، أنشئ عرضاً جديداً");
+  }else{
+   id=randomUUID();
+   await tx.quotation.create({data:{id,reference:"VK-"+id.toUpperCase(),token:randomBytes(32).toString("hex"),createdBy:user.id,...data}});
+  }
+  await tx.accountAudit.create({data:{actorId:user.id,event:x.send?"quotation.sent":x.id?"quotation.updated":"quotation.created"}});
+  return tx.quotation.findUniqueOrThrow({where:{id},select:{id:true,reference:true,token:true,status:true}});
+ });
  revalidatePath("/admin/quotations");
  return {id:q.id,reference:q.reference,path:q.status==="sent"?"/quote/"+q.token:null};
 }
 export async function cancelQuotation(id:string){
- await authorized(); 
- await prisma.quotation.updateMany({where:{id:z.string().uuid().parse(id),status:{in:["draft","sent","viewed"]}},data:{status:"cancelled"}});
+ const actor=await authorized();
+ await prisma.$transaction(async tx=>{const changed=await tx.quotation.updateMany({where:{id:z.string().uuid().parse(id),status:{in:["draft","sent","viewed"]}},data:{status:"cancelled"}});if(changed.count)await tx.accountAudit.create({data:{actorId:actor.id,event:"quotation.cancelled"}})});
  revalidatePath("/admin/quotations");
 }
 export async function acceptQuotation(token:string){
