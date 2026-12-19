@@ -733,6 +733,8 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
  border-bottom-color:#3d2119;
 }
 .vock-depth-atmosphere{z-index:-1}
+.vock-lab-hero[data-mode="depth"][data-background="minimal"]{background:radial-gradient(ellipse at 50% 100%,#1c110d 0%,#110c0c 45%,#0b0b0b 85%)}
+.vock-lab-hero[data-background="minimal"] :is(.vock-ambient-architecture,.vock-ambient-grain){display:none}
 .vock-ambient-glow{
  inset:-9%;
  background:
@@ -749,7 +751,7 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 .vock-lab-hero[data-background="architectural"] .vock-ambient-glow{opacity:.56}
 .vock-lab-hero[data-background="architectural"] .vock-ambient-architecture{opacity:.78}
 .vock-lab-hero[data-mode="depth"] .vock-lab-stage{
- position:absolute;inset:auto 0 0;width:100%;height:62%;z-index:0;background:transparent;
+ position:absolute;grid-row:auto;grid-column:auto;inset:auto 0 0;width:100%;height:62%;z-index:0;background:transparent;
 }
 .vock-lab-hero[data-mode="depth"] .vock-lab-stage::after{border:0}
 .vock-lab-hero[data-lighting="yes"][data-mode="depth"] .vock-lab-stage::after{

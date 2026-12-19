@@ -144,7 +144,7 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
 
  return <div className="vock-hero-lab" data-lab-mode={mode}>
    <section className="vock-hero vock-lab-hero" data-mode={mode} data-background={background} data-background-motion={backgroundMotion&&enabled&&visible&&inView?"yes":"no"} style={{"--vock-ambient-strength":backgroundIntensity} as CSSProperties} data-lighting={config.lighting?"yes":"no"} data-intro={config.intro?"yes":"no"} aria-labelledby={adminPreview?"hero-admin-title":"hero-title"}>
-     {mode==="depth"&&background!=="minimal"&&<div className="vock-depth-atmosphere" aria-hidden="true"><div className="vock-ambient-glow"/><div className="vock-ambient-architecture"/><div className="vock-ambient-grain"/></div>}
+     {mode==="depth"&&<div className="vock-depth-atmosphere" aria-hidden="true"><div className="vock-ambient-glow"/><div className="vock-ambient-architecture"/><div className="vock-ambient-grain"/></div>}
      <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-images-ready={ready?"yes":"no"} data-draggable={mode==="depth"&&config.interactive&&enabled?"yes":"no"} aria-hidden="true"
        onPointerDown={e=>{if(mode!=="depth"||!config.interactive||!enabled||e.button!==0)return;drag.current={x:e.clientX,offset:offset.current,id:e.pointerId};timeline.current?.pause();e.currentTarget.setPointerCapture(e.pointerId)}}
        onPointerMove={e=>{if(!drag.current||drag.current.id!==e.pointerId)return;offset.current=drag.current.offset-(e.clientX-drag.current.x)/Math.max(30,e.currentTarget.clientWidth/10);repaint.current()}}
