@@ -21,7 +21,7 @@ import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types"
 import {currentCancellationHours} from "./cancellation-policy";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { PUBLIC_CATALOG_TAG, PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG } from "./public-cache-policy";
+import { PUBLIC_CATALOG_TAG, PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG, PUBLIC_HOME_PRICING_TAG } from "./public-cache-policy";
 import {queryBookingPage} from "./booking-list";
 import {paymentInput,recordPaymentInTransaction,paymentTotals} from "./booking-finance";
 import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBookingInTransaction} from "./booking-management";
@@ -262,9 +262,16 @@ export async function removeSetImage(setId: string, index: number, expectedImage
 
 const money = z.number().finite().min(0).max(1_000_000);
 
+function invalidatePublicPricing() {
+  revalidateTag(PUBLIC_HOME_PRICING_TAG);
+  revalidatePath("/");
+  revalidatePath("/pricing");
+}
+
 export async function updateTier(tierId: string, price: number, original: number) {
   await requirePermission("canPricing");
   await prisma.pricingTier.update({ where: { id: recordId.parse(tierId) }, data: { price: money.parse(price), original: money.parse(original) } });
+  invalidatePublicPricing();
 }
 
 export async function addCategory(input: { label: string; includes: string[] }) {
@@ -277,7 +284,7 @@ export async function addCategory(input: { label: string; includes: string[] }) 
 
   const count = await prisma.pricingCategory.count();
 
-  return prisma.pricingCategory.create({
+  const category = await prisma.pricingCategory.create({
     data: {
       key: key + "-" + Date.now().toString().slice(-5),
       label: input.label,
@@ -285,33 +292,42 @@ export async function addCategory(input: { label: string; includes: string[] }) 
       sortOrder: count + 1,
     },
   });
+  invalidatePublicPricing();
+  return category;
 }
 
 export async function deleteCategory(id: string) {
   await requirePermission("canPricing");
+  let mode: "deleted" | "archived";
   try {
     await prisma.pricingCategory.delete({ where: { id: recordId.parse(id) } });
-    return { mode: "deleted" as const };
-  } catch {
+    mode = "deleted";
+  } catch (error) {
+    if ((error as {code?:string})?.code !== "P2003") throw error;
     // فيه حجوزات مرتبطة بالفئة دي، فبنخفيها بدل ما نمسحها نهائي
     await prisma.pricingCategory.update({ where: { id: recordId.parse(id) }, data: { isActive: false } });
-    return { mode: "archived" as const };
+    mode = "archived";
   }
+  invalidatePublicPricing();
+  return { mode };
 }
 
 export async function setCategoryActive(id: string, isActive: boolean) {
   await requirePermission("canPricing");
   await prisma.pricingCategory.update({ where: { id: recordId.parse(id) }, data: { isActive: z.boolean().parse(isActive) } });
+  invalidatePublicPricing();
 }
 
 export async function addTier(categoryId: string, hours: number, price: number, original: number) {
   await requirePermission("canPricing");
   await prisma.pricingTier.create({ data: { categoryId: recordId.parse(categoryId), hours: z.number().int().min(1).max(24).parse(hours), price: money.parse(price), original: money.parse(original) } });
+  invalidatePublicPricing();
 }
 
 export async function deleteTier(tierId: string) {
   await requirePermission("canPricing");
   await prisma.pricingTier.delete({ where: { id: recordId.parse(tierId) } });
+  invalidatePublicPricing();
 }
 
 // ---------- الكوبونات ----------

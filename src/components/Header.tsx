@@ -13,8 +13,8 @@ export default function Header({locale}:{locale:Locale}){
  return <header className="vock-site-header" data-vock-pinned={pinned?"yes":undefined} data-vock-home={path==="/"?"yes":undefined}>
   <div className="vock-header-inner">
    <Link href="/" className="vock-header-brand" aria-label="VOCK Studio" aria-current={path==="/"?"page":undefined}>
-    <span className="font-black tracking-tighter text-2xl text-neutral-50">VOCK<span className="text-orange-500">©</span></span>
-    <span className="vock-header-tag font-mono">Visual Output Creators Kingdom</span>
+    <span dir="ltr" className="font-black tracking-tighter text-2xl text-neutral-50">VOCK<span className="text-orange-500">©</span></span>
+    <span dir="ltr" className="vock-header-tag font-mono">Visual Output Creators Kingdom</span>
    </Link>
    <nav aria-label={ar?"القائمة الرئيسية":"Main navigation"} className="vock-header-nav">
     {links.map(link=><Link key={link.href} href={link.href} aria-current={path===link.href||path.startsWith(link.href+"/")?"page":undefined} className="vock-header-link">{link.label}</Link>)}
