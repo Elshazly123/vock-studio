@@ -14,6 +14,7 @@ import {walletSaleInput,sellWalletInTransaction,issueWalletCodeInTransaction,loo
 import {generateWalletCode,walletCodeDigest,normalizeWalletCode,normalizeWalletPhone,CODE_TTL_SECONDS} from "../src/lib/wallet-policy";
 import {signAccess,verifyWalletAccess} from "../src/lib/auth";
 import {convertQuoteWalletInTransaction,quoteWalletInput,changeWalletInTransaction} from "../src/lib/wallet-operations";
+import {addWalletGrant,selectWalletGrants,signWalletSession,verifyWalletSession} from "../src/lib/wallet-session";
 import {redeemHoursInTransaction} from "../src/lib/hours-wallet";
 export async function runStagingV3QA(){
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2")return;
@@ -169,6 +170,23 @@ export async function runStagingV3QA(){
   assert.equal(await tx.booking.count({where:{customerPhone:walletOnlyPhone}}),0);
   await saveLeadInTransaction(tx,{phone:walletOnlyPhone,owner:"QA",source:"QA",follow:"",note:"QA wallet-only",version:0});
   assert.equal((await tx.studioLead.findUniqueOrThrow({where:{phone:walletOnlyPhone}})).version,1);
+  checkpoint="multi-package portal authorization";
+  const secondCode=generateWalletCode(),otherCode=generateWalletCode(),newCode=generateWalletCode();
+  await issueWalletCodeInTransaction(tx,productionWallet,secondCode,actor.id);
+  await issueWalletCodeInTransaction(tx,walletOnlyId,otherCode,actor.id);
+  const verifiedSecond=await lookupWalletAccess(tx,secondCode,phone);
+  assert.deepEqual(verifiedSecond,{walletId:productionWallet,version:1});
+  assert.equal(await lookupWalletAccess(tx,otherCode,phone),null);
+  const nowS=Math.floor(Date.now()/1000),s0={exp:nowS+1800,grants:[{id:walletId,version:2}]};
+  const linked=addWalletGrant(s0,{id:productionWallet,version:1})!;
+  const signed=signWalletSession(linked,"rollback-only-test-signing-key",nowS);
+  assert.deepEqual(verifyWalletSession(signed,"rollback-only-test-signing-key",nowS),linked);
+  const all=await tx.hoursWalletInfo.findMany({where:{walletId:{in:[walletId,productionWallet,podcastWallet,walletOnlyId]},codeHash:{not:null}},select:{walletId:true,version:true,wallet:{select:{customerPhone:true}}}});
+  assert.deepEqual(selectWalletGrants(linked,all).map(x=>x.walletId),[walletId,productionWallet]);
+  await issueWalletCodeInTransaction(tx,productionWallet,newCode,actor.id);
+  const rotated=await tx.hoursWalletInfo.findMany({where:{walletId:{in:[walletId,productionWallet]},codeHash:{not:null}},select:{walletId:true,version:true,wallet:{select:{customerPhone:true}}}});
+  assert.deepEqual(selectWalletGrants(linked,rotated).map(x=>x.walletId),[walletId]);
+
 
   assert("ok" in await changeWalletInTransaction(tx,{id:cw,action:"freeze",reason:"QA freeze"},actor.id));
   assert("error" in await redeemHoursInTransaction(tx,{walletId:cw,setId:sets[0].id,date:expiryFromDays(studioToday(),2),startTime:"10:00",hours:1},actor.id));
@@ -191,7 +209,7 @@ export async function runStagingV3QA(){
  assert.equal(await prisma.studioLead.count({where:{phone}}),0);
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);
  assert.equal(await prisma.internalHoursOffer.count({where:{name:marker}}),0);
- console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, copied-message login, phone normalization, signed wallet session, quote to multi-session wallet, wallet-only CRM, wallet ledger and lifecycle, code rotation, redemption, renewal and transaction rollback.");
+ console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, copied-message login, phone normalization, signed wallet session, quote to multi-session wallet, wallet-only CRM, multi-package session isolation, wallet ledger and lifecycle, code rotation, redemption, renewal and transaction rollback.");
 }
 
 

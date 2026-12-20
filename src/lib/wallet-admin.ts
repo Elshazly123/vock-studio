@@ -8,7 +8,7 @@ import {walletSaleInput,sellWalletInTransaction,issueWalletCodeInTransaction} fr
 import {z} from "zod";
 import {DAILY_SLOTS} from "./types";
 import type {Prisma} from "@prisma/client";
-import {fromZonedTime} from "date-fns-tz";
+import {fromZonedTime,formatInTimeZone} from "date-fns-tz";
 import {quoteWalletInput,convertQuoteWalletInTransaction,walletLifecycleInput,changeWalletInTransaction} from "./wallet-operations";
 import {recordIncident} from "./incidents";
 import {revalidatePath} from "next/cache";
@@ -50,10 +50,10 @@ export async function configureProductionPackage(input:unknown){
  });
 }
 export async function listWalletAccounts(input:unknown){
- await access();const v=z.object({search:z.string().trim().max(100),offset:z.number().int().min(0).max(100000),expiring:z.boolean(),service:z.enum(["all","location","reels","podcast"]).default("all"),status:z.enum(["all","active","frozen","closed","expired","empty"]).default("all")}).parse(input);
+ await access();const v=z.object({search:z.string().trim().max(100),offset:z.number().int().min(0).max(100000),expiring:z.boolean(),expiryDays:z.union([z.literal(1),z.literal(3),z.literal(7)]).default(7),service:z.enum(["all","location","reels","podcast"]).default("all"),status:z.enum(["all","active","frozen","closed","expired","empty"]).default("all")}).parse(input);
  const now=new Date();
  const where:Prisma.HoursWalletWhereInput={...(v.search?{OR:[{customerName:{contains:v.search,mode:"insensitive"}},{customerPhone:{contains:v.search}}]}:{}),...(v.service==="all"?{}:{serviceKey:v.service})};
- if(v.expiring)Object.assign(where,{remainingHours:{gt:0},expiresAt:{gt:now,lte:new Date(now.getTime()+7*86400000)},info:{is:{state:"active"}}});
+ if(v.expiring)Object.assign(where,{remainingHours:{gt:0},expiresAt:{gt:now,lte:new Date(now.getTime()+v.expiryDays*86400000)},info:{is:{state:"active"}}});
  else if(v.status==="active")Object.assign(where,{remainingHours:{gt:0},expiresAt:{gt:now},info:{is:{state:"active"}}});
  else if(v.status==="expired")Object.assign(where,{expiresAt:{lte:now},info:{is:{state:"active"}}});
  else if(v.status==="empty")Object.assign(where,{remainingHours:0,expiresAt:{gt:now},info:{is:{state:"active"}}});
@@ -61,12 +61,9 @@ export async function listWalletAccounts(input:unknown){
  const rows=await prisma.hoursWallet.findMany({where,
  orderBy:[{createdAt:"desc"},{id:"desc"}],skip:v.offset,take:31,select:{id:true,serviceKey:true,customerName:true,customerPhone:true,customerEmail:true,totalHours:true,remainingHours:true,paidAmount:true,expiresAt:true,createdAt:true,
  info:{select:{label:true,renewedFromId:true,version:true,state:true,quoteId:true,frozenAt:true}},
- payments:{orderBy:{createdAt:"desc"},take:10,select:{kind:true,amountCents:true,method:true,reference:true,createdAt:true,actorId:true}},
- events:{orderBy:{createdAt:"desc"},take:20,select:{event:true,details:true,actorId:true,createdAt:true}},
- entries:{orderBy:{createdAt:"desc"},take:10,select:{id:true,kind:true,hours:true,bookingId:true,createdAt:true,actorId:true}}}});
- const actors=[...new Set(rows.flatMap(w=>[...w.entries,...w.payments,...w.events].map(e=>e.actorId)))];
- const staff=await prisma.teamMember.findMany({where:{id:{in:actors}},select:{id:true,name:true}});const name=(id:string)=>staff.find(x=>x.id===id)?.name??"—";
- return {more:rows.length>30,rows:rows.slice(0,30).map(w=>({...w,expiresAt:w.expiresAt.toISOString(),createdAt:w.createdAt.toISOString(),info:w.info?{...w.info,frozenAt:w.info.frozenAt?.toISOString()??null}:null,entries:w.entries.map(e=>({...e,actor:name(e.actorId),createdAt:e.createdAt.toISOString()})),payments:w.payments.map(e=>({...e,actor:name(e.actorId),createdAt:e.createdAt.toISOString()})),events:w.events.map(e=>({...e,actor:name(e.actorId),createdAt:e.createdAt.toISOString()}))}))};
+ events:{where:{event:"reminder_contacted"},orderBy:{createdAt:"desc"},take:1,select:{createdAt:true}}}});
+ return {more:rows.length>30,rows:rows.slice(0,30).map(({events,...w})=>({...w,expiresAt:w.expiresAt.toISOString(),createdAt:w.createdAt.toISOString(),info:w.info?{...w.info,frozenAt:w.info.frozenAt?.toISOString()??null}:null,lastContact:events[0]?.createdAt.toISOString()??null}))};
+
 }
 export async function sellWallet(input:unknown):Promise<{ok?:boolean;error?:string;walletId?:string}>{
  const u=await access(),v=walletSaleInput.parse(input);
@@ -113,4 +110,26 @@ export async function walletAvailableSlots(input:unknown){
  if(!w||w.info?.state!=="active"||w.remainingHours<v.hours)return [];
  const a=await availabilitySnapshot(v.setId,v.date);if(!a.active)return [];
  return DAILY_SLOTS.filter(start=>isFutureBookingSlot(v.date,start)&&!overlapsBlockedDay(start,v.hours,a.blocked)&&!a.existing.some(other=>conflictsWithTurnover(start,v.hours,other))&&fromZonedTime(v.date+"T"+start+":00","Africa/Cairo").getTime()+v.hours*3600000<=w.expiresAt.getTime());
+}
+
+export async function loadWalletAdminHistory(input:unknown){
+ await access();
+ const v=z.object({id:recordId,kind:z.enum(["hours","payments","events"]),page:z.number().int().min(0).max(10000)}).parse(input),skip=v.page*20,take=21;
+ const orderBy=[{createdAt:"desc" as const},{id:"desc" as const}];
+ let rows:{id:string;kind:string;createdAt:Date;actorId:string;hours:number|null;amountCents:number|null;method:string|null;reference:string|null;reason:string|null;bookingId:string|null}[];
+ if(v.kind==="hours")rows=(await prisma.hoursEntry.findMany({where:{walletId:v.id},orderBy,skip,take})).map(r=>({...r,amountCents:null,method:null,reference:null,reason:null}));
+ else if(v.kind==="payments")rows=(await prisma.walletPayment.findMany({where:{walletId:v.id},orderBy,skip,take})).map(r=>({...r,hours:null,bookingId:null}));
+ else rows=(await prisma.walletEvent.findMany({where:{walletId:v.id},orderBy,skip,take})).map(r=>({id:r.id,kind:r.event,createdAt:r.createdAt,actorId:r.actorId,hours:null,amountCents:null,method:null,reference:null,reason:r.details&&typeof r.details==="object"&&!Array.isArray(r.details)&&typeof r.details.reason==="string"?r.details.reason:null,bookingId:null}));
+ const people=await prisma.teamMember.findMany({where:{id:{in:[...new Set(rows.map(r=>r.actorId))]}},select:{id:true,name:true}});
+ return {more:rows.length>20,rows:rows.slice(0,20).map(r=>({...r,createdAt:r.createdAt.toISOString(),actor:people.find(p=>p.id===r.actorId)?.name??"—"}))};
+}
+export async function recordWalletReminder(input:unknown){
+ const u=await access(),v=z.object({id:recordId,channel:z.enum(["whatsapp","phone","other"])}).parse(input);
+ return serializable(async tx=>{
+  const now=new Date(),today=fromZonedTime(formatInTimeZone(now,"Africa/Cairo","yyyy-MM-dd")+"T00:00:00","Africa/Cairo");
+  const w=await tx.hoursWallet.findUnique({where:{id:v.id},select:{remainingHours:true,expiresAt:true,info:{select:{state:true}}}});
+  if(!w||w.info?.state!=="active"||w.remainingHours<=0||w.expiresAt<=now||w.expiresAt.getTime()>now.getTime()+7*86400000)return {error:"الباقة ليست ضمن تنبيهات الصلاحية الحالية"};
+  if(await tx.walletEvent.findFirst({where:{walletId:v.id,event:"reminder_contacted",createdAt:{gte:today}},select:{id:true}}))return {ok:true};
+  await tx.walletEvent.create({data:{walletId:v.id,event:"reminder_contacted",actorId:u.id,details:{reason:"تأكيد الموظف للتواصل يدويًا",channel:v.channel}}});return {ok:true};
+ });
 }
