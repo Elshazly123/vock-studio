@@ -2,6 +2,7 @@
 import {prisma} from "./prisma";
 import {getCurrentUser} from "./session";
 import {explainIncident} from "./incident-policy";
+import {readWalletAudit} from "./wallet-audit-core";
 import {safeFailureCode} from "./observability";
 export async function loadStudioHealth(){
  if(!(await getCurrentUser())?.isOwner)throw Error("Forbidden");
@@ -19,6 +20,7 @@ export async function loadStudioHealth(){
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursWallet" w LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE kind='payment') n,coalesce(sum("amountCents") FILTER(WHERE kind='payment'),0) paid,coalesce(sum("amountCents") FILTER(WHERE kind='refund'),0) refunded FROM public."WalletPayment" WHERE "walletId"=w.id) p ON true WHERE p.n<>1 OR p.paid<>round(w."paidAmount"*100) OR p.refunded>p.paid`,
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursWalletInfo" i JOIN public."HoursWallet" w ON w.id=i."walletId" LEFT JOIN public."Quotation" q ON q.id=i."quoteId" LEFT JOIN public."StudioQuote" s ON s.quote=i."quoteId" WHERE i."quoteId" IS NOT NULL AND (q.id IS NULL OR q.status<>'accepted' OR q."walletServiceKey" IS DISTINCT FROM w."serviceKey" OR q."walletHours" IS DISTINCT FROM w."totalHours" OR q.total<>round(w."paidAmount"*100) OR s.quote IS NOT NULL)`,
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursEntry" e JOIN public."Booking" b ON b.id=e."bookingId" JOIN public."PricingCategory" c ON c.id=b."categoryId" JOIN public."HoursWallet" w ON w.id=e."walletId" LEFT JOIN public."HoursWalletInfo" i ON i."walletId"=w.id WHERE e.kind='redeem' AND (c.key<>w."serviceKey" OR b.price<>0 OR i."walletId" IS NULL)`,
+  readWalletAudit(prisma).then(rows=>rows.reduce((n,r)=>n+r.count,0)),
   prisma.studioIncident.findMany({where:{lastSeen:{gte:new Date(Date.now()-7*86400000)}},orderBy:{lastSeen:"desc"},take:100}),
   prisma.$queryRaw<{ok:number}[]>`SELECT 1 AS ok`
  ]);
@@ -32,7 +34,8 @@ export async function loadStudioHealth(){
  ["wallet-ledger","مطابقة سجل الساعات","فرق بين الرصيد وسجل الحركات"],
  ["wallet-money","مطابقة مدفوعات الباقات","بيع أو استرداد غير متطابق مع سجل الدفع"],
  ["wallet-quotes","مطابقة كوتيشن الباقات","عرض مرتبط بمبلغ أو ساعات أو خدمة مختلفة، أو محول مرتين"],
- ["wallet-service","مطابقة خدمة جلسة الرصيد","حجز رصيد على خدمة مختلفة أو بقيمة نقدية"]
+ ["wallet-service","مطابقة خدمة جلسة الرصيد","حجز رصيد على خدمة مختلفة أو بقيمة نقدية"],
+ ["wallet-integrity","فحص سلامة الباقات التفصيلي","عدد حالات عدم التطابق في الباقات (راجع تقرير رقابة الباقات)"]
  ];
  const status=checks.map(([id,title,detail],i)=>{
   const r=results[i];
@@ -40,8 +43,8 @@ export async function loadStudioHealth(){
   const v=r.value;const count=typeof v==="number"?v:Array.isArray(v)&&"bad" in (v[0]??{})?Number((v[0] as {bad:number}).bad):0;
   return {id,title,detail,count,state:count===0?"ok":id==="review"?"warning":"error"};
  });
- const log=results[10];
- return {at:new Date().toISOString(),elapsed:Date.now()-start,db:results[11].status==="fulfilled",checks:status,
+ const log=results[11];
+ return {at:new Date().toISOString(),elapsed:Date.now()-start,db:results[12].status==="fulfilled",checks:status,
   logAvailable:log.status==="fulfilled",
   incidents:log.status==="fulfilled"?log.value.map(row=>({...row,hour:row.hour.toISOString(),lastSeen:row.lastSeen.toISOString(),explanation:explainIncident(row.code)})):[]};
 }

@@ -15,6 +15,8 @@ import {generateWalletCode,walletCodeDigest,normalizeWalletCode,normalizeWalletP
 import {signAccess,verifyWalletAccess} from "../src/lib/auth";
 import {convertQuoteWalletInTransaction,quoteWalletInput,changeWalletInTransaction} from "../src/lib/wallet-operations";
 import {addWalletGrant,selectWalletGrants,signWalletSession,verifyWalletSession} from "../src/lib/wallet-session";
+import {readWalletAudit} from "../src/lib/wallet-audit-core";
+import {readWalletReport} from "../src/lib/wallet-report-core";
 import {redeemHoursInTransaction} from "../src/lib/hours-wallet";
 export async function runStagingV3QA(){
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2")return;
@@ -195,6 +197,35 @@ export async function runStagingV3QA(){
   assert("ok" in await changeWalletInTransaction(tx,{id:cw,action:"close",reason:"QA refund",refundCents:700000,payment:{method:"cash",reference:"QA"}},actor.id));
   assert.equal(await tx.walletPayment.count({where:{walletId:cw}}),2);
   assert("error" in await redeemHoursInTransaction(tx,{walletId:cw,setId:sets[0].id,date:expiryFromDays(studioToday(),2),startTime:"10:00",hours:1},actor.id));
+  checkpoint="wallet audit and cash report";
+  const testWallets=[walletId,renewId,productionWallet,podcastWallet,cw,walletOnlyId];
+  // Ensure a valid cancelled/restored booking, frozen/resumed/closed wallet and renewal do not raise false alarms.
+  for(const id of testWallets)assert.deepEqual(await readWalletAudit(tx,id),[]);
+  // A real debit followed by an excess request at a different slot must not create another booking.
+  const useRenewed=await redeemHoursInTransaction(tx,{walletId:renewId,setId:sets[0].id,date:"2098-11-27",startTime:"10:00",hours:4},actor.id);
+  assert("bookingId" in useRenewed&&useRenewed.bookingId);
+  const countBefore=await tx.booking.count({where:{customerName:marker}});
+  assert("error" in await redeemHoursInTransaction(tx,{walletId:renewId,setId:sets[1].id,date:"2098-11-28",startTime:"10:00",hours:2},actor.id));
+  assert.equal(await tx.booking.count({where:{customerName:marker}}),countBefore);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:renewId}})).remainingHours,1);
+  assert.deepEqual(await readWalletAudit(tx,renewId),[]);
+  await tx.hoursWallet.update({where:{id:renewId},data:{remainingHours:2}});
+  const anomaly=await readWalletAudit(tx,renewId);
+  assert.deepEqual(anomaly,[{issue:"ledger",count:1,ids:[renewId]}]);
+  await tx.hoursWallet.update({where:{id:renewId},data:{remainingHours:1}});
+  assert.deepEqual(await readWalletAudit(tx,renewId),[]);
+  // Use a time window containing current QA payments (the live report itself uses completed Cairo days).
+  const report=await readWalletReport(tx,new Date(Date.now()-86400000),new Date(Date.now()+86400000),new Date());
+  const qaPayments=await tx.walletPayment.findMany({where:{walletId:{in:testWallets}}});
+  const qaStaff=report.staff.find(r=>r.actor===actor.id);
+  assert(qaStaff);
+  assert.equal(qaStaff.sales,qaPayments.filter(p=>p.kind==="payment").length);
+  assert.equal(qaStaff.payments,qaPayments.filter(p=>p.kind==="payment").reduce((n,p)=>n+p.amountCents,0));
+  assert.equal(qaStaff.refunds,qaPayments.filter(p=>p.kind==="refund").reduce((n,p)=>n+p.amountCents,0));
+  assert.equal(qaStaff.refunds,700000);
+  assert(report.stock.some(r=>r.service==="reels"&&r.closedHours>=35));
+  assert(report.cash.some(r=>r.service==="reels"&&r.method==="instapay"&&r.payments>=700000));
+  console.log("WALLET CONTROL QA: PASS — reconciliation, injected mismatch detected, excess booking rejected, staff receipts matched cent-for-cent, closed balance excluded from available.");
   checkpoint="monitoring database";
   const hour=new Date("2098-11-25T00:00:00Z"),operation="booking.confirm",code="unexpected";
   const key={hour,operation,code};
