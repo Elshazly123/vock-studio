@@ -2,9 +2,9 @@
 import {cookies} from "next/headers";
 import {prisma} from "./prisma";
 import {privateCookie,signAccess,verifyWalletAccess} from "./auth";
-import {normalizeWalletCode,walletCodeDigest,CODE_TTL_SECONDS} from "./wallet-policy";
+import {normalizeWalletCode,normalizeWalletPhone,CODE_TTL_SECONDS} from "./wallet-policy";
 import {limitIp,takePublicLimit} from "./public-limits";
-import {phone} from "./booking-rules";
+import {lookupWalletAccess} from "./wallet-core";
 const cookie="vock_hours_session";
 const generic="الكود أو رقم الموبايل غير صحيح، أو حاول بعد قليل.";
 async function session(){
@@ -23,13 +23,14 @@ export async function readWalletPortal(){
 export async function loginWalletPortal(input:unknown){
  if(!input||typeof input!=="object")return {error:generic};
  const v=input as {code?:unknown;phone?:unknown};
- const code=normalizeWalletCode(v.code),p=phone.safeParse(v.phone);
- // Avoid exposing which value failed; high entropy code, per phone and IP limits.
- if(!await limitIp("wallet-access-ip",12))return {error:generic};
- if(!p.success||!code)return {error:generic};
- if(!await takePublicLimit("wallet-access-phone",p.data,8))return {error:generic};
- const access=await prisma.hoursWalletInfo.findUnique({where:{codeHash:walletCodeDigest(code)},select:{walletId:true,version:true,wallet:{select:{customerPhone:true}}}});
- if(!access||access.wallet.customerPhone!==p.data)return {error:generic};
+ const code=normalizeWalletCode(v.code),p=normalizeWalletPhone(v.phone);
+ // Syntax errors do not reveal account existence. Never log credentials.
+ if(!await limitIp("wallet-access-ip",12))return {error:"محاولات كثيرة. حاول بعد قليل (حتى 15 دقيقة)."};
+ if(!code)return {error:"تأكد من نسخ كود الباقة كاملًا، يبدأ بـ VK- ويحتوي على 32 رقمًا أو حرفًا بعده."};
+ if(!p)return {error:"اكتب رقم موبايل مصري صحيح، مثل 01xxxxxxxxx أو +20."};
+ if(!await takePublicLimit("wallet-access-phone",p,8))return {error:"محاولات كثيرة. حاول بعد قليل (حتى 15 دقيقة)."};
+ const access=await lookupWalletAccess(prisma,code,p);
+ if(!access)return {error:generic};
  (await cookies()).set(cookie,signAccess("wallet",access.walletId,CODE_TTL_SECONDS,access.version),{...privateCookie,maxAge:CODE_TTL_SECONDS,path:"/"});
  return {ok:true};
 }

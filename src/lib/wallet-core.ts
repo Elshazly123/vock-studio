@@ -55,3 +55,9 @@ export async function issueWalletCodeInTransaction(tx:Prisma.TransactionClient,i
  await tx.accountAudit.create({data:{actorId,event:"wallet.code_issued"},select:{id:true}});
 }
 
+
+// Use the same credential lookup for the public login and rollback-only QA.
+export async function lookupWalletAccess(tx:Pick<Prisma.TransactionClient,"hoursWalletInfo">,code:string,phone:string){
+ const access=await tx.hoursWalletInfo.findUnique({where:{codeHash:walletCodeDigest(code)},select:{walletId:true,version:true,wallet:{select:{customerPhone:true}}}});
+ return access&&access.wallet.customerPhone===phone?{walletId:access.walletId,version:access.version}:null;
+}
