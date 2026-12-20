@@ -163,6 +163,13 @@ export async function runStagingV3QA(){
   assert.equal(await tx.walletPayment.count({where:{walletId:cw}}),1);
   assert.equal((await tx.walletPayment.findFirstOrThrow({where:{walletId:cw}})).amountCents,700000);
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:cw}})).remainingHours,35);
+  assert.equal(await convertQuoteInTransaction(tx,{id:customQuote,setId:sets[0].id,categoryId:reels.id,hours:1,phone,date:expiryFromDays(studioToday(),3),start:"10:00"},actor.id),"راجع صلاحية العرض والميعاد");
+  const walletOnlyPhone="015"+String(randomInt(10000000,99999999)),walletOnlyId=randomUUID();
+  assert("ok" in await sellWalletInTransaction(tx,{...sale,purchaseKey:walletOnlyId,customerPhone:walletOnlyPhone},actor.id));
+  assert.equal(await tx.booking.count({where:{customerPhone:walletOnlyPhone}}),0);
+  await saveLeadInTransaction(tx,{phone:walletOnlyPhone,owner:"QA",source:"QA",follow:"",note:"QA wallet-only",version:0});
+  assert.equal((await tx.studioLead.findUniqueOrThrow({where:{phone:walletOnlyPhone}})).version,1);
+
   assert("ok" in await changeWalletInTransaction(tx,{id:cw,action:"freeze",reason:"QA freeze"},actor.id));
   assert("error" in await redeemHoursInTransaction(tx,{walletId:cw,setId:sets[0].id,date:expiryFromDays(studioToday(),2),startTime:"10:00",hours:1},actor.id));
   assert("ok" in await changeWalletInTransaction(tx,{id:cw,action:"resume",reason:"QA resume"},actor.id));
@@ -184,7 +191,7 @@ export async function runStagingV3QA(){
  assert.equal(await prisma.studioLead.count({where:{phone}}),0);
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);
  assert.equal(await prisma.internalHoursOffer.count({where:{name:marker}}),0);
- console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, copied-message login, phone normalization, signed wallet session, quote to multi-session wallet, wallet ledger and lifecycle, code rotation, redemption, renewal and transaction rollback.");
+ console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, copied-message login, phone normalization, signed wallet session, quote to multi-session wallet, wallet-only CRM, wallet ledger and lifecycle, code rotation, redemption, renewal and transaction rollback.");
 }
 
 

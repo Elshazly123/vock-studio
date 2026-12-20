@@ -15,6 +15,10 @@ export async function loadStudioHealth(){
   prisma.booking.count({where:{status:"pending_verification",createdAt:{lt:new Date(Date.now()-2*3600000)}}}),
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM (SELECT "bookingId" FROM public."BookingPayment" GROUP BY "bookingId" HAVING sum(CASE WHEN kind='payment' THEN "amountCents" WHEN kind='refund' THEN -"amountCents" ELSE 0 END)<0) x`,
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."StudioQuote" l LEFT JOIN public."Quotation" q ON q.id=l.quote LEFT JOIN public."Booking" b ON b.id=l.booking WHERE q.id IS NULL OR b.id IS NULL OR q.status<>'accepted' OR q.total<>round(b.price*100) OR q.deposit<>round(b."depositAmount"*100)`,
+  prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM (SELECT w.id,w."remainingHours",coalesce(sum(CASE e.kind WHEN 'purchase' THEN e.hours WHEN 'redeem' THEN -e.hours WHEN 'restore' THEN e.hours WHEN 'adjust_debit' THEN -e.hours WHEN 'adjust_credit' THEN e.hours ELSE 0 END),0) balance FROM public."HoursWallet" w LEFT JOIN public."HoursEntry" e ON e."walletId"=w.id GROUP BY w.id) x WHERE x."remainingHours"<>x.balance`,
+  prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursWallet" w LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE kind='payment') n,coalesce(sum("amountCents") FILTER(WHERE kind='payment'),0) paid,coalesce(sum("amountCents") FILTER(WHERE kind='refund'),0) refunded FROM public."WalletPayment" WHERE "walletId"=w.id) p ON true WHERE p.n<>1 OR p.paid<>round(w."paidAmount"*100) OR p.refunded>p.paid`,
+  prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursWalletInfo" i JOIN public."HoursWallet" w ON w.id=i."walletId" LEFT JOIN public."Quotation" q ON q.id=i."quoteId" LEFT JOIN public."StudioQuote" s ON s.quote=i."quoteId" WHERE i."quoteId" IS NOT NULL AND (q.id IS NULL OR q.status<>'accepted' OR q."walletServiceKey" IS DISTINCT FROM w."serviceKey" OR q."walletHours" IS DISTINCT FROM w."totalHours" OR q.total<>round(w."paidAmount"*100) OR s.quote IS NOT NULL)`,
+  prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursEntry" e JOIN public."Booking" b ON b.id=e."bookingId" JOIN public."PricingCategory" c ON c.id=b."categoryId" JOIN public."HoursWallet" w ON w.id=e."walletId" LEFT JOIN public."HoursWalletInfo" i ON i."walletId"=w.id WHERE e.kind='redeem' AND (c.key<>w."serviceKey" OR b.price<>0 OR i."walletId" IS NULL)`,
   prisma.studioIncident.findMany({where:{lastSeen:{gte:new Date(Date.now()-7*86400000)}},orderBy:{lastSeen:"desc"},take:100}),
   prisma.$queryRaw<{ok:number}[]>`SELECT 1 AS ok`
  ]);
@@ -24,7 +28,11 @@ export async function loadStudioHealth(){
  ["wallet","رصيد الساعات","رصيد ساعات أقل من صفر"],
  ["review","مراجعة التحويلات","طلب مستني المراجعة لأكتر من ساعتين"],
  ["payments","سجل التحصيل والاسترداد","المبالغ المستردة أكبر من المدفوعات المسجلة"],
- ["quotes","ربط عروض الأسعار","حجز مرتبط بعرض سعر وقيمته أو حالته مختلفة"]
+ ["quotes","ربط عروض الأسعار","حجز مرتبط بعرض سعر وقيمته أو حالته مختلفة"],
+ ["wallet-ledger","مطابقة سجل الساعات","فرق بين الرصيد وسجل الحركات"],
+ ["wallet-money","مطابقة مدفوعات الباقات","بيع أو استرداد غير متطابق مع سجل الدفع"],
+ ["wallet-quotes","مطابقة كوتيشن الباقات","عرض مرتبط بمبلغ أو ساعات أو خدمة مختلفة، أو محول مرتين"],
+ ["wallet-service","مطابقة خدمة جلسة الرصيد","حجز رصيد على خدمة مختلفة أو بقيمة نقدية"]
  ];
  const status=checks.map(([id,title,detail],i)=>{
   const r=results[i];
@@ -32,8 +40,9 @@ export async function loadStudioHealth(){
   const v=r.value;const count=typeof v==="number"?v:Array.isArray(v)&&"bad" in (v[0]??{})?Number((v[0] as {bad:number}).bad):0;
   return {id,title,detail,count,state:count===0?"ok":id==="review"?"warning":"error"};
  });
- const log=results[6];
- return {at:new Date().toISOString(),elapsed:Date.now()-start,db:results[7].status==="fulfilled",checks:status,
+ const log=results[10];
+ return {at:new Date().toISOString(),elapsed:Date.now()-start,db:results[11].status==="fulfilled",checks:status,
   logAvailable:log.status==="fulfilled",
   incidents:log.status==="fulfilled"?log.value.map(row=>({...row,hour:row.hour.toISOString(),lastSeen:row.lastSeen.toISOString(),explanation:explainIncident(row.code)})):[]};
 }
+

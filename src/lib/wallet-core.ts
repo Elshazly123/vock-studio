@@ -4,9 +4,10 @@ import {z} from "zod";
 import {fromZonedTime} from "date-fns-tz";
 import {validCustomPackage,walletCodeDigest} from "./wallet-policy";
 import {expiryFromDays,isProductionService,allowedProductionHours,walletServiceLabel} from "./wallet-display";
+import {normalizeWalletPhone} from "./wallet-input";
 import {walletPaymentInput,recordWalletSale} from "./wallet-operations";
 const name=z.string().trim().min(2).max(100);
-export const walletSaleInput=z.object({customerName:z.string().trim().min(2).max(150),customerPhone:phone,customerEmail:z.string().trim().email().max(254),
+export const walletSaleInput=z.object({customerName:z.string().trim().min(2).max(150),customerPhone:z.string().transform(normalizeWalletPhone).pipe(phone),customerEmail:z.string().trim().email().max(254),
  expires:day,paymentConfirmed:z.literal(true),payment:walletPaymentInput,purchaseKey:z.string().uuid(),renewedFromId:recordId.optional(),
  expectedPrice:z.number().finite().positive().max(1000000).optional(),expectedHours:z.number().int().min(1).max(1000).optional(),
  offer:z.discriminatedUnion("kind",[
@@ -55,6 +56,7 @@ export async function issueWalletCodeInTransaction(tx:Prisma.TransactionClient,i
  if(!wallet)throw Error("Wallet not found");
  await tx.hoursWalletInfo.upsert({where:{walletId:id},create:{walletId:id,label:walletServiceLabel(wallet.serviceKey)+" – "+wallet.totalHours+" ساعة",codeHash:walletCodeDigest(code),version:1},update:{codeHash:walletCodeDigest(code),version:{increment:1}},select:{walletId:true}});
  await tx.accountAudit.create({data:{actorId,event:"wallet.code_issued"},select:{id:true}});
+ await tx.walletEvent.create({data:{walletId:id,event:"code_issued",actorId,details:{}}});
 }
 
 

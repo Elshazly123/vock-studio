@@ -5,6 +5,7 @@ import {studioToday,dateRange} from "./booking-rules";
 import {fromZonedTime} from "date-fns-tz";
 import {DAILY_SLOTS} from "./types";
 import {REPORT_PERIODS,reportWindow,ratio,type ReportPeriod} from "./admin-insights";
+import {walletCashTotals} from "./wallet-finance-policy";
 import {recordIncident} from "./incidents";
 
 export async function loadOperationsNotifications(){
@@ -72,7 +73,7 @@ export async function loadExecutiveReport(input:unknown){
  const [totals,finance,wallets,repeat,occupancy,services,sets,crmSources,staffOps,quoteOps,conversion,balances]=await Promise.all([
   prisma.booking.aggregate({where:confirmed,_count:{_all:true},_sum:{price:true,tierHours:true}}),
   prisma.bookingPayment.groupBy({by:["kind"],where:{createdAt:{gte:cashStart,lt:cashEnd},kind:{in:["payment","refund"]}},_sum:{amountCents:true}}),
-  prisma.hoursWallet.aggregate({where:{createdAt:{gte:cashStart,lt:cashEnd}},_sum:{paidAmount:true}}),
+  prisma.walletPayment.groupBy({by:["kind"],where:{createdAt:{gte:cashStart,lt:cashEnd}},_sum:{amountCents:true}}),
   prisma.$queryRaw<{clients:number;returning:number}[]>`
    WITH p AS (SELECT "customerPhone",max(date) last_date,count(*) n FROM public."Booking" WHERE status='confirmed' AND date>=${start} AND date<${end} GROUP BY "customerPhone")
    SELECT count(*)::int clients,count(*) FILTER(WHERE p.n>1 OR EXISTS(SELECT 1 FROM public."Booking" b WHERE b.status='confirmed' AND b."customerPhone"=p."customerPhone" AND b.date<${start}))::int "returning" FROM p`,
@@ -105,11 +106,13 @@ export async function loadExecutiveReport(input:unknown){
     SELECT source,count(*)::int visits,count(*) FILTER(WHERE confirmed>0)::int "confirmedVisits",sum(confirmed)::int confirmed,sum(value)::float8 "confirmedValue" FROM per_visit GROUP BY source ORDER BY confirmed DESC,visits DESC`,
   prisma.$queryRaw<{n:number;due:number}[]>`SELECT count(*) FILTER(WHERE round(b.price*100)>p.net)::int n,coalesce(sum(greatest(0,round(b.price*100)-p.net)),0)::float8/100 due FROM public."Booking" b LEFT JOIN LATERAL(SELECT coalesce(sum(CASE WHEN p.kind='payment' THEN p."amountCents" WHEN p.kind='refund' THEN -p."amountCents" ELSE 0 END),0) net FROM public."BookingPayment" p WHERE p."bookingId"=b.id) p ON true WHERE b.status='confirmed' AND b.date>=${start} AND b.date<${end}`
  ]);
- const payments=finance.find(p=>p.kind==="payment")?._sum.amountCents??0,refunds=finance.find(p=>p.kind==="refund")?._sum.amountCents??0;
+ const bookingPayments=finance.find(p=>p.kind==="payment")?._sum.amountCents??0,bookingRefunds=finance.find(p=>p.kind==="refund")?._sum.amountCents??0;
+ const walletSales=wallets.find(p=>p.kind==="payment")?._sum.amountCents??0,walletRefunds=wallets.find(p=>p.kind==="refund")?._sum.amountCents??0;
+ const {payments,refunds}=walletCashTotals(bookingPayments,bookingRefunds,walletSales,walletRefunds);
  const available=occupancy.reduce((n,r)=>n+r.slots,0),occupied=occupancy.reduce((n,r)=>n+r.occupied,0);
  const people=repeat[0]??{clients:0,returning:0};
  const visits=conversion.reduce((n,r)=>n+r.visits,0),converted=conversion.reduce((n,r)=>n+r.confirmedVisits,0);
- return {window,bookings:totals._count._all,booked:totals._sum.price??0,hours:totals._sum.tierHours??0,payments:payments/100,refunds:refunds/100,net:(payments-refunds)/100,walletSales:wallets._sum.paidAmount??0,due:balances[0]?.due??0,dueCount:balances[0]?.n??0,clients:people.clients,returning:people.returning,repeatRate:ratio(people.returning,people.clients),available,occupied,occupancyRate:ratio(occupied,available),occupancy,services,sets,crmSources,staffOps,quoteOps,conversion,visits,converted,conversionRate:ratio(converted,visits)};
+ return {window,bookings:totals._count._all,booked:totals._sum.price??0,hours:totals._sum.tierHours??0,payments:payments/100,refunds:refunds/100,net:(payments-refunds)/100,walletSales:walletSales/100,walletRefunds:walletRefunds/100,walletNet:(walletSales-walletRefunds)/100,bookingNet:(bookingPayments-bookingRefunds)/100,due:balances[0]?.due??0,dueCount:balances[0]?.n??0,clients:people.clients,returning:people.returning,repeatRate:ratio(people.returning,people.clients),available,occupied,occupancyRate:ratio(occupied,available),occupancy,services,sets,crmSources,staffOps,quoteOps,conversion,visits,converted,conversionRate:ratio(converted,visits)};
  }catch(e){await recordIncident("admin.reports",e);throw Error("Report unavailable")}
 }
 

@@ -3,6 +3,7 @@ import {z} from "zod";
 import {fromZonedTime,formatInTimeZone} from "date-fns-tz";
 import {day,recordId,phone,studioToday} from "./booking-rules";
 import {expiryFromDays,walletServiceLabel} from "./wallet-display";
+import {walletRefundLimit} from "./wallet-finance-policy";
 import {normalizeWalletPhone} from "./wallet-input";
 export const walletPaymentMethods=["cash","instapay","bank_transfer","card","wallet","other"] as const;
 export const walletPaymentInput=z.object({method:z.enum(walletPaymentMethods),reference:z.string().trim().max(120).default("")});
@@ -66,7 +67,7 @@ export async function changeWalletInTransaction(tx:Prisma.TransactionClient,v:z.
  }else{
   const p=await tx.walletPayment.groupBy({by:["kind"],where:{walletId:w.id},_sum:{amountCents:true}});
   const net=(p.find(x=>x.kind==="payment")?._sum.amountCents??0)-(p.find(x=>x.kind==="refund")?._sum.amountCents??0);
-  const maxRefund=Math.min(net,Math.floor(Math.round(w.paidAmount*100)*w.remainingHours/w.totalHours));
+  const maxRefund=walletRefundLimit(Math.round(w.paidAmount*100),net,w.totalHours,w.remainingHours);
   if(v.refundCents>maxRefund)return {error:"الاسترداد يتجاوز قيمة الساعات غير المستهلكة"};
   if(v.refundCents)await tx.walletPayment.create({data:{id:"refund-"+w.id,walletId:w.id,kind:"refund",amountCents:v.refundCents,...v.payment,actorId,reason:v.reason}});
   newState="closed";
