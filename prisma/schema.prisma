@@ -303,6 +303,8 @@ model HoursWallet {
  createdAt DateTime @default(now())
  createdBy String
  entries HoursEntry[]
+ payments WalletPayment[]
+ events WalletEvent[]
  info HoursWalletInfo?
  @@index([customerPhone])
  @@index([expiresAt])
@@ -390,6 +392,9 @@ model Quotation {
   updatedAt DateTime @updatedAt
   viewedAt DateTime?
   acceptedAt DateTime?
+  walletServiceKey String?
+  walletHours Int?
+  walletValidityDays Int?
   @@index([createdAt])
 }
 
@@ -465,9 +470,37 @@ model HoursWalletInfo {
  walletId String @id
  label String
  renewedFromId String?
+ quoteId String? @unique
+ state String @default("active")
+ frozenAt DateTime?
  codeHash String? @unique
  version Int @default(0)
  updatedAt DateTime @updatedAt
  wallet HoursWallet @relation(fields:[walletId], references:[id], onDelete:Restrict)
 }
 
+
+model WalletPayment {
+ id String @id
+ walletId String
+ kind String
+ amountCents Int
+ method String
+ reference String @default("")
+ actorId String
+ reason String @default("")
+ createdAt DateTime @default(now())
+ wallet HoursWallet @relation(fields:[walletId],references:[id],onDelete:Restrict)
+ @@index([walletId,createdAt])
+ @@index([createdAt])
+}
+model WalletEvent {
+ id String @id @default(cuid())
+ walletId String
+ event String
+ actorId String
+ details Json
+ createdAt DateTime @default(now())
+ wallet HoursWallet @relation(fields:[walletId],references:[id],onDelete:Restrict)
+ @@index([walletId,createdAt])
+}

@@ -1,4 +1,4 @@
-export const operations=["booking.create","booking.proof","booking.confirm","booking.edit","booking.cancel","booking.manual","booking.payment","booking.wallet","quote.save","quote.accept","quote.convert","crm.save","editing.save","portfolio.link","admin.overview","admin.notifications","admin.reports","server.page","server.action","server.api","server.other"] as const;
+export const operations=["booking.create","booking.proof","booking.confirm","booking.edit","booking.cancel","booking.manual","booking.payment","booking.wallet","wallet.sale","wallet.quote","wallet.manage","wallet.lookup","quote.save","quote.accept","quote.convert","crm.save","editing.save","portfolio.link","admin.overview","admin.notifications","admin.reports","server.page","server.action","server.api","server.other"] as const;
 export const failureCodes=["P1000","P1001","P1002","P1003","P1008","P1017","P2002","P2003","P2024","P2025","P2034","unexpected","timeout","db_unreachable","system"] as const;
 const descriptions:Record<string,[string,string]> = {
  P1000:["اتصال قاعدة البيانات مرفوض","راجع إعدادات الاتصال وصلاحياته"],
@@ -22,3 +22,4 @@ export function safeLabels(operation:unknown,code:unknown){
 }
 export function explainIncident(code:string){return descriptions[code]??descriptions.unexpected;}
 export function incidentHour(now:Date){return new Date(Math.floor(now.getTime()/3600000)*3600000)}
+

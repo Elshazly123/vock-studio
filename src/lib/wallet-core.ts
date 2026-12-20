@@ -4,9 +4,10 @@ import {z} from "zod";
 import {fromZonedTime} from "date-fns-tz";
 import {validCustomPackage,walletCodeDigest} from "./wallet-policy";
 import {expiryFromDays,isProductionService,allowedProductionHours,walletServiceLabel} from "./wallet-display";
+import {walletPaymentInput,recordWalletSale} from "./wallet-operations";
 const name=z.string().trim().min(2).max(100);
 export const walletSaleInput=z.object({customerName:z.string().trim().min(2).max(150),customerPhone:phone,customerEmail:z.string().trim().email().max(254),
- expires:day,paymentConfirmed:z.literal(true),purchaseKey:z.string().uuid(),renewedFromId:recordId.optional(),
+ expires:day,paymentConfirmed:z.literal(true),payment:walletPaymentInput,purchaseKey:z.string().uuid(),renewedFromId:recordId.optional(),
  expectedPrice:z.number().finite().positive().max(1000000).optional(),expectedHours:z.number().int().min(1).max(1000).optional(),
  offer:z.discriminatedUnion("kind",[
   z.object({kind:z.literal("catalog"),hours:z.number().int().min(20).max(1000)}),
@@ -37,14 +38,15 @@ export async function sellWalletInTransaction(tx:Prisma.TransactionClient,input:
    const previous=await tx.hoursWallet.findUnique({where:{id:v.renewedFromId},select:{customerPhone:true,customerEmail:true,serviceKey:true}});
    if(!previous||previous.customerPhone!==v.customerPhone||previous.customerEmail!==v.customerEmail||previous.serviceKey!==serviceKey)return {error:"العميل أو نوع الخدمة غير مطابق للرصيد المطلوب تجديده"};
   }
-  const old=await tx.hoursWallet.findUnique({where:{id:v.purchaseKey},select:{serviceKey:true,customerName:true,customerPhone:true,customerEmail:true,totalHours:true,paidAmount:true,expiresAt:true,info:{select:{label:true,renewedFromId:true}}}});
+  const old=await tx.hoursWallet.findUnique({where:{id:v.purchaseKey},select:{serviceKey:true,customerName:true,customerPhone:true,customerEmail:true,totalHours:true,paidAmount:true,expiresAt:true,info:{select:{label:true,renewedFromId:true}},payments:{where:{kind:"payment"},select:{method:true,reference:true},take:1}}});
   if(old){
-   const same=old.serviceKey===serviceKey&&old.customerName===v.customerName&&old.customerPhone===v.customerPhone&&old.customerEmail===v.customerEmail&&old.totalHours===hours&&old.paidAmount===price&&old.expiresAt.getTime()===expiresAt.getTime()&&old.info?.label===label&&(old.info?.renewedFromId??null)===(v.renewedFromId??null);
+   const same=old.payments[0]?.method===v.payment.method&&old.payments[0]?.reference===v.payment.reference&&old.serviceKey===serviceKey&&old.customerName===v.customerName&&old.customerPhone===v.customerPhone&&old.customerEmail===v.customerEmail&&old.totalHours===hours&&old.paidAmount===price&&old.expiresAt.getTime()===expiresAt.getTime()&&old.info?.label===label&&(old.info?.renewedFromId??null)===(v.renewedFromId??null);
    return same?{ok:true,walletId:v.purchaseKey}:{error:"طلب البيع اتغير"};
   }
   await tx.hoursWallet.create({data:{id:v.purchaseKey,serviceKey,customerName:v.customerName,customerPhone:v.customerPhone,customerEmail:v.customerEmail,totalHours:hours,remainingHours:hours,paidAmount:price,expiresAt,createdBy:actorId},select:{id:true}});
   await tx.hoursWalletInfo.create({data:{walletId:v.purchaseKey,label,renewedFromId:v.renewedFromId},select:{walletId:true}});
   await tx.hoursEntry.create({data:{walletId:v.purchaseKey,kind:"purchase",hours,actorId:actorId},select:{id:true}});
+  await recordWalletSale(tx,{id:v.purchaseKey,price,actorId,payment:v.payment});
   await tx.accountAudit.create({data:{actorId:actorId,event:v.renewedFromId?"wallet.renewed":"wallet.sold"},select:{id:true}});
   return {ok:true,walletId:v.purchaseKey};
 }

@@ -14,7 +14,7 @@ export async function loadOperationsNotifications(){
  // Each query is a bounded aggregate; nothing is stored or polled.
  const work:Promise<void>[]=[];
  if(u.canBookings){
-  work.push((async()=>{result.walletExpiry=await prisma.hoursWallet.count({where:{remainingHours:{gt:0},expiresAt:{gt:now,lte:new Date(now.getTime()+7*86400000)}}})})());
+  work.push((async()=>{result.walletExpiry=await prisma.hoursWallet.count({where:{remainingHours:{gt:0},info:{is:{state:"active"}},expiresAt:{gt:now,lte:new Date(now.getTime()+7*86400000)}}})})());
   work.push((async()=>{const [review,deposit,follow,edits,unpaid]=await Promise.all([
    prisma.booking.count({where:{status:"pending_verification"}}),
    prisma.booking.count({where:{status:"pending_deposit",createdAt:{gte:new Date(now.getTime()-2*3600000)}}}),
@@ -26,7 +26,7 @@ export async function loadOperationsNotifications(){
  if(u.isOwner||u.canQuotations)work.push((async()=>{
   const [expired,accepted]=await Promise.all([
    prisma.quotation.count({where:{status:{in:["sent","viewed"]},expiresAt:{gte:since,lte:now}}}),
-   prisma.$queryRaw<{n:number}[]>`SELECT count(*)::int n FROM public."Quotation" q LEFT JOIN public."StudioQuote" s ON s.quote=q.id WHERE q.status='accepted' AND s.quote IS NULL`
+   prisma.$queryRaw<{n:number}[]>`SELECT count(*)::int n FROM public."Quotation" q LEFT JOIN public."StudioQuote" s ON s.quote=q.id LEFT JOIN public."HoursWalletInfo" w ON w."quoteId"=q.id WHERE q.status='accepted' AND s.quote IS NULL AND w."quoteId" IS NULL`
   ]);Object.assign(result,{expired,accepted:accepted[0]?.n??0});
  })());
  if(u.isOwner)work.push((async()=>{result.incidents=await prisma.studioIncident.count({where:{lastSeen:{gte:since}}})})());
@@ -124,4 +124,5 @@ export async function loadOutstandingBookings(){
   ) SELECT *,count(*) OVER()::int all_count,sum(due) OVER()::float8 all_due FROM outstanding ORDER BY date DESC,id DESC LIMIT 50`;
  return {count:rows[0]?.all_count??0,total:rows[0]?.all_due??0,rows:rows.map(({all_count,all_due,...r})=>r)};
 }
+
 

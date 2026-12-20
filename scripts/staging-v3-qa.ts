@@ -13,6 +13,7 @@ import {convertQuoteInTransaction,saveLeadInTransaction,saveJobInTransaction} fr
 import {walletSaleInput,sellWalletInTransaction,issueWalletCodeInTransaction,lookupWalletAccess} from "../src/lib/wallet-core";
 import {generateWalletCode,walletCodeDigest,normalizeWalletCode,normalizeWalletPhone,CODE_TTL_SECONDS} from "../src/lib/wallet-policy";
 import {signAccess,verifyWalletAccess} from "../src/lib/auth";
+import {convertQuoteWalletInTransaction,quoteWalletInput,changeWalletInTransaction} from "../src/lib/wallet-operations";
 import {redeemHoursInTransaction} from "../src/lib/hours-wallet";
 export async function runStagingV3QA(){
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2")return;
@@ -88,7 +89,7 @@ export async function runStagingV3QA(){
   const priceCount=await tx.pricingTier.count();
   const offer=await tx.internalHoursOffer.create({data:{name:marker,hours:17,price:2345.67},select:{id:true}});
   const walletId=randomUUID(),renewId=randomUUID();
-  const sale=walletSaleInput.parse({customerName:marker,customerPhone:phone,customerEmail:marker+"@example.invalid",expires:"2098-11-30",paymentConfirmed:true,purchaseKey:walletId,offer:{kind:"internal",id:offer.id}});
+  const sale=walletSaleInput.parse({customerName:marker,customerPhone:phone,customerEmail:marker+"@example.invalid",expires:"2098-11-30",paymentConfirmed:true,payment:{method:"cash",reference:"QA"},purchaseKey:walletId,offer:{kind:"internal",id:offer.id}});
   assert("ok" in await sellWalletInTransaction(tx,sale,actor.id));assert("ok" in await sellWalletInTransaction(tx,sale,actor.id));
   assert.equal(await tx.hoursEntry.count({where:{walletId,kind:"purchase"}}),1);
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
@@ -151,6 +152,24 @@ export async function runStagingV3QA(){
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:podcastWallet}})).remainingHours,18);
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:productionWallet}})).remainingHours,13);
   assert.equal(await tx.pricingTier.count(),priceCount);
+  checkpoint="custom quote to wallet and financial management";
+  const customQuote=randomUUID();
+  await tx.quotation.create({data:{id:customQuote,reference:marker+"-package",token:randomBytes(32).toString("hex"),template:"customized",client:marker,project:"QA",terms:"",lines:[{name:"Reels package",quantity:1,unitPrice:700000}],subtotal:700000,discount:0,total:700000,depositPercent:20,deposit:140000,balance:560000,status:"accepted",expiresAt:new Date("2098-11-20"),createdBy:actor.id,walletServiceKey:"reels",walletHours:35,walletValidityDays:30}});
+  const cv=quoteWalletInput.parse({quoteId:customQuote,customerPhone:phone,customerEmail:marker+"@example.invalid",paymentConfirmed:true,payment:{method:"instapay",reference:"QA"}});
+  const converted=await convertQuoteWalletInTransaction(tx,cv,actor.id);
+  assert("walletId" in converted&&converted.walletId);
+  const cw=converted.walletId;
+  assert.deepEqual(await convertQuoteWalletInTransaction(tx,cv,actor.id),converted);
+  assert.equal(await tx.walletPayment.count({where:{walletId:cw}}),1);
+  assert.equal((await tx.walletPayment.findFirstOrThrow({where:{walletId:cw}})).amountCents,700000);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:cw}})).remainingHours,35);
+  assert("ok" in await changeWalletInTransaction(tx,{id:cw,action:"freeze",reason:"QA freeze"},actor.id));
+  assert("error" in await redeemHoursInTransaction(tx,{walletId:cw,setId:sets[0].id,date:expiryFromDays(studioToday(),2),startTime:"10:00",hours:1},actor.id));
+  assert("ok" in await changeWalletInTransaction(tx,{id:cw,action:"resume",reason:"QA resume"},actor.id));
+  assert("error" in await changeWalletInTransaction(tx,{id:cw,action:"close",reason:"QA excess",refundCents:700001,payment:{method:"cash",reference:"QA"}},actor.id));
+  assert("ok" in await changeWalletInTransaction(tx,{id:cw,action:"close",reason:"QA refund",refundCents:700000,payment:{method:"cash",reference:"QA"}},actor.id));
+  assert.equal(await tx.walletPayment.count({where:{walletId:cw}}),2);
+  assert("error" in await redeemHoursInTransaction(tx,{walletId:cw,setId:sets[0].id,date:expiryFromDays(studioToday(),2),startTime:"10:00",hours:1},actor.id));
   checkpoint="monitoring database";
   const hour=new Date("2098-11-25T00:00:00Z"),operation="booking.confirm",code="unexpected";
   const key={hour,operation,code};
@@ -165,7 +184,7 @@ export async function runStagingV3QA(){
  assert.equal(await prisma.studioLead.count({where:{phone}}),0);
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);
  assert.equal(await prisma.internalHoursOffer.count({where:{name:marker}}),0);
- console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, copied-message login, phone normalization, signed wallet session, code rotation, redemption, renewal and transaction rollback.");
+ console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, copied-message login, phone normalization, signed wallet session, quote to multi-session wallet, wallet ledger and lifecycle, code rotation, redemption, renewal and transaction rollback.");
 }
 
 

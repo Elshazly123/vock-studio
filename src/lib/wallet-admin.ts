@@ -6,6 +6,9 @@ import {generateWalletCode,validCustomPackage} from "./wallet-policy";
 import {allowedProductionHours,productionPackageId,walletServiceLabel} from "./wallet-display";
 import {walletSaleInput,sellWalletInTransaction,issueWalletCodeInTransaction} from "./wallet-core";
 import {z} from "zod";
+import {quoteWalletInput,convertQuoteWalletInTransaction,walletLifecycleInput,changeWalletInTransaction} from "./wallet-operations";
+import {recordIncident} from "./incidents";
+import {revalidatePath} from "next/cache";
 async function access(sell=false){
  const u=await getCurrentUser();
  if(!u?.canBookings||(sell&&!u.canPricing&&!u.isOwner))throw Error("Forbidden");
@@ -57,7 +60,7 @@ export async function sellWallet(input:unknown):Promise<{ok?:boolean;error?:stri
  const u=await access(),v=walletSaleInput.parse(input);
  // Only a pricing manager can negotiate a custom location lot. Production packages always use the stored price.
  if(v.offer.kind==="custom"&&!u.canPricing&&!u.isOwner)throw Error("Forbidden");
- return serializable(tx=>sellWalletInTransaction(tx,v,u.id));
+ try{return await serializable(tx=>sellWalletInTransaction(tx,v,u.id))}catch(e){await recordIncident("wallet.sale",e);return {error:"تعذر تسجيل البيع؛ راجع الأرصدة قبل المحاولة"}}
 }
 export async function issueWalletCode(input:unknown){
  const u=await access(),id=recordId.parse(input),code=generateWalletCode();
@@ -65,3 +68,14 @@ export async function issueWalletCode(input:unknown){
  return {code};
 }
 
+
+export async function convertQuoteToWallet(input:unknown){
+ const u=await access();if(!u.isOwner&&!u.canQuotations)throw Error("Forbidden");
+ const p=quoteWalletInput.safeParse(input);if(!p.success)return {error:"راجع رقم العميل والبريد وطريقة الدفع"};
+ try{const r=await serializable(tx=>convertQuoteWalletInTransaction(tx,p.data,u.id));revalidatePath("/admin/quotations");return r}catch(e){await recordIncident("wallet.quote",e);return {error:"تعذر تحويل العرض، راجع الأرصدة قبل المحاولة"}}
+}
+export async function manageWallet(input:unknown){
+ const u=await access();if(!u.isOwner)throw Error("Forbidden");
+ const p=walletLifecycleInput.safeParse(input);if(!p.success)return {error:"راجع السبب والبيانات"};
+ try{return await serializable(tx=>changeWalletInTransaction(tx,p.data,u.id))}catch(e){await recordIncident("wallet.manage",e);return {error:"تعذر تعديل الباقة؛ لم يتم حفظ التعديل"}}
+}
