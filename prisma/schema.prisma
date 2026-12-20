@@ -292,6 +292,7 @@ model PublicRateLimit {
 
 model HoursWallet {
  id String @id @default(cuid())
+ serviceKey String @default("location")
  customerName String
  customerPhone String
  customerEmail String
@@ -450,9 +451,11 @@ model StudioIncident {
 // Internal-only package templates and per-wallet customer access metadata.
 model InternalHoursOffer {
  id String @id @default(cuid())
+ serviceKey String @default("location")
  name String
  hours Int
  price Float
+ validityDays Int?
  active Boolean @default(true)
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
@@ -467,3 +470,4 @@ model HoursWalletInfo {
  updatedAt DateTime @updatedAt
  wallet HoursWallet @relation(fields:[walletId], references:[id], onDelete:Restrict)
 }
+

@@ -14,10 +14,10 @@ async function session(){
 }
 export async function readWalletPortal(){
  const s=await session();if(!s)return null;
- const w=await prisma.hoursWallet.findUnique({where:{id:s.walletId},select:{customerName:true,totalHours:true,remainingHours:true,expiresAt:true,info:{select:{label:true,version:true}},
+ const w=await prisma.hoursWallet.findUnique({where:{id:s.walletId},select:{customerName:true,serviceKey:true,totalHours:true,remainingHours:true,expiresAt:true,info:{select:{label:true,version:true}},
   entries:{where:{kind:"redeem"},orderBy:{createdAt:"desc"},take:40,select:{booking:{select:{id:true,date:true,startTime:true,tierHours:true,status:true,set:{select:{name:true,nameEn:true}}}}}}}});
  if(!w||w.info?.version!==s.version)return null;
- return {name:w.customerName.split(/\s+/)[0],label:w.info.label,total:w.totalHours,remaining:w.remainingHours,expiresAt:w.expiresAt.toISOString(),
+ return {serviceKey:w.serviceKey,name:w.customerName.split(/\s+/)[0],label:w.info.label,total:w.totalHours,remaining:w.remainingHours,expiresAt:w.expiresAt.toISOString(),
   bookings:w.entries.flatMap(e=>e.booking?[{...e.booking,date:e.booking.date.toISOString().slice(0,10)}]:[])};
 }
 export async function loginWalletPortal(input:unknown){
@@ -34,3 +34,4 @@ export async function loginWalletPortal(input:unknown){
  return {ok:true};
 }
 export async function logoutWalletPortal(){(await cookies()).set(cookie,"",{...privateCookie,path:"/",maxAge:0});return {ok:true};}
+

@@ -37,7 +37,7 @@ export async function loadClientProfile(phone:unknown,page:unknown){
   prisma.studioLead.findUnique({where:{phone:p}}),
   prisma.booking.count({where:{customerPhone:p}}),
   prisma.booking.findMany({where:{customerPhone:p},orderBy:[{date:"desc"},{id:"desc"}],skip:n*25,take:25,select:{id:true,date:true,startTime:true,customerName:true,status:true,price:true,tierHours:true,category:{select:{label:true}},set:{select:{name:true}},financialEntries:{select:{kind:true,amountCents:true}}}}),
-  prisma.hoursWallet.findMany({where:{customerPhone:p},orderBy:{expiresAt:"desc"},take:30,select:{id:true,totalHours:true,remainingHours:true,expiresAt:true}}),
+  prisma.hoursWallet.findMany({where:{customerPhone:p},orderBy:{expiresAt:"desc"},take:30,select:{id:true,serviceKey:true,totalHours:true,remainingHours:true,expiresAt:true}}),
   prisma.teamMember.findMany({where:{canBookings:true},orderBy:{name:"asc"},take:100,select:{name:true}}),
   (u.isOwner||u.canQuotations)?prisma.$queryRaw<{id:string;reference:string;status:string;total:number;expiresAt:Date}[]>`SELECT q.id,q.reference,q.status,q.total,q."expiresAt" FROM public."StudioQuote" l JOIN public."Booking" b ON b.id=l.booking JOIN public."Quotation" q ON q.id=l.quote WHERE b."customerPhone"=${p} ORDER BY q."createdAt" DESC LIMIT 30`:[],
   prisma.$queryRaw<{total:number;net:number;due:number;confirmed:number;hours:number}[]>`SELECT coalesce(sum(b.price),0)::float8 total,coalesce(sum(p.net),0)::float8/100 net,coalesce(sum(greatest(0,round(b.price*100)-p.net)),0)::float8/100 due,count(*)::int confirmed,coalesce(sum(b."tierHours"),0)::int hours FROM public."Booking" b LEFT JOIN LATERAL(SELECT coalesce(sum(CASE WHEN kind='payment' THEN "amountCents" WHEN kind='refund' THEN -"amountCents" ELSE 0 END),0) net FROM public."BookingPayment" WHERE "bookingId"=b.id) p ON true WHERE b."customerPhone"=${p} AND b.status='confirmed'`
@@ -50,3 +50,4 @@ export async function loadClientProfile(phone:unknown,page:unknown){
   wallets:wallets.map(w=>({...w,expiresAt:w.expiresAt.toISOString()})),
   sessions:bookings.map(({financialEntries,date,...b})=>{const net=netCents(financialEntries);return {...b,date:date.toISOString().slice(0,10),paid:net/100,due:balanceCents(b.price,net)/100,job:jobs.find(j=>j.booking===b.id)}})};
 }
+

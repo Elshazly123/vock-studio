@@ -8,7 +8,7 @@ export const hoursRedemptionInput=z.object({walletId:recordId,setId:recordId,dat
 export async function redeemHoursInTransaction(tx:Prisma.TransactionClient,v:z.infer<typeof hoursRedemptionInput>,actorId:string){
  if(!isFutureBookingSlot(v.date,v.startTime))return {error:"اختار موعدًا مستقبليًا"};
  const wallet=await tx.hoursWallet.findUnique({where:{id:v.walletId}});
- const cat=await tx.pricingCategory.findFirst({where:{key:"location",isActive:true},select:{id:true}});
+ const cat=wallet?await tx.pricingCategory.findFirst({where:{key:wallet.serviceKey,isActive:true},select:{id:true}}):null;
  if(!wallet||!cat||!await tx.set.findFirst({where:{id:v.setId,isActive:true},select:{id:true}}))return {error:"الرصيد أو اللوكيشن غير متاح"};
  if(wallet.remainingHours<v.hours)return {error:"عدد الساعات أكبر من الرصيد المتبقي"};
  const date=dateRange(v.date).gte;
@@ -45,3 +45,4 @@ export async function restoreHours(tx:Prisma.TransactionClient,booking:{id:strin
  await tx.hoursEntry.create({data:{walletId:entry.walletId,bookingId:booking.id,kind:"restore",hours:current.tierHours,actorId}});
  return true;
 }
+

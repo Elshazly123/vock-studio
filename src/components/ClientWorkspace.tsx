@@ -42,10 +42,11 @@ export default function ClientWorkspace({locale,initialSearch="",followOnly=fals
       </details>)}
       <div className="va-action-row"><button className="va-link-button" disabled={!profilePage} onClick={()=>setProfilePage(n=>n-1)}>{t("السابق","Previous")}</button><span>{profilePage+1}</span><button className="va-link-button" disabled={(profilePage+1)*25>=profile.total} onClick={()=>setProfilePage(n=>n+1)}>{t("التالي","Next")}</button></div>
      </article>
-     <div className="va-report-grid"><article className="va-panel"><h2>{t("باقات ورصيد الساعات","Hours packages")}</h2>{profile.wallets.map(w=><div key={w.id} className="va-tool-result"><strong>{w.remainingHours} / {w.totalHours} {t("ساعة","hours")}</strong><small>{t("تنتهي","Expires")}: {w.expiresAt.slice(0,10)}</small></div>)}{!profile.wallets.length&&<p className="va-empty">{t("لا توجد باقات","No packages")}</p>}{profile.wallets.length===30&&<p className="va-muted">{t("آخر 30 باقة","Latest 30 packages")}</p>}</article>
+     <div className="va-report-grid"><article className="va-panel"><h2>{t("باقات ورصيد الساعات","Hours packages")}</h2>{profile.wallets.map(w=><div key={w.id} className="va-tool-result"><strong>{w.serviceKey==="reels"?t("ريلز","Reels"):w.serviceKey==="podcast"?t("بودكاست","Podcast"):t("لوكيشن","Location")} · {w.remainingHours} / {w.totalHours} {t("ساعة","hours")}</strong><small>{t("تنتهي","Expires")}: {w.expiresAt.slice(0,10)}</small></div>)}{!profile.wallets.length&&<p className="va-empty">{t("لا توجد باقات","No packages")}</p>}{profile.wallets.length===30&&<p className="va-muted">{t("آخر 30 باقة","Latest 30 packages")}</p>}</article>
      {profile.quotesAllowed&&<article className="va-panel"><h2>{t("عروض الأسعار المرتبطة","Linked quotations")}</h2><p className="va-muted">{t("تعرض العروض المرتبطة بحجز لهذا الرقم فقط، وليس بالاسم لتجنب الربط الخطأ.","Only quotes linked to bookings for this phone; name-only matches are excluded.")}</p>{profile.quotes.map(q=><Link key={q.id} className="va-tool-result" href={"/admin/quotations?focus="+encodeURIComponent(q.id)}><strong>{q.reference}</strong><small>{cash(q.total/100)} · {q.status}</small></Link>)}{!profile.quotes.length&&<p className="va-empty">{t("لا توجد عروض مرتبطة","No linked quotes")}</p>}</article>}</div>
     </>}
    </div>
   </div>
  </section>
 }
+

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {randomBytes,randomUUID,randomInt} from "node:crypto";
 import {prisma} from "../src/lib/prisma";
 import {verifyPreviewEnvironment} from "../src/lib/deployment";
-import {bookingConflict} from "../src/lib/booking-rules";
+import {bookingConflict,studioToday} from "../src/lib/booking-rules";
+import {expiryFromDays,productionPackageId} from "../src/lib/wallet-display";
 import {confirmBookingInTransaction,submitProofInTransaction} from "../src/lib/booking-transitions";
 import {recordPaymentInTransaction,paymentTotals} from "../src/lib/booking-finance";
 import {editBookingInTransaction,cancelBookingInTransaction} from "../src/lib/booking-management";
@@ -109,6 +110,38 @@ export async function runStagingV3QA(){
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
   assert("error" in await sellWalletInTransaction(tx,{...renewed,purchaseKey:randomUUID(),customerPhone:"011"+phone.slice(3)},actor.id));
   assert.equal(await tx.pricingTier.count(),priceCount);
+  checkpoint="production package prices and service-specific credit";
+  const reels=await tx.pricingCategory.findFirstOrThrow({where:{key:"reels",isActive:true},select:{id:true}});
+  const productionId=productionPackageId("reels",15),duration=2000;
+  // A rollback-only fixture uses the fixed service/quantity slot without persisting a price change.
+  await tx.internalHoursOffer.upsert({where:{id:productionId},create:{id:productionId,name:"QA reels",serviceKey:"reels",hours:15,price:3456.78,validityDays:duration,active:true},update:{price:3456.78,validityDays:duration,active:true}});
+  const expires=expiryFromDays(studioToday(),duration),productionWallet=randomUUID();
+  const production=walletSaleInput.parse({...sale,purchaseKey:productionWallet,expires,offer:{kind:"internal",id:productionId},expectedPrice:3456.78,expectedHours:15});
+  assert("error" in await sellWalletInTransaction(tx,{...production,expectedPrice:1},actor.id));
+  assert("error" in await sellWalletInTransaction(tx,{...production,expectedHours:20},actor.id));
+  assert("error" in await sellWalletInTransaction(tx,{...production,expires:expiryFromDays(studioToday(),duration+1)},actor.id));
+  assert("ok" in await sellWalletInTransaction(tx,production,actor.id));
+  const paidProduction=await tx.hoursWallet.findUniqueOrThrow({where:{id:productionWallet}});
+  assert.equal(paidProduction.serviceKey,"reels");assert.equal(paidProduction.totalHours,15);assert.equal(paidProduction.paidAmount,3456.78);
+  const sessionDate=expiryFromDays(studioToday(),duration-20);
+  const session=await redeemHoursInTransaction(tx,{walletId:productionWallet,setId:sets[0].id,date:sessionDate,startTime:"10:00",hours:2},actor.id);
+  assert("bookingId" in session&&session.bookingId);
+  const sessionRow=await tx.booking.findUniqueOrThrow({where:{id:session.bookingId},select:{categoryId:true,price:true,status:true}});
+  assert.equal(sessionRow.categoryId,reels.id);assert.equal(sessionRow.price,0);assert.equal(sessionRow.status,"confirmed");
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:productionWallet}})).remainingHours,13);
+  assert("error" in await sellWalletInTransaction(tx,{...production,purchaseKey:randomUUID(),renewedFromId:walletId},actor.id));
+  assert.equal(await tx.pricingTier.count(),priceCount);
+  const podcast=await tx.pricingCategory.findFirstOrThrow({where:{key:"podcast",isActive:true},select:{id:true}});
+  const podcastId=productionPackageId("podcast",20),podcastWallet=randomUUID();
+  await tx.internalHoursOffer.upsert({where:{id:podcastId},create:{id:podcastId,name:"QA podcast",serviceKey:"podcast",hours:20,price:5123.45,validityDays:duration,active:true},update:{price:5123.45,validityDays:duration,active:true}});
+  const podcastSale=walletSaleInput.parse({...production,purchaseKey:podcastWallet,offer:{kind:"internal",id:podcastId},expectedPrice:5123.45,expectedHours:20});
+  assert("ok" in await sellWalletInTransaction(tx,podcastSale,actor.id));
+  const podcastSession=await redeemHoursInTransaction(tx,{walletId:podcastWallet,setId:sets[0].id,date:expiryFromDays(studioToday(),duration-21),startTime:"10:00",hours:2},actor.id);
+  assert("bookingId" in podcastSession&&podcastSession.bookingId);
+  assert.equal((await tx.booking.findUniqueOrThrow({where:{id:podcastSession.bookingId}})).categoryId,podcast.id);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:podcastWallet}})).remainingHours,18);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:productionWallet}})).remainingHours,13);
+  assert.equal(await tx.pricingTier.count(),priceCount);
   checkpoint="monitoring database";
   const hour=new Date("2098-11-25T00:00:00Z"),operation="booking.confirm",code="unexpected";
   const key={hour,operation,code};
@@ -123,6 +156,7 @@ export async function runStagingV3QA(){
  assert.equal(await prisma.studioLead.count({where:{phone}}),0);
  assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);
  assert.equal(await prisma.internalHoursOffer.count({where:{name:marker}}),0);
- console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, wallet sale, code rotation, redemption, renewal and transaction rollback.");
+ console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, code rotation, redemption, renewal and transaction rollback.");
 }
+
 
