@@ -11,5 +11,6 @@ CREATE TABLE public."HoursWalletInfo" (
  version integer NOT NULL DEFAULT 0 CHECK(version>=0), "updatedAt" timestamp NOT NULL
 );
 GRANT SELECT,INSERT,UPDATE ON public."InternalHoursOffer",public."HoursWalletInfo" TO vock_staging_runtime;
+REVOKE DELETE ON public."InternalHoursOffer",public."HoursWalletInfo" FROM vock_staging_runtime;
 GRANT SELECT ("actorId","memberId",event,"createdAt") ON public."AccountAudit" TO vock_staging_runtime;
 COMMIT;

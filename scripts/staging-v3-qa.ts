@@ -9,6 +9,9 @@ import {editBookingInTransaction,cancelBookingInTransaction} from "../src/lib/bo
 import {calculateQuote} from "../src/lib/quotation-policy";
 import {acceptQuoteInTransaction} from "../src/lib/quotation-transitions";
 import {convertQuoteInTransaction,saveLeadInTransaction,saveJobInTransaction} from "../src/lib/studio-workflow-core";
+import {walletSaleInput,sellWalletInTransaction,issueWalletCodeInTransaction} from "../src/lib/wallet-core";
+import {generateWalletCode,walletCodeDigest} from "../src/lib/wallet-policy";
+import {redeemHoursInTransaction} from "../src/lib/hours-wallet";
 export async function runStagingV3QA(){
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2")return;
  verifyPreviewEnvironment();
@@ -79,6 +82,33 @@ export async function runStagingV3QA(){
   assert.equal(booking.price,1400);assert.equal(booking.depositAmount,280);assert.equal(booking.status,"pending_deposit");
   await convertQuoteInTransaction(tx,conversion,actor.id);assert.equal(await tx.studioQuote.count({where:{quote:id}}),1);
   assert.equal(await bookingConflict(tx,sets[1].id,conversion.date,conversion.start,2),null);
+  checkpoint="private hours packages and wallet portal";
+  const priceCount=await tx.pricingTier.count();
+  const offer=await tx.internalHoursOffer.create({data:{name:marker,hours:17,price:2345.67},select:{id:true}});
+  const walletId=randomUUID(),renewId=randomUUID();
+  const sale=walletSaleInput.parse({customerName:marker,customerPhone:phone,customerEmail:marker+"@example.invalid",expires:"2098-11-30",paymentConfirmed:true,purchaseKey:walletId,offer:{kind:"internal",id:offer.id}});
+  assert("ok" in await sellWalletInTransaction(tx,sale,actor.id));assert("ok" in await sellWalletInTransaction(tx,sale,actor.id));
+  assert.equal(await tx.hoursEntry.count({where:{walletId,kind:"purchase"}}),1);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
+  const codeA=generateWalletCode(),codeB=generateWalletCode();
+  await issueWalletCodeInTransaction(tx,walletId,codeA,actor.id);
+  assert.equal((await tx.hoursWalletInfo.findUniqueOrThrow({where:{codeHash:walletCodeDigest(codeA)}})).version,1);
+  await issueWalletCodeInTransaction(tx,walletId,codeB,actor.id);
+  assert.equal(await tx.hoursWalletInfo.findUnique({where:{codeHash:walletCodeDigest(codeA)}}),null);
+  assert.equal((await tx.hoursWalletInfo.findUniqueOrThrow({where:{codeHash:walletCodeDigest(codeB)}})).version,2);
+  const walletBooking=await redeemHoursInTransaction(tx,{walletId,setId:sets[0].id,date:"2098-11-24",startTime:"10:00",hours:3},actor.id);
+  assert("bookingId" in walletBooking && walletBooking.bookingId);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,14);
+  assert(await bookingConflict(tx,sets[1].id,"2098-11-24","13:00",1));
+  assert("error" in await redeemHoursInTransaction(tx,{walletId,setId:sets[1].id,date:"2098-11-24",startTime:"13:00",hours:1},actor.id));
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,14);
+  assert("ok" in await cancelBookingInTransaction(tx,{id:walletBooking.bookingId,version:await version(walletBooking.bookingId),reason:"QA wallet restoration",mode:"auto"},actor));
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
+  const renewed=walletSaleInput.parse({...sale,purchaseKey:renewId,renewedFromId:walletId,offer:{kind:"custom",name:"QA custom",hours:5,price:999.99}});
+  assert("ok" in await sellWalletInTransaction(tx,renewed,actor.id));assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:renewId}})).remainingHours,5);
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
+  assert("error" in await sellWalletInTransaction(tx,{...renewed,purchaseKey:randomUUID(),customerPhone:"011"+phone.slice(3)},actor.id));
+  assert.equal(await tx.pricingTier.count(),priceCount);
   checkpoint="monitoring database";
   const hour=new Date("2098-11-25T00:00:00Z"),operation="booking.confirm",code="unexpected";
   const key={hour,operation,code};
@@ -91,5 +121,8 @@ export async function runStagingV3QA(){
  assert.equal(await prisma.booking.count({where:{customerName:marker}}),0);
  assert.equal(await prisma.quotation.count({where:{reference:marker}}),0);
  assert.equal(await prisma.studioLead.count({where:{phone}}),0);
- console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, transaction rollback.");
+ assert.equal(await prisma.hoursWallet.count({where:{customerName:marker}}),0);
+ assert.equal(await prisma.internalHoursOffer.count({where:{name:marker}}),0);
+ console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, wallet sale, code rotation, redemption, renewal and transaction rollback.");
 }
+
