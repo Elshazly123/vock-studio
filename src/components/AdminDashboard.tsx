@@ -181,7 +181,7 @@ export default function AdminDashboard({
       {tab==="health"&&user.isOwner&&<StudioHealth/>}
       {tab==="agenda"&&user.canBookings&&<StudioAgenda ar={ar}/>}
       {["jobs","links","stories"].includes(tab)&&<StudioBoard key={tab+"-"+task} mode={tab} initialDue={task==="due"}/>}
-      {tab==="hours"&&user.canBookings&&<HoursWalletPanel key={"hours-"+task} initialExpiring={task==="expiry"} sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canManage={user.canPricing||user.isOwner} canQuotes={user.canQuotations||user.isOwner}/>}
+      {tab==="hours"&&user.canBookings&&<HoursWalletPanel key={"hours-"+task} initialExpiring={task==="expiry"} sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canManage={user.canPricing||user.isOwner} isOwner={user.isOwner} canQuotes={user.canQuotations||user.isOwner}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
       {tab === "sets" && <SetsTab sets={initialSets} />}
