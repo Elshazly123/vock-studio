@@ -31,7 +31,7 @@ export async function verifyPassword(plain: string, hash: string): Promise<boole
   return bcrypt.compare(plain, hash);
 }
 
-type Purpose = "admin" | "booking" | "booking-recovery";
+type Purpose = "admin" | "booking" | "booking-recovery" | "wallet";
 
 export function assertSigningSecret() {
   const secret = process.env.SESSION_SECRET;
@@ -74,8 +74,11 @@ export function verifyAdminAccess(token?: string) {
   return readAccess("admin", token);
 }
 
+export function verifyWalletAccess(token?: string) { return readAccess("wallet",token); }
+
 export const privateCookie = {
   httpOnly: true,
   sameSite: "lax",
   secure: process.env.NODE_ENV === "production",
 } as const;
+

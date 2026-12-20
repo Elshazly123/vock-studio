@@ -8,6 +8,7 @@ import {searchAdmin,loadOperationsNotifications} from "@/lib/admin-operations";
 type Search=Awaited<ReturnType<typeof searchAdmin>>;
 type Notifications=Awaited<ReturnType<typeof loadOperationsNotifications>>;
 const tasks=[
+ {key:"walletExpiry",ar:"باقات ساعات تنتهي خلال 7 أيام",en:"Hours balances expiring in 7 days",href:"/admin?section=hours&task=expiry"},
  {key:"review",ar:"مراجعة تحويلات العربون",en:"Review deposit transfers",href:"/admin?section=bookings&task=review"},
  {key:"deposit",ar:"طلبات حديثة تنتظر العربون",en:"Recent requests awaiting deposit",href:"/admin?section=bookings&task=deposit"},
  {key:"follow",ar:"متابعات عملاء مستحقة",en:"Client follow-ups due",href:"/admin?section=crm&task=follow"},
@@ -55,3 +56,4 @@ export default function AdminTools({user,locale}:{user:SessionPayload;locale:Loc
   </dialog>
  </>
 }
+

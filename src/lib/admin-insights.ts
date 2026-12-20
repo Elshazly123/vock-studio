@@ -13,6 +13,7 @@ export function netCents(entries:{kind:string;amountCents:number}[]){
 export function balanceCents(price:number,net:number){return Math.max(0,Math.round(price*100)-net)}
 export function eventName(event:string,ar:boolean){
  const names:Record<string,[string,string]>={
+ "wallet.offer_created":["إضافة باقة داخلية","Created internal hours offer"],"wallet.offer_updated":["تحديث إتاحة باقة داخلية","Updated internal hours offer"],"wallet.sold":["بيع رصيد ساعات","Sold hours wallet"],"wallet.renewed":["تجديد رصيد ساعات","Renewed hours wallet"],"wallet.code_issued":["إصدار كود رصيد","Issued wallet code"],
  "booking.confirmed":["تأكيد حجز","Confirmed booking"],"booking.created_manual":["إنشاء حجز يدوي","Created manual booking"],
  "booking.rescheduled":["تعديل موعد","Rescheduled booking"],"booking.cancelled":["إلغاء حجز","Cancelled booking"],
  "booking.hours_redeemed":["حجز من رصيد الساعات","Redeemed hours"],"booking.from_quote":["تحويل عرض لحجز","Converted quote"],
@@ -25,3 +26,4 @@ export function eventName(event:string,ar:boolean){
  };
  return names[event]?.[ar?0:1]??event;
 }
+

@@ -181,7 +181,7 @@ export default function AdminDashboard({
       {tab==="health"&&user.isOwner&&<StudioHealth/>}
       {tab==="agenda"&&user.canBookings&&<StudioAgenda ar={ar}/>}
       {["jobs","links","stories"].includes(tab)&&<StudioBoard key={tab+"-"+task} mode={tab} initialDue={task==="due"}/>}
-      {tab==="hours"&&user.canBookings&&<HoursWalletPanel sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
+      {tab==="hours"&&user.canBookings&&<HoursWalletPanel key={"hours-"+task} initialExpiring={task==="expiry"} sets={initialSets} tiers={initialCategories.find(c=>c.key==="location")?.tiers.filter(t=>t.hours>=20)??[]} canSell={user.canPricing}/>}
       {tab === "availability" && <AvailabilityTab blockedSlots={initialBlockedSlots} sets={initialSets} />}
       {tab === "waitlist" && <WaitlistTab sets={initialSets} />}
       {tab === "sets" && <SetsTab sets={initialSets} />}
@@ -1437,3 +1437,4 @@ function ManualBookingForm({
     </div>
   );
 }
+

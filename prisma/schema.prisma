@@ -302,6 +302,7 @@ model HoursWallet {
  createdAt DateTime @default(now())
  createdBy String
  entries HoursEntry[]
+ info HoursWalletInfo?
  @@index([customerPhone])
  @@index([expiresAt])
 }
@@ -443,4 +444,26 @@ model StudioIncident {
   lastSeen DateTime @default(now())
   @@id([hour,operation,code])
   @@index([lastSeen])
+}
+
+
+// Internal-only package templates and per-wallet customer access metadata.
+model InternalHoursOffer {
+ id String @id @default(cuid())
+ name String
+ hours Int
+ price Float
+ active Boolean @default(true)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+
+model HoursWalletInfo {
+ walletId String @id
+ label String
+ renewedFromId String?
+ codeHash String? @unique
+ version Int @default(0)
+ updatedAt DateTime @updatedAt
+ wallet HoursWallet @relation(fields:[walletId], references:[id], onDelete:Restrict)
 }

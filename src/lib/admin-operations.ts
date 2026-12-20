@@ -14,6 +14,7 @@ export async function loadOperationsNotifications(){
  // Each query is a bounded aggregate; nothing is stored or polled.
  const work:Promise<void>[]=[];
  if(u.canBookings){
+  work.push((async()=>{result.walletExpiry=await prisma.hoursWallet.count({where:{remainingHours:{gt:0},expiresAt:{gt:now,lte:new Date(now.getTime()+7*86400000)}}})})());
   work.push((async()=>{const [review,deposit,follow,edits,unpaid]=await Promise.all([
    prisma.booking.count({where:{status:"pending_verification"}}),
    prisma.booking.count({where:{status:"pending_deposit",createdAt:{gte:new Date(now.getTime()-2*3600000)}}}),
@@ -123,3 +124,4 @@ export async function loadOutstandingBookings(){
   ) SELECT *,count(*) OVER()::int all_count,sum(due) OVER()::float8 all_due FROM outstanding ORDER BY date DESC,id DESC LIMIT 50`;
  return {count:rows[0]?.all_count??0,total:rows[0]?.all_due??0,rows:rows.map(({all_count,all_due,...r})=>r)};
 }
+

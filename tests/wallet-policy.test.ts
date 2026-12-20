@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {generateWalletCode,normalizeWalletCode,walletCodeDigest,validCustomPackage,walletState} from "../src/lib/wallet-policy";
+test("wallet code is random and normalized, not a wallet identifier",()=>{
+ const a=generateWalletCode(),b=generateWalletCode();assert.notEqual(a,b);assert.equal(normalizeWalletCode(a.toLowerCase()),a);assert.equal(normalizeWalletCode("1234"),null);assert.equal(walletCodeDigest(a).length,64);assert.notEqual(walletCodeDigest(a),walletCodeDigest(b));
+});
+test("internal custom package validation",()=>{assert.equal(validCustomPackage(15,2500),true);for(const [h,p] of [[0,10],[1,0],[1001,200],[1,1.001],[2,Infinity],[2.5,200]])assert.equal(validCustomPackage(h,p),false);});
+test("wallet expiry follows actual time and excludes exhausted wallets",()=>{const now=new Date("2026-12-20T00:00:00Z");assert.equal(walletState(1,now,now),"expired");assert.equal(walletState(0,new Date("2027-01-01"),now),"empty");assert.equal(walletState(3,new Date("2026-12-25"),now),"expiring");assert.equal(walletState(3,new Date("2027-01-01"),now),"active");});
