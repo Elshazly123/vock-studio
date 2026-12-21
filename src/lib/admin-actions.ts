@@ -23,6 +23,7 @@ import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { PUBLIC_CATALOG_TAG, PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG, PUBLIC_HOME_PRICING_TAG } from "./public-cache-policy";
 import {bookingArchiveInput,setBookingArchiveInTransaction} from "./booking-archive";
+import {readBookingStatistics} from "./booking-statistics";
 import {queryBookingPage} from "./booking-list";
 import {paymentInput,recordPaymentInTransaction,paymentTotals} from "./booking-finance";
 import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBookingInTransaction} from "./booking-management";
@@ -385,22 +386,9 @@ export async function removeWaitlistEntry(id: string) {
 // ---------- إحصائيات ----------
 
 export async function getStats() {
-  await requirePermission("canBookings");
-
-  // Aggregate in PostgreSQL, never pull receipt images or customer details for statistics.
-  const where={status:"confirmed"};
-  const [totals,sets,categories,walletSales,discounts]=await Promise.all([
-    prisma.booking.aggregate({where,_sum:{price:true},_count:{_all:true}}),
-    prisma.booking.groupBy({by:["setId"],where,_count:{setId:true},orderBy:{_count:{setId:"desc"}},take:1}),
-    prisma.booking.groupBy({by:["categoryId"],where,_count:{categoryId:true},orderBy:{_count:{categoryId:"desc"}},take:1}),
-    prisma.hoursWallet.aggregate({_sum:{paidAmount:true}}),
-    prisma.booking.aggregate({where,_sum:{discountAmount:true}})
-  ]);
-  const [set,category]=await Promise.all([
-    sets[0]?prisma.set.findUnique({where:{id:sets[0].setId},select:{name:true}}):null,
-    categories[0]?prisma.pricingCategory.findUnique({where:{id:categories[0].categoryId},select:{label:true}}):null
-  ]);
-  return {totalRevenue:totals._sum.price??0,walletSales:walletSales._sum.paidAmount??0,confirmedDiscounts:discounts._sum.discountAmount??0,totalBookings:totals._count._all,topSetName:set?.name??"—",topSetCount:sets[0]?._count.setId??0,topCategoryName:category?.label??"—",topCategoryCount:categories[0]?._count.categoryId??0};
+  const user=await requirePermission("canBookings");
+  try{return await prisma.$transaction(tx=>readBookingStatistics(tx,user.isOwner),{isolationLevel:"RepeatableRead",timeout:12000});}
+  catch(e){await recordIncident("admin.overview",e);throw Error("Statistics unavailable");}
 }
 
 // ---------- بوستات انستجرام مختارة ----------

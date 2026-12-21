@@ -9,7 +9,7 @@ import {StudioBoard} from "./StudioBoard";
 import StudioAgenda from "./StudioAgenda";
 
 import { memberError, passwordHint } from "../lib/team-validation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import DepositPolicyPanel from "./DepositPolicyPanel";
 import BookingManagementPanel,{CancellationPolicyPanel} from "./BookingManagementPanel";
@@ -220,33 +220,46 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
   const [showManualForm, setShowManualForm] = useState(!!options.manual);
   const [manageId,setManageId]=useState<string|null>(options.bookingId??null);
   const [archiving,setArchiving]=useState<string|null>(null);
+  const [statsRevision,setStatsRevision]=useState(0);
+  const requestSequence=useRef(0);
   const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
   async function load(p=page,q=query,st=status){
-    setLoading(true);
-    try{const r=await loadBookingPage(p,q,st);setBookings(r.rows);setTotal(r.total);setPage(r.page);setQuery(q);setStatus(st);}
-    catch{window.alert("تعذر تحميل الحجوزات");}finally{setLoading(false);}
+    const seq=++requestSequence.current;setLoading(true);
+    try{
+      let r=await loadBookingPage(p,q,st);
+      const last=Math.max(1,Math.ceil(r.total/r.pageSize));
+      if(p>last&&seq===requestSequence.current)r=await loadBookingPage(last,q,st);
+      if(seq===requestSequence.current){setBookings(r.rows);setTotal(r.total);setPage(r.page);setQuery(q);setStatus(st);}
+    }catch{if(seq===requestSequence.current)window.alert("تعذر تحميل الحجوزات");}
+    finally{if(seq===requestSequence.current)setLoading(false);}
   }
-
-  useEffect(()=>{if(options.bookingId){setSearch(options.bookingId);void load(1,options.bookingId,"");setManageId(options.bookingId)}else if(options.status){void load(1,"",options.status)}},[options.status,options.bookingId]);
+  // Always refresh on entry, including after sales made in the wallet or quotation sections.
+  useEffect(()=>{
+    if(options.bookingId){setSearch(options.bookingId);void load(1,options.bookingId,"");setManageId(options.bookingId)}
+    else {setSearch("");void load(1,"",options.status??"")}
+    return()=>{requestSequence.current++};
+  },[options.status,options.bookingId]);
   useEffect(()=>{if(options.manual)setShowManualForm(true)},[options.manual]);
-
-  async function confirm(id: string) {
-    try { const result = await confirmBooking(id);
-      if (result.error) window.alert(result.error);
-      await load();router.refresh();
-    } catch {window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
+  function refreshAfterChange(p=page,q=query,st=status){
+    setStatsRevision(v=>v+1);void load(p,q,st);router.refresh();
   }
 
-  async function handleDelete(id: string, customerName: string) {
-    if (!window.confirm(`إلغاء حجز "${customerName}" وتحرير الموعد؟ السجل هيفضل محفوظ. راجع أي مبالغ مدفوعة قبل الإلغاء.`)) return;
-    try {const res=await deleteBooking(id);if(res.error)window.alert(res.error);await load();router.refresh();}catch{window.alert("تعذر إلغاء الحجز.");}
+  async function confirm(id:string){
+    try{const result=await confirmBooking(id);if(result.error){window.alert(result.error);return;}refreshAfterChange();}
+    catch{window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
+  }
+
+  async function handleDelete(id:string,customerName:string){
+    if(!window.confirm(`إلغاء حجز "${customerName}" وتحرير الموعد؟ السجل هيفضل محفوظ. راجع أي مبالغ مدفوعة قبل الإلغاء.`))return;
+    try{const res=await deleteBooking(id);if(res.error){window.alert(res.error);return;}refreshAfterChange();}
+    catch{window.alert("تعذر إلغاء الحجز.");}
   }
 
   async function changeArchive(id:string,archive:boolean){
     if(archiving||loading)return;
     if(!window.confirm(archive?"مسح الحجز الملغي من القائمة ونقله للأرشيف؟ هيفضل سجل المدفوعات والساعات محفوظ، وتقدر تستعيد ظهوره.":"استعادة ظهور الحجز الملغي في القائمة؟ الحجز هيفضل ملغي والميعاد متاح."))return;
     setArchiving(id);
-    try{const res=await setCancelledBookingArchive({id,archive});if("error" in res){window.alert(res.error);return;}if(manageId===id)setManageId(null);await load(bookings.length===1&&page>1?page-1:page);router.refresh();}
+    try{const res=await setCancelledBookingArchive({id,archive});if("error" in res){window.alert(res.error);return;}if(manageId===id)setManageId(null);refreshAfterChange(bookings.length===1&&page>1?page-1:page);}
     catch{window.alert("تعذر تحديث الأرشيف.");}finally{setArchiving(null);}
   }
   async function copyRecovery(id: string) {
@@ -293,7 +306,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-black tracking-tight text-2xl text-neutral-50">الحجوزات ({total})</h1>
+        <h1 className="font-black tracking-tight text-2xl text-neutral-50">{status==="archived"?"أرشيف الحجوزات الملغية":status==="cancelled"?"الحجوزات الملغية":status==="confirmed"?"الحجوزات المؤكدة":status?"طلبات غير مؤكدة":"الحجوزات والطلبات القائمة"} ({total})</h1>
         <div className="flex gap-2">
           <button onClick={() => setShowManualForm((v) => !v)} className="rounded-sm border border-orange-500 px-3 py-1.5 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
             {showManualForm ? "إلغاء" : "+ حجز يدوي"}
@@ -310,18 +323,18 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
           categories={categories}
           onDone={() => {
             setShowManualForm(false);
-            void load(1);router.refresh();
+            setSearch("");refreshAfterChange(1,"","");
           }}
         />
       )}
-      <StatsSummary />
-      <form className="mt-5 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void load(1,search,status);}}><input className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث بالاسم أو الموبايل"/><select className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={status} onChange={e=>{void load(1,search,e.target.value);}} disabled={loading}><option value="">كل الحالات</option><option value="confirmed">مؤكد</option><option value="pending_deposit">انتظار العربون</option><option value="pending_verification">انتظار المراجعة</option><option value="cancelled">ملغي</option><option value="archived">أرشيف الملغية</option></select><button className="btn-secondary" disabled={loading}>بحث</button><a href="/admin/bookings/export" className="btn-secondary">تصدير السجل الكامل (بما فيه الأرشيف)</a></form>
+      <StatsSummary key={statsRevision} revision={statsRevision}/>
+      <form className="mt-5 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void load(1,search,status);}}><input className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث بالاسم أو الموبايل"/><select className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={status} onChange={e=>{void load(1,search,e.target.value);}} disabled={loading}><option value="">الحجوزات والطلبات القائمة</option><option value="confirmed">مؤكد</option><option value="pending_deposit">انتظار العربون</option><option value="pending_verification">انتظار المراجعة</option><option value="cancelled">ملغي</option><option value="archived">أرشيف الملغية</option></select><button className="btn-secondary" disabled={loading}>بحث</button><a href="/admin/bookings/export" className="btn-secondary">تصدير السجل الكامل (بما فيه الأرشيف)</a></form>
       {stalePending.length > 0 && (
         <div className="mt-4 rounded-sm border border-orange-500/50 bg-orange-500/10 p-3 text-sm text-orange-300">
           ⚠️ فيه {stalePending.length} حجز مستني مراجعتك من أكتر من ساعتين. راجعهم بأسرع وقت.
         </div>
       )}
-      <p className="mt-5 text-xs text-neutral-500">{status==="archived"?"الأرشيف: الحجوزات هنا ما زالت ملغية. إعادتها للقائمة لا تعيد تأكيدها أو تقفل الميعاد.":"راجع صورة إثبات التحويل ثم اضغط تأكيد. الحجوزات المؤرشفة لا تظهر في القائمة العادية."}</p>
+      <p className="mt-5 text-xs text-neutral-500">{status==="archived"?"الأرشيف: الحجوزات هنا ما زالت ملغية. إعادتها للقائمة لا تعيد تأكيدها أو تقفل الميعاد.":"راجع صورة إثبات التحويل ثم اضغط تأكيد. الحجوزات الملغية والمؤرشفة لا تظهر في القائمة العادية؛ استخدم الفلتر لمراجعتها."}</p>
       <div className="mt-6 overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
@@ -351,7 +364,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                   <td className="py-2 pr-2 text-neutral-400">{b.set.name}</td>
                   <td className="py-2 pr-2 text-neutral-400">{b.category.label} · {b.tierHours}س</td>
                   <td className="py-2 pr-2 font-mono text-xs text-neutral-400">{b.date.slice(0, 10)} — {b.startTime}</td>
-                  <td className="py-2 pr-2">{formatEGP(b.depositAmount)}</td>
+                  <td className="py-2 pr-2">{b.status==="cancelled"?<span title="العربون المطلوب سابقًا؛ لا يعتبر مبلغًا مستحقًا" className="text-neutral-500">—</span>:formatEGP(b.depositAmount)}</td>
                   <td className="py-2 pr-2">
                     {b.paymentProofUrl ? (
                       <button type="button" onClick={() => setLightbox(b.paymentProofUrl)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-orange-400 hover:border-orange-500">
@@ -397,7 +410,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
       </div>
 
       <div className="mt-4 flex justify-between items-center text-sm"><button className="btn-secondary" disabled={loading||page<=1} onClick={()=>void load(page-1)}>السابق</button><span>{page} / {Math.max(1,Math.ceil(total/50))}</span><button className="btn-secondary" disabled={loading||page*50>=total} onClick={()=>void load(page+1)}>التالي</button></div>
-      {manageId&&<BookingManagementPanel key={manageId} id={manageId} sets={sets} onClose={()=>setManageId(null)} onSaved={()=>{void load();router.refresh();}}/>}
+      {manageId&&<BookingManagementPanel key={manageId} id={manageId} sets={sets} onClose={()=>setManageId(null)} onSaved={()=>refreshAfterChange()}/>}
       {lightbox && (
         <div
           onClick={() => setLightbox(null)}
@@ -1131,46 +1144,33 @@ function SettingsTab({ settings,locale }: { settings: SettingsRow;locale:Locale 
   );
 }
 
-function StatsSummary() {
-  const [stats, setStats] = useState<{
-    totalRevenue: number;
-    walletSales:number;
-    confirmedDiscounts:number;
-    totalBookings: number;
-    topSetName: string;
-    topSetCount: number;
-    topCategoryName: string;
-    topCategoryCount: number;
-  } | null>(null);
-
-  useEffect(() => {
-    let live=true;getStats().then(r=>{if(live)setStats(r)}).catch(()=>{});return()=>{live=false};
-  }, []);
-
-  if (!stats) return null;
-
-  return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-4">
-      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">قيمة الحجوزات المؤكدة (ليست التحصيل)</p>
-        <p className="mt-1 font-black text-lg text-orange-500">{formatEGP(stats.totalRevenue)}</p>
-      </div>
-      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3"><p className="text-xs text-neutral-500">مبيعات رصيد الساعات المسجلة</p><p className="mt-1 font-black text-lg text-orange-500">{formatEGP(stats.walletSales)}</p></div>
-      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3"><p className="text-xs text-neutral-500">خصومات الحجوزات المؤكدة</p><p className="mt-1 font-black text-lg">{formatEGP(stats.confirmedDiscounts)}</p></div>
-      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">عدد الحجوزات المؤكدة</p>
-        <p className="mt-1 font-black text-lg text-neutral-50">{stats.totalBookings}</p>
-      </div>
-      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">أكتر سيت مطلوب</p>
-        <p className="mt-1 text-sm text-neutral-200">{stats.topSetName} ({stats.topSetCount})</p>
-      </div>
-      <div className="rounded-sm border border-neutral-800 bg-neutral-900 p-3">
-        <p className="font-mono text-[11px] text-neutral-500">أكتر فئة مطلوبة</p>
-        <p className="mt-1 text-sm text-neutral-200">{stats.topCategoryName} ({stats.topCategoryCount})</p>
-      </div>
-    </div>
-  );
+function StatsSummary({revision}:{revision:number}){
+ const [stats,setStats]=useState<Awaited<ReturnType<typeof getStats>>|null>(null);
+ const [error,setError]=useState(false),[retry,setRetry]=useState(0);
+ useEffect(()=>{
+  let live=true;setStats(null);setError(false);
+  getStats().then(r=>{if(live)setStats(r)}).catch(()=>{if(live)setError(true)});
+  return()=>{live=false};
+ },[revision,retry]);
+ const tile=(label:string,value:string|number,accent=false)=><div key={label} className="va-metric"><p>{label}</p><strong className={accent?"text-orange-400":""}>{value}</strong></div>;
+ return <section className="va-panel mt-4 space-y-3" aria-busy={!stats&&!error}>
+  <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">إحصائيات الحجوزات الفعلية</h2><p className="va-muted">كل الفترات · الملغية والمؤرشفة خارج الإيراد المتوقع. مبيعات الباقات في قسم رصيد الساعات.</p></div><button type="button" className="va-link-button" onClick={()=>setRetry(n=>n+1)}>تحديث</button></div>
+  {error?<p role="alert" className="text-red-300">تعذر تحديث الأرقام؛ اضغط تحديث. لا يتم عرض أرقام قديمة.</p>:!stats?<p role="status" className="va-muted">جاري تحديث الإحصائيات…</p>:<>
+   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    {tile("الحجوزات المؤكدة",stats.confirmedCount)}
+    {tile("قيمة المؤكدة (ليست التحصيل)",formatEGP(stats.confirmedValue),true)}
+    {tile("خصومات المؤكدة",formatEGP(stats.confirmedDiscounts))}
+    {tile("طلبات غير مؤكدة",stats.pendingDeposit+stats.pendingVerification)}
+   </div>
+   <p className="va-muted">انتظار العربون: {stats.pendingDeposit} · انتظار المراجعة: {stats.pendingVerification} · ملغية: {stats.cancelledCount} · بالأرشيف: {stats.archivedCount}</p>
+   {stats.confirmedCount>0&&<p className="va-muted">الأكثر حجزًا: {stats.topSetName} ({stats.topSetCount}) · {stats.topCategoryName} ({stats.topCategoryCount})</p>}
+   {stats.cash&&<div className="border-t border-neutral-800 pt-3 space-y-2"><h3 className="font-semibold">التحصيل الفعلي للحجوزات المؤكدة</h3><div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+    {tile("المقبوض المسجل",formatEGP(stats.cash.confirmedReceived))}
+    {tile("المردود المسجل",formatEGP(stats.cash.confirmedRefunded))}
+    {tile("صافي التحصيل",formatEGP(stats.cash.confirmedNet),true)}
+   </div><details className="text-sm"><summary className="cursor-pointer text-neutral-400">سجل تحصيل الطلبات والملغية (منفصل عن المؤكدة)</summary><p className="mt-2">صافي الطلبات غير المؤكدة: {formatEGP(stats.cash.pendingNet)} · صافي المبالغ المسجلة للملغية والمؤرشفة: {formatEGP(stats.cash.cancelledNet)}</p><p>صافي كل الحركات النقدية للحجوزات: {formatEGP(stats.cash.allNet)}</p><p className="va-muted">الإلغاء يزيل قيمة الجلسة من الحجوزات الفعلية؛ أي مبلغ مقبوض بالفعل يظل في الحساب حتى تسجيل رد فعلي. لا تشمل الأرقام مبيعات الباقات.</p></details></div>}
+  </>}
+ </section>
 }
 
 type CouponRow = {
