@@ -172,12 +172,12 @@ export async function runStagingV3QA(){
   assert.equal(await tx.booking.count(),reelBookingsBefore);
   assert.equal(await tx.hoursWallet.count(),reelWalletsBefore);
   assert("error" in await resolveReelPackageBooking(tx,selection));
-  const session=await tx.booking.create({data:{...base,...resolved.snapshot,categoryId:reelsCategory.id,setId:sets[0].id,tierHours:2,date:new Date("2098-11-29"),startTime:"10:00",price:resolved.price,depositAmount:246.92,status:"confirmed"}});
+  const reelSession=await tx.booking.create({data:{...base,...resolved.snapshot,categoryId:reelsCategory.id,setId:sets[0].id,tierHours:2,date:new Date("2098-11-29"),startTime:"10:00",price:resolved.price,depositAmount:246.92,status:"confirmed"}});
   assert(await bookingConflict(tx,sets[1].id,"2098-11-29","12:00",1));
-  assert("ok" in await editBookingInTransaction(tx,{id:session.id,version:await version(session.id),setId:sets[1].id,date:"2098-11-30",startTime:"10:00",hours:3,reason:"QA package session duration",override:false},actor));
-  const saved=await tx.booking.findUniqueOrThrow({where:{id:session.id}});
+  assert("ok" in await editBookingInTransaction(tx,{id:reelSession.id,version:await version(reelSession.id),setId:sets[1].id,date:"2098-11-30",startTime:"10:00",hours:3,reason:"QA package session duration",override:false},actor));
+  const saved=await tx.booking.findUniqueOrThrow({where:{id:reelSession.id}});
   assert.equal(saved.reelCount,5);assert.equal(saved.price,1234.56);assert.equal(saved.tierHours,3);
-  assert("ok" in await cancelBookingInTransaction(tx,{id:session.id,version:await version(session.id),reason:"QA release reel session",mode:"auto"},actor));
+  assert("ok" in await cancelBookingInTransaction(tx,{id:reelSession.id,version:await version(reelSession.id),reason:"QA release reel session",mode:"auto"},actor));
   assert.equal(await tx.hoursWallet.count(),reelWalletsBefore);
   console.log("REEL SINGLE SESSION QA: PASS — fixed package snapshot, price and duration validation, capacity, price kept on reschedule, no hour credits.");
   console.log("CONTACT PACKAGE CATALOG QA: PASS — per-service active-only offers, reels per single session, edit and hide, no credit or booking created.");
