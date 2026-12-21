@@ -1,5 +1,6 @@
 "use client";
 import StudioHealth from "./StudioHealth";
+import {listReelCountOffers} from "@/lib/reel-count-admin";
 import AdminShell from "./AdminShell";
 import AdminOverview from "./AdminOverview";
 import {ExecutiveReport,AdminActivity} from "./AdminExecutive";
@@ -72,6 +73,8 @@ type BookingRow = {
   set: { name: string };
   category: { label: string };
   tierHours: number;
+  reelCount?:number|null;
+  reelPackageName?:string|null;
   paymentProofUrl: string | null;
   createdAt: string;
 };
@@ -285,7 +288,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
         b.customerName,
         b.customerPhone,
         b.set.name,
-        b.category.label,
+        b.category.label+(b.reelCount?" · "+b.reelCount+" ريلز":""),
         `${b.tierHours} ${hoursLabel(b.tierHours)}`,
         b.date.slice(0, 10),
         b.startTime,
@@ -362,7 +365,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                     <div dir="ltr" className="font-mono text-[11px] text-neutral-500">{b.customerPhone}</div>
                   </td>
                   <td className="py-2 pr-2 text-neutral-400">{b.set.name}</td>
-                  <td className="py-2 pr-2 text-neutral-400">{b.category.label} · {b.tierHours}س</td>
+                  <td className="py-2 pr-2 text-neutral-400">{b.category.label} · {b.reelCount?b.reelCount+" ريلز · ":""}{b.tierHours}س</td>
                   <td className="py-2 pr-2 font-mono text-xs text-neutral-400">{b.date.slice(0, 10)} — {b.startTime}</td>
                   <td className="py-2 pr-2">{b.status==="cancelled"?<span title="العربون المطلوب سابقًا؛ لا يعتبر مبلغًا مستحقًا" className="text-neutral-500">—</span>:formatEGP(b.depositAmount)}</td>
                   <td className="py-2 pr-2">
@@ -386,7 +389,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                         <a
                           href={toWhatsappLink(
                             b.customerPhone,
-                            `أهلاً ${b.customerName} 👋\nحجزك في VOCK اتأكد ✅\n\nالسيت: ${b.set.name}\nالباقة: ${b.category.label} · ${b.tierHours} ${hoursLabel(b.tierHours)}\nالميعاد: ${b.date.slice(0, 10)} — ${b.startTime}\n\nمستنينك، لو محتاج أي حاجة كلمنا هنا.`
+                            `أهلاً ${b.customerName} 👋\nحجزك في VOCK اتأكد ✅\n\nالسيت: ${b.set.name}\nالباقة: ${b.category.label} · ${b.reelCount?b.reelCount+" ريلز · ":""}${b.tierHours} ${hoursLabel(b.tierHours)}\nالميعاد: ${b.date.slice(0, 10)} — ${b.startTime}\n\nمستنينك، لو محتاج أي حاجة كلمنا هنا.`
                           )}
                           target="_blank"
                           rel="noreferrer"
@@ -1373,6 +1376,9 @@ function ManualBookingForm({
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const activeCategory = categories.find((c) => c.id === categoryId);
   const [tierHours, setTierHours] = useState(activeCategory?.tiers[0]?.hours ?? 1);
+  const [reelOffers,setReelOffers]=useState<Awaited<ReturnType<typeof listReelCountOffers>>>([]),[reelId,setReelId]=useState(""),[reelLoadError,setReelLoadError]=useState(false);
+  const reel=activeCategory?.key==="reels"?reelOffers.find(o=>o.id===reelId&&o.active):undefined;
+  useEffect(()=>{let live=true;listReelCountOffers().then(r=>{if(live)setReelOffers(r.filter(o=>o.active))}).catch(()=>{if(live)setReelLoadError(true)});return()=>{live=false}},[]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -1394,6 +1400,7 @@ function ManualBookingForm({
         setId,
         categoryId,
         tierHours,
+        ...(reel?{reelPackage:{id:reel.id,expectedPrice:reel.price,expectedCount:reel.reelCount}}:{}),
         customerName,
         customerPhone,
         customerEmail,
@@ -1420,7 +1427,7 @@ function ManualBookingForm({
         <select
           value={categoryId}
           onChange={(e) => {
-            setCategoryId(e.target.value);
+            setCategoryId(e.target.value);setReelId("");
             const cat = categories.find((c) => c.id === e.target.value);
             setTierHours(cat?.tiers[0]?.hours ?? 1);
           }}
@@ -1428,11 +1435,12 @@ function ManualBookingForm({
         >
           {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
-        <select value={tierHours} onChange={(e) => setTierHours(Number(e.target.value))} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100">
+        {activeCategory?.key==="reels"&&<label className="text-sm">نوع الباقة<select value={reelId} onChange={e=>{setReelId(e.target.value);const next=reelOffers.find(o=>o.id===e.target.value);setTierHours(next?.sessionHours??activeCategory?.tiers[0]?.hours??1)}} className="w-full rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2"><option value="">جلسة بالساعات</option>{reelOffers.map(o=><option key={o.id} value={o.id}>{o.name} · {o.reelCount} ريلز — {formatEGP(o.price)}</option>)}</select>{reelLoadError&&<small className="text-red-300">تعذر تحميل باقات العدد. افتح النموذج من جديد.</small>}</label>}
+        {reel?<label className="text-sm">مدة جلسة تصوير {reel.reelCount} ريلز<input type="number" min={1} max={24} step={1} value={tierHours} onChange={e=>setTierHours(Number(e.target.value))} disabled={!!reel.sessionHours} className="w-full rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2"/><span className="text-orange-300">سعر الباقة: {formatEGP(reel.price)}</span></label>:<select value={tierHours} onChange={(e) => setTierHours(Number(e.target.value))} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100">
           {activeCategory?.tiers.filter(t=>t.hours<=24&&!(activeCategory.key==="location"&&t.hours>=20)).map((t) => (
             <option key={t.id} value={t.hours}>{t.hours} {hoursLabel(t.hours)} — {formatEGP(t.price)}</option>
           ))}
-        </select>
+        </select>}
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         <input placeholder="اسم العميل" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
@@ -1447,5 +1455,6 @@ function ManualBookingForm({
     </div>
   );
 }
+
 
 

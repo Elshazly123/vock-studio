@@ -3,7 +3,7 @@ import type {Prisma} from "@prisma/client";
 export const PAGE_SIZE=50;
 export async function queryBookingPage(page:number,search:string,status:string,db:Pick<Prisma.TransactionClient,"booking"|"$queryRaw">=prisma){
  const where:Prisma.BookingWhereInput={...(status==="archived"?{status:"cancelled",archivedAt:{not:null}}:{archivedAt:null,status:status||{in:["confirmed","pending_deposit","pending_verification"]}}),...(search?{OR:[{id:search},{customerName:{contains:search,mode:"insensitive"}},{customerPhone:{contains:search}}]}:{})};
- const [total,rows]=await Promise.all([db.booking.count({where}),db.booking.findMany({where,skip:(page-1)*PAGE_SIZE,take:PAGE_SIZE,orderBy:[{date:"desc"},{startTime:"desc"},{id:"desc"}],select:{id:true,customerName:true,customerPhone:true,date:true,startTime:true,depositAmount:true,status:true,tierHours:true,createdAt:true,set:{select:{name:true}},category:{select:{label:true}}}})]);
+ const [total,rows]=await Promise.all([db.booking.count({where}),db.booking.findMany({where,skip:(page-1)*PAGE_SIZE,take:PAGE_SIZE,orderBy:[{date:"desc"},{startTime:"desc"},{id:"desc"}],select:{id:true,customerName:true,customerPhone:true,date:true,startTime:true,depositAmount:true,status:true,tierHours:true,reelCount:true,reelPackageName:true,createdAt:true,set:{select:{name:true}},category:{select:{label:true}}}})]);
  // Fetch proof presence only, not the base64 bytes.
  const proofs=rows.length?await db.$queryRaw<{id:string}[]>`SELECT id FROM public."Booking" WHERE id=ANY(${rows.map(r=>r.id)}::text[]) AND "paymentProofUrl" IS NOT NULL`:[];
  // Include conflicting requests outside the current page and search filters.
@@ -20,4 +20,5 @@ export async function queryBookingPage(page:number,search:string,status:string,d
  const ids=new Set(proofs.map(p=>p.id));
  return {total,page,pageSize:PAGE_SIZE,rows:rows.map(row=>({...row,conflict:warnings.get(row.id),date:row.date.toISOString(),createdAt:row.createdAt.toISOString(),paymentProofUrl:ids.has(row.id)?"/admin/receipts/"+row.id:null}))};
 }
+
 

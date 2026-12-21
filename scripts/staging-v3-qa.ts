@@ -18,6 +18,7 @@ import {addWalletGrant,selectWalletGrants,signWalletSession,verifyWalletSession}
 import {readWalletAudit} from "../src/lib/wallet-audit-core";
 import {readWalletReport} from "../src/lib/wallet-report-core";
 import {setBookingArchiveInTransaction} from "../src/lib/booking-archive";
+import {resolveReelPackageBooking} from "../src/lib/reel-package-booking";
 import {readContactPackages} from "../src/lib/contact-package-catalog";
 import {readBookingStatistics} from "../src/lib/booking-statistics";
 import {queryBookingPage} from "../src/lib/booking-list";
@@ -146,6 +147,14 @@ export async function runStagingV3QA(){
   const reelWalletsBefore=await tx.hoursWallet.count();
   const reelBookingsBefore=await tx.booking.count();
   const reelPack=await tx.reelCountOffer.create({data:{name:marker,reelCount:5,sessionHours:2,price:1234.56,active:true}});
+  const reelsCategory=await tx.pricingCategory.findFirstOrThrow({where:{key:"reels",isActive:true}});
+  const selection={id:reelPack.id,categoryId:reelsCategory.id,hours:2,expectedPrice:1234.56,expectedCount:5};
+  assert("error" in await resolveReelPackageBooking(tx,{...selection,categoryId:cat.id}));
+  assert("error" in await resolveReelPackageBooking(tx,{...selection,expectedPrice:1}));
+  assert("error" in await resolveReelPackageBooking(tx,{...selection,expectedCount:1}));
+  assert("error" in await resolveReelPackageBooking(tx,{...selection,hours:1}));
+  const resolved=await resolveReelPackageBooking(tx,selection);assert("snapshot" in resolved);
+  assert.deepEqual(resolved.snapshot,{reelCount:5,reelPackageName:marker});
   const locPack=await tx.internalHoursOffer.create({data:{serviceKey:"location",name:marker,hours:9,price:1234.56,validityDays:30,active:true}});
   let publicOffers=await readContactPackages(tx);
   assert.deepEqual(publicOffers.find(p=>p.id==="reels:"+reelPack.id),{id:"reels:"+reelPack.id,serviceKey:"reels",unit:"reels",quantity:5,price:1234.56,name:marker,validityDays:null,sessionHours:2});
@@ -162,6 +171,15 @@ export async function runStagingV3QA(){
   assert(!publicOffers.some(p=>p.id==="reels:"+reelPack.id||p.id==="hours:"+locPack.id));
   assert.equal(await tx.booking.count(),reelBookingsBefore);
   assert.equal(await tx.hoursWallet.count(),reelWalletsBefore);
+  assert("error" in await resolveReelPackageBooking(tx,selection));
+  const session=await tx.booking.create({data:{...base,...resolved.snapshot,categoryId:reelsCategory.id,setId:sets[0].id,tierHours:2,date:new Date("2098-11-29"),startTime:"10:00",price:resolved.price,depositAmount:246.92,status:"confirmed"}});
+  assert(await bookingConflict(tx,sets[1].id,"2098-11-29","12:00",1));
+  assert("ok" in await editBookingInTransaction(tx,{id:session.id,version:await version(session.id),setId:sets[1].id,date:"2098-11-30",startTime:"10:00",hours:3,reason:"QA package session duration",override:false},actor));
+  const saved=await tx.booking.findUniqueOrThrow({where:{id:session.id}});
+  assert.equal(saved.reelCount,5);assert.equal(saved.price,1234.56);assert.equal(saved.tierHours,3);
+  assert("ok" in await cancelBookingInTransaction(tx,{id:session.id,version:await version(session.id),reason:"QA release reel session",mode:"auto"},actor));
+  assert.equal(await tx.hoursWallet.count(),reelWalletsBefore);
+  console.log("REEL SINGLE SESSION QA: PASS — fixed package snapshot, price and duration validation, capacity, price kept on reschedule, no hour credits.");
   console.log("CONTACT PACKAGE CATALOG QA: PASS — per-service active-only offers, reels per single session, edit and hide, no credit or booking created.");
   checkpoint="private hours packages and wallet portal";
   const priceCount=await tx.pricingTier.count();

@@ -62,6 +62,8 @@ model Booking {
   setId         String
   categoryId    String
   tierHours     Int
+  reelCount     Int? // single-session reel package snapshot
+  reelPackageName String?
   customerName  String
   customerPhone String
   customerEmail String
