@@ -29,8 +29,8 @@ export async function sellWalletInTransaction(tx:Prisma.TransactionClient,input:
    if(isProductionService(serviceKey)){
     if(!allowedProductionHours(hours)||!offer.validityDays)return {error:"الطلب الأكبر من 20 ساعة يحتاج عرض سعر"};
     if(v.expectedPrice!==price||v.expectedHours!==hours)return {error:"السعر أو الباقة اتغيرت، حدّث الصفحة وراجع البيانات"};
-    if(v.expires!==expiryFromDays(studioToday(),offer.validityDays))return {error:"صلاحية الباقة اتغيرت، حدّث الصفحة وراجع البيانات"};
    }
+   if(offer.validityDays&&v.expires!==expiryFromDays(studioToday(),offer.validityDays))return {error:"صلاحية الباقة اتغيرت، حدّث الصفحة وراجع البيانات"};
   }else{({hours,price}=v.offer);label=v.offer.name;}
   if(!validCustomPackage(hours,price))return {error:"راجع عدد الساعات والسعر"};
   if((v.expectedPrice!==undefined&&v.expectedPrice!==price)||(v.expectedHours!==undefined&&v.expectedHours!==hours))return {error:"السعر أو الباقة اتغيرت، حدّث الصفحة"};
@@ -65,3 +65,4 @@ export async function lookupWalletAccess(tx:Pick<Prisma.TransactionClient,"hours
  const access=await tx.hoursWalletInfo.findUnique({where:{codeHash:walletCodeDigest(code)},select:{walletId:true,version:true,wallet:{select:{customerPhone:true}}}});
  return access&&access.wallet.customerPhone===phone?{walletId:access.walletId,version:access.version}:null;
 }
+

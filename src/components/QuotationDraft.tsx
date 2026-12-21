@@ -9,7 +9,7 @@ const format=(n:number)=>new Intl.NumberFormat("en-EG",{style:"currency",currenc
 function money(v:string){if(!/^\d+(\.\d{1,2})?$/.test(v)) return NaN;return Math.round(Number(v)*100);}
 const field="w-full rounded-lg border border-neutral-600 bg-neutral-900 p-2.5 text-white";
 type SavedDraft={id:string;reference:string;template:QuoteTemplate;client:string;project:string;validUntil:string;terms:string;rows:Row[];discount:string;deposit:string;wallet?:{serviceKey:"reels"|"podcast";hours:number;validityDays:number}|null};
-export default function QuotationDraft({defaultDeposit,initial}:{defaultDeposit:number;initial?:SavedDraft}){
+export default function QuotationDraft({defaultDeposit,initial,reelPreset}:{defaultDeposit:number;initial?:SavedDraft;reelPreset?:{name:string;reelCount:number;sessionHours:number|null;price:number}}){
  const router=useRouter();
  const [savedId,setSavedId]=useState(initial?.id); const [share,setShare]=useState(""); const [busy,setBusy]=useState(false); const [notice,setNotice]=useState("");
  const [template,setTemplate]=useState<QuoteTemplate>(initial?.template??"customized");
@@ -18,7 +18,7 @@ export default function QuotationDraft({defaultDeposit,initial}:{defaultDeposit:
  const [reference,setReference]=useState(initial?.reference??"");
  const [validUntil,setValidUntil]=useState(initial?.validUntil??"");
  const [terms,setTerms]=useState(initial?.terms??"");
- const [rows,setRows]=useState<Row[]>(initial?.rows??[{id:1,name:"",quantity:"1",price:"0"}]);
+ const [rows,setRows]=useState<Row[]>(initial?.rows??[{id:1,name:reelPreset?(reelPreset.name+" — "+reelPreset.reelCount+" ريلز، جلسة تصوير واحدة"+(reelPreset.sessionHours?" ("+reelPreset.sessionHours+" ساعة)":"")).slice(0,160):"",quantity:"1",price:reelPreset?String(reelPreset.price):"0"}]);
  const [nextId,setNextId]=useState((initial?.rows.length??1)+1);
  const [discount,setDiscount]=useState(initial?.discount??"0");
  const [deposit,setDeposit]=useState(initial?.deposit??String(defaultDeposit));
@@ -78,4 +78,5 @@ export default function QuotationDraft({defaultDeposit,initial}:{defaultDeposit:
  </div>
  </div>;
 }
+
 

@@ -18,6 +18,7 @@ import {addWalletGrant,selectWalletGrants,signWalletSession,verifyWalletSession}
 import {readWalletAudit} from "../src/lib/wallet-audit-core";
 import {readWalletReport} from "../src/lib/wallet-report-core";
 import {setBookingArchiveInTransaction} from "../src/lib/booking-archive";
+import {readContactPackages} from "../src/lib/contact-package-catalog";
 import {readBookingStatistics} from "../src/lib/booking-statistics";
 import {queryBookingPage} from "../src/lib/booking-list";
 import {redeemHoursInTransaction} from "../src/lib/hours-wallet";
@@ -141,6 +142,27 @@ export async function runStagingV3QA(){
   assert.equal(booking.price,1400);assert.equal(booking.depositAmount,280);assert.equal(booking.status,"pending_deposit");
   await convertQuoteInTransaction(tx,conversion,actor.id);assert.equal(await tx.studioQuote.count({where:{quote:id}}),1);
   assert.equal(await bookingConflict(tx,sets[1].id,conversion.date,conversion.start,2),null);
+  checkpoint="contact package catalog";
+  const reelWalletsBefore=await tx.hoursWallet.count();
+  const reelBookingsBefore=await tx.booking.count();
+  const reelPack=await tx.reelCountOffer.create({data:{name:marker,reelCount:5,sessionHours:2,price:1234.56,active:true}});
+  const locPack=await tx.internalHoursOffer.create({data:{serviceKey:"location",name:marker,hours:9,price:1234.56,validityDays:30,active:true}});
+  let publicOffers=await readContactPackages(tx);
+  assert.deepEqual(publicOffers.find(p=>p.id==="reels:"+reelPack.id),{id:"reels:"+reelPack.id,serviceKey:"reels",unit:"reels",quantity:5,price:1234.56,name:marker,validityDays:null,sessionHours:2});
+  assert.equal(publicOffers.find(p=>p.id==="hours:"+locPack.id)?.validityDays,30);
+  const publishedHours=await tx.internalHoursOffer.count({where:{active:true,serviceKey:{in:["reels","podcast"]}}});
+  assert.equal(publicOffers.filter(p=>p.unit==="hours"&&p.serviceKey!=="location").length,publishedHours);
+  await tx.reelCountOffer.update({where:{id:reelPack.id},data:{reelCount:8,price:2345.67}});
+  publicOffers=await readContactPackages(tx);
+  assert.equal(publicOffers.find(p=>p.id==="reels:"+reelPack.id)?.quantity,8);
+  assert.equal(publicOffers.find(p=>p.id==="reels:"+reelPack.id)?.price,2345.67);
+  await tx.reelCountOffer.update({where:{id:reelPack.id},data:{active:false}});
+  await tx.internalHoursOffer.update({where:{id:locPack.id},data:{active:false}});
+  publicOffers=await readContactPackages(tx);
+  assert(!publicOffers.some(p=>p.id==="reels:"+reelPack.id||p.id==="hours:"+locPack.id));
+  assert.equal(await tx.booking.count(),reelBookingsBefore);
+  assert.equal(await tx.hoursWallet.count(),reelWalletsBefore);
+  console.log("CONTACT PACKAGE CATALOG QA: PASS — per-service active-only offers, reels per single session, edit and hide, no credit or booking created.");
   checkpoint="private hours packages and wallet portal";
   const priceCount=await tx.pricingTier.count();
   const offer=await tx.internalHoursOffer.create({data:{name:marker,hours:17,price:2345.67},select:{id:true}});
@@ -298,5 +320,6 @@ export async function runStagingV3QA(){
  assert.equal(await prisma.internalHoursOffer.count({where:{name:marker}}),0);
  console.log("STAGING V3 QA: PASS — pending/proof open, confirmed global turnover, first confirmation wins, manual ledger and refund limits, CRM/editing, rescheduling/cancellation, quote expiry/acceptance/conversion, incident aggregation, private package, fixed production prices, service-specific credit, wallet sale, copied-message login, phone normalization, signed wallet session, quote to multi-session wallet, wallet-only CRM, multi-package session isolation, wallet ledger and lifecycle, code rotation, redemption, renewal and transaction rollback.");
 }
+
 
 

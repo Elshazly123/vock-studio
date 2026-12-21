@@ -505,3 +505,17 @@ model WalletEvent {
  wallet HoursWallet @relation(fields:[walletId],references:[id],onDelete:Restrict)
  @@index([walletId,createdAt])
 }
+
+
+// Contact-only single-session reels offers, never hours-wallet credits.
+model ReelCountOffer {
+ id String @id @default(cuid())
+ name String
+ reelCount Int
+ sessionHours Int?
+ price Float
+ active Boolean @default(true)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([active,reelCount])
+}
