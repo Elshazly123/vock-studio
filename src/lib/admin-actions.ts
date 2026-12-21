@@ -22,6 +22,7 @@ import {currentCancellationHours} from "./cancellation-policy";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { PUBLIC_CATALOG_TAG, PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG, PUBLIC_HOME_PRICING_TAG } from "./public-cache-policy";
+import {bookingArchiveInput,setBookingArchiveInTransaction} from "./booking-archive";
 import {queryBookingPage} from "./booking-list";
 import {paymentInput,recordPaymentInTransaction,paymentTotals} from "./booking-finance";
 import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBookingInTransaction} from "./booking-management";
@@ -606,8 +607,16 @@ export async function redeemHoursWallet(input:{walletId:string;setId:string;date
 
 export async function loadBookingPage(page:number,search:string,status:string){
  await requirePermission("canBookings");
- const parsed=z.object({page:z.number().int().min(1).max(10000),search:z.string().trim().max(100),status:z.enum(["","confirmed","pending_deposit","pending_verification","cancelled"])}).parse({page,search,status});
+ const parsed=z.object({page:z.number().int().min(1).max(10000),search:z.string().trim().max(100),status:z.enum(["","confirmed","pending_deposit","pending_verification","cancelled","archived"])}).parse({page,search,status});
  return queryBookingPage(parsed.page,parsed.search,parsed.status);
+}
+
+export async function setCancelledBookingArchive(input:unknown){
+ const user=await requirePermission("canBookings");
+ if(!user.isOwner)return {error:"صاحب الحساب فقط يمكنه مسح الحجوزات أو استعادتها"};
+ const v=bookingArchiveInput.safeParse(input);if(!v.success)return {error:"الحجز غير صالح"};
+ try{return await serializable(tx=>setBookingArchiveInTransaction(tx,v.data,user));}
+ catch(e){await recordIncident("booking.archive",e);return {error:"تعذر تغيير الأرشيف؛ حاول مرة أخرى"};}
 }
 
 export async function getBookingManagement(id:string){

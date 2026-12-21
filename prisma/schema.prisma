@@ -71,6 +71,7 @@ model Booking {
   depositAmount Float
   cancellationHours Int @default(24)
   status        String   @default("pending_deposit")
+  archivedAt      DateTime? // visibility only; the booking remains cancelled
   // pending_deposit -> pending_verification -> confirmed | cancelled
   paymentProofUrl String?
   couponCode      String?

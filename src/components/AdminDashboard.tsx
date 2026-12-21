@@ -24,6 +24,7 @@ import {
   confirmBooking,
   issueBookingRecovery,
   deleteBooking,
+  setCancelledBookingArchive,
   createBookingAdmin,
   addSet,
   updateSet,
@@ -177,7 +178,7 @@ export default function AdminDashboard({
       {tab==="reports"&&user.isOwner&&user.canBookings&&<ExecutiveReport locale={locale}/>}
       {tab==="activity"&&user.isOwner&&<AdminActivity locale={locale}/>}
       {tab==="crm"&&user.canBookings&&<ClientWorkspace key={"crm-"+clientSearch+"-"+task} locale={locale} initialSearch={clientSearch} followOnly={task==="follow"}/>}
-      {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} options={bookingOptions} />}
+      {tab === "bookings" && <BookingsTab initialBookings={initialBookings} initialTotal={initialBookingTotal} sets={initialSets} categories={initialCategories} options={bookingOptions} isOwner={user.isOwner} />}
       {tab==="health"&&user.isOwner&&<StudioHealth/>}
       {tab==="agenda"&&user.canBookings&&<StudioAgenda ar={ar}/>}
       {["jobs","links","stories"].includes(tab)&&<StudioBoard key={tab+"-"+task} mode={tab} initialDue={task==="due"}/>}
@@ -213,11 +214,12 @@ function DeferredSettingsTab({ locale }: { locale: Locale }) {
   return <SettingsTab settings={settings} locale={locale} />;
 }
 
-function BookingsTab({ initialBookings,initialTotal, sets, categories,options }: { initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[];options:{manual?:boolean;status?:string;search?:string;bookingId?:string} }) {
+function BookingsTab({ initialBookings,initialTotal, sets, categories,options,isOwner }: {isOwner:boolean; initialBookings: BookingRow[];initialTotal:number; sets: SetRow[]; categories: CategoryRow[];options:{manual?:boolean;status?:string;search?:string;bookingId?:string} }) {
   const router = useRouter();
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [showManualForm, setShowManualForm] = useState(!!options.manual);
   const [manageId,setManageId]=useState<string|null>(options.bookingId??null);
+  const [archiving,setArchiving]=useState<string|null>(null);
   const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
   async function load(p=page,q=query,st=status){
     setLoading(true);
@@ -240,6 +242,13 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options }:
     try {const res=await deleteBooking(id);if(res.error)window.alert(res.error);await load();router.refresh();}catch{window.alert("تعذر إلغاء الحجز.");}
   }
 
+  async function changeArchive(id:string,archive:boolean){
+    if(archiving||loading)return;
+    if(!window.confirm(archive?"مسح الحجز الملغي من القائمة ونقله للأرشيف؟ هيفضل سجل المدفوعات والساعات محفوظ، وتقدر تستعيد ظهوره.":"استعادة ظهور الحجز الملغي في القائمة؟ الحجز هيفضل ملغي والميعاد متاح."))return;
+    setArchiving(id);
+    try{const res=await setCancelledBookingArchive({id,archive});if("error" in res){window.alert(res.error);return;}if(manageId===id)setManageId(null);await load(bookings.length===1&&page>1?page-1:page);router.refresh();}
+    catch{window.alert("تعذر تحديث الأرشيف.");}finally{setArchiving(null);}
+  }
   async function copyRecovery(id: string) {
     try {
       const token = await issueBookingRecovery(id);
@@ -306,13 +315,13 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options }:
         />
       )}
       <StatsSummary />
-      <form className="mt-5 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void load(1,search,status);}}><input className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث بالاسم أو الموبايل"/><select className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={status} onChange={e=>{void load(1,search,e.target.value);}} disabled={loading}><option value="">كل الحالات</option><option value="confirmed">مؤكد</option><option value="pending_deposit">انتظار العربون</option><option value="pending_verification">انتظار المراجعة</option><option value="cancelled">ملغي</option></select><button className="btn-secondary" disabled={loading}>بحث</button><a href="/admin/bookings/export" className="btn-secondary">تصدير الكل CSV</a></form>
+      <form className="mt-5 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void load(1,search,status);}}><input className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث بالاسم أو الموبايل"/><select className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2" value={status} onChange={e=>{void load(1,search,e.target.value);}} disabled={loading}><option value="">كل الحالات</option><option value="confirmed">مؤكد</option><option value="pending_deposit">انتظار العربون</option><option value="pending_verification">انتظار المراجعة</option><option value="cancelled">ملغي</option><option value="archived">أرشيف الملغية</option></select><button className="btn-secondary" disabled={loading}>بحث</button><a href="/admin/bookings/export" className="btn-secondary">تصدير السجل الكامل (بما فيه الأرشيف)</a></form>
       {stalePending.length > 0 && (
         <div className="mt-4 rounded-sm border border-orange-500/50 bg-orange-500/10 p-3 text-sm text-orange-300">
           ⚠️ فيه {stalePending.length} حجز مستني مراجعتك من أكتر من ساعتين. راجعهم بأسرع وقت.
         </div>
       )}
-      <p className="mt-5 text-xs text-neutral-500">راجع صورة إثبات التحويل ثم اضغط "تأكيد" جنب الحجز.</p>
+      <p className="mt-5 text-xs text-neutral-500">{status==="archived"?"الأرشيف: الحجوزات هنا ما زالت ملغية. إعادتها للقائمة لا تعيد تأكيدها أو تقفل الميعاد.":"راجع صورة إثبات التحويل ثم اضغط تأكيد. الحجوزات المؤرشفة لا تظهر في القائمة العادية."}</p>
       <div className="mt-6 overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
@@ -377,6 +386,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options }:
                         نسخ رابط الحجز
                       </button>
                       <button onClick={()=>setManageId(b.id)} className="rounded-sm border border-orange-500 px-2.5 py-1 text-xs text-orange-400">{b.status==="cancelled"?"سجل الحجز":"إدارة / تعديل"}</button>
+                      {isOwner&&b.status==="cancelled"&&<button type="button" disabled={!!archiving||loading} onClick={()=>void changeArchive(b.id,status!=="archived")} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-300 hover:border-orange-500 hover:text-orange-400 disabled:opacity-50">{archiving===b.id?"جاري الحفظ…":status==="archived"?"استعادة للقائمة":"مسح من القائمة"}</button>}
                     </div>
                   </td>
                 </tr>

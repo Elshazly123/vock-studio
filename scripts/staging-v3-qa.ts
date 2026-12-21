@@ -17,6 +17,8 @@ import {convertQuoteWalletInTransaction,quoteWalletInput,changeWalletInTransacti
 import {addWalletGrant,selectWalletGrants,signWalletSession,verifyWalletSession} from "../src/lib/wallet-session";
 import {readWalletAudit} from "../src/lib/wallet-audit-core";
 import {readWalletReport} from "../src/lib/wallet-report-core";
+import {setBookingArchiveInTransaction} from "../src/lib/booking-archive";
+import {queryBookingPage} from "../src/lib/booking-list";
 import {redeemHoursInTransaction} from "../src/lib/hours-wallet";
 export async function runStagingV3QA(){
  if(process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="vock-portfolio-v2")return;
@@ -75,6 +77,24 @@ export async function runStagingV3QA(){
   assert("error" in await recordPaymentInTransaction(tx,{...refund,amountCents:20001},actor));
   assert("ok" in await recordPaymentInTransaction(tx,refund,actor));assert.equal((await paymentTotals(tx,first.id)).net,0);
   assert("ok" in await confirmBookingInTransaction(tx,second.id,actor.id));
+  checkpoint="cancelled booking archive";
+  assert("error" in await setBookingArchiveInTransaction(tx,{id:second.id,archive:true},actor));
+  assert("error" in await setBookingArchiveInTransaction(tx,{id:first.id,archive:true},{...actor,isOwner:false}));
+  const beforePayments=await tx.bookingPayment.findMany({where:{bookingId:first.id},orderBy:{id:"asc"}});
+  assert("ok" in await setBookingArchiveInTransaction(tx,{id:first.id,archive:true},actor));
+  assert("ok" in await setBookingArchiveInTransaction(tx,{id:first.id,archive:true},actor));
+  assert.equal(await tx.bookingAudit.count({where:{bookingId:first.id,event:"booking.archived"}}),1);
+  assert.equal((await queryBookingPage(1,first.id,"",tx)).total,0);
+  assert.equal((await queryBookingPage(1,first.id,"cancelled",tx)).total,0);
+  assert.equal((await queryBookingPage(1,first.id,"archived",tx)).total,1);
+  assert.deepEqual(await tx.bookingPayment.findMany({where:{bookingId:first.id},orderBy:{id:"asc"}}),beforePayments);
+  assert.equal(await bookingConflict(tx,sets[0].id,"2098-11-22",startTime,1),null);
+  assert("ok" in await setBookingArchiveInTransaction(tx,{id:first.id,archive:false},actor));
+  assert.equal((await queryBookingPage(1,first.id,"cancelled",tx)).total,1);
+  assert.equal((await queryBookingPage(1,first.id,"archived",tx)).total,0);
+  assert.equal((await tx.booking.findUniqueOrThrow({where:{id:first.id}})).status,"cancelled");
+  assert.equal(await bookingConflict(tx,sets[0].id,"2098-11-22",startTime,1),null);
+  console.log("BOOKING ARCHIVE QA: PASS — owner only; cancelled only; idempotent; hidden and recoverable; payment ledger and released capacity unchanged.");
   checkpoint="quotation";
   const id=randomUUID(),token=randomBytes(32).toString("hex"),lines=[{name:"QA service",quantity:2,unitPrice:75000}],totals=calculateQuote(lines,10000,20);
   assert.deepEqual(totals,{subtotal:150000,discount:10000,total:140000,deposit:28000,balance:112000});
@@ -118,6 +138,9 @@ export async function runStagingV3QA(){
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,14);
   assert("ok" in await cancelBookingInTransaction(tx,{id:walletBooking.bookingId,version:await version(walletBooking.bookingId),reason:"QA wallet restoration",mode:"auto"},actor));
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
+  assert("ok" in await setBookingArchiveInTransaction(tx,{id:walletBooking.bookingId,archive:true},actor));
+  assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
+  assert("ok" in await setBookingArchiveInTransaction(tx,{id:walletBooking.bookingId,archive:false},actor));
   const renewed=walletSaleInput.parse({...sale,purchaseKey:renewId,renewedFromId:walletId,offer:{kind:"custom",name:"QA custom",hours:5,price:999.99}});
   assert("ok" in await sellWalletInTransaction(tx,renewed,actor.id));assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:renewId}})).remainingHours,5);
   assert.equal((await tx.hoursWallet.findUniqueOrThrow({where:{id:walletId}})).remainingHours,17);
