@@ -8,6 +8,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import Link from "next/link";
 import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
+import "../components/festive-hats.css";
 import Header from "@/components/Header";
 import PublicPageTransition from "@/components/PublicPageTransition";
 import ConversionTracker from "@/components/ConversionTracker";

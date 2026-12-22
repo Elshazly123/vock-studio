@@ -3,6 +3,7 @@ import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {useEffect,useState} from "react";
 import LanguageSwitcher from "./LanguageSwitcher";
+import FestiveHat from "./FestiveHat";
 import {t,type Locale} from "@/lib/i18n";
 
 export default function Header({locale}:{locale:Locale}){
@@ -13,7 +14,7 @@ export default function Header({locale}:{locale:Locale}){
  return <header className="vock-site-header" data-vock-pinned={pinned?"yes":undefined} data-vock-home={path==="/"?"yes":undefined}>
   <div className="vock-header-inner">
    <Link href="/" className="vock-header-brand" aria-label="VOCK Studio" aria-current={path==="/"?"page":undefined}>
-    <span dir="ltr" className="font-black tracking-tighter text-2xl text-neutral-50">VOCK<span className="text-orange-500">©</span></span>
+    <span dir="ltr" className="font-black tracking-tighter text-2xl text-neutral-50 vock-festive-wordmark">VOCK<span className="text-orange-500">©</span><FestiveHat variant="logo"/></span>
     <span dir="ltr" className="vock-header-tag font-mono">Visual Output Creators Kingdom</span>
    </Link>
    <nav aria-label={ar?"القائمة الرئيسية":"Main navigation"} className="vock-header-nav">

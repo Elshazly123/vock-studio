@@ -1,0 +1,44 @@
+/* Small, warm seasonal details. No images, layout shift, or hit-area changes. */
+.vock-festive-wordmark{position:relative}
+.vock-festive-hat{
+ display:none;position:absolute;width:27px;height:22px;z-index:2;
+ pointer-events:none;user-select:none;transform:rotate(-11deg);
+ transform-origin:50% 90%;filter:drop-shadow(0 1px 2px #10070470);
+}
+.vock-festive-hat>span{position:absolute;display:block;pointer-events:none}
+.vock-hat-crown{
+ left:3px;top:1px;width:22px;height:17px;
+ background:linear-gradient(130deg,#d65b4b 0%,#aa3b39 35%,#7b202c 82%);
+ clip-path:polygon(4% 98%,15% 60%,35% 22%,58% 5%,72% 9%,85% 23%,100% 65%,78% 70%,65% 43%,66% 98%);
+}
+.vock-hat-brim{
+ left:1px;top:15px;width:22px;height:6px;border-radius:5px;
+ background:linear-gradient(180deg,#fff6e6 8%,#e7cfaf 100%);
+ box-shadow:inset 0 -1px 0 #c5a98960;
+}
+.vock-hat-pom{
+ right:0;top:10px;width:7px;height:7px;border-radius:50%;
+ background:radial-gradient(circle at 36% 28%,#fffdf5 0%,#ebd7ba 72%,#d4b99a 100%);
+}
+.vock-festive-hat--logo{left:-6px;top:-15px}
+.vock-festive-hat--whatsapp{right:-3px;top:-12px;transform:rotate(11deg)}
+/* The WhatsApp button is already fixed-positioned. The preview is a non-interactive mock. */
+.sc-festive-whatsapp-position{position:relative;height:0}
+.sc-festive-whatsapp{
+ position:absolute;bottom:12px;left:15px;z-index:3;display:flex;align-items:center;justify-content:center;
+ width:42px;height:42px;border-radius:50%;color:white;background:linear-gradient(270deg,#f97316,#dc2626);
+ box-shadow:0 3px 10px #0005;
+}
+body:has(.vock-site-header[data-vock-home="yes"]):has(.vock-hero[data-season-hats="yes"]) .vock-site-header .vock-festive-hat,
+body:has(.vock-site-header[data-vock-home="yes"]):has(.vock-hero[data-season-hats="yes"]) a.vock-festive-whatsapp .vock-festive-hat,
+.vock-season-preview:has(.vock-hero[data-season-hats="yes"]) .vock-festive-hat{
+ display:block;animation:vock-hat-arrive .6s ease-out both;
+}
+@keyframes vock-hat-arrive{
+ from{opacity:0;translate:0 -2px}to{opacity:1;translate:0 0}
+}
+@media(max-width:700px){
+ .vock-festive-hat--logo{top:-11px;left:-5px;scale:.85}
+ .vock-festive-hat--whatsapp{scale:.93}
+}
+@media(prefers-reduced-motion:reduce){.vock-festive-hat{animation:none!important}}

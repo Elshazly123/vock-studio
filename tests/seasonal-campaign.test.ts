@@ -70,3 +70,26 @@ test("season attributes are absent outside the campaign and reflect toggle choic
  assert.equal(seasonHeroAttributes(c,true)["data-season-button"],undefined);
  assert.equal(seasonHeroAttributes(c,true)["data-season-preview-motion"],"yes");
 });
+
+test("festive hats default to New Year only, and follow the independent switch",()=>{
+ assert.equal(seasonHeroAttributes(DEFAULT_CAMPAIGN)["data-season-hats"],"yes");
+ assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,festiveHats:false})["data-season-hats"],undefined);
+ assert.equal(seasonHeroAttributes(null)["data-season-hats"],undefined);
+ for(const preset of SEASON_PRESETS.filter(p=>p!=="new-year")){
+  assert.equal(SEASON_TEMPLATES[preset].festiveHats,false);
+  assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,preset,festiveHats:true})["data-season-hats"],undefined);
+ }
+ const inactive=activeSeasonCampaign({...DEFAULT_CAMPAIGN,enabled:false},Date.parse("2026-12-23T10:00Z"));
+ assert.equal(seasonHeroAttributes(inactive)["data-season-hats"],undefined);
+ const expired=activeSeasonCampaign(DEFAULT_CAMPAIGN,Date.parse("2027-01-04T10:00Z"));
+ assert.equal(seasonHeroAttributes(expired)["data-season-hats"],undefined);
+});
+test("pre-hat saved configs migrate safely and malformed switches are rejected",()=>{
+ const {festiveHats:_,...legacy}=DEFAULT_CAMPAIGN;
+ assert.deepEqual(parseSeasonCampaign(legacy),DEFAULT_CAMPAIGN);
+ assert.equal(parseSeasonCampaign({...legacy,preset:"eid"})?.festiveHats,false);
+ assert.equal(parseSeasonCampaign({...legacy,unexpected:true}),null);
+ assert.equal(parseSeasonCampaign({...legacy,festiveHats:"yes"}),null);
+ assert.equal(parseSeasonCampaign({...legacy,festiveHats:undefined}),null);
+ assert.deepEqual(parseSeasonCampaign({...DEFAULT_CAMPAIGN,festiveHats:false}),{...DEFAULT_CAMPAIGN,festiveHats:false});
+});
