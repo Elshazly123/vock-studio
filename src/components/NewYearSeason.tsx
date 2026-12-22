@@ -37,7 +37,7 @@ function CinematicNewYearDetails(){
   <div className="vock-copper-frame"/>
   <GoldenBurst side="left"/><GoldenBurst side="right"/>
   {(["left","right"] as const).map(side=><div className={"vock-season-ornaments vock-season-ornaments--"+side} key={side}>
-   <span className="vock-season-ornament"/><span className="vock-season-ornament"/><span className="vock-season-ornament"/>
+   {(side==="left"?["bauble","star","crystal"]:["crystal","bauble","star"]).map(shape=><span className="vock-season-ornament" data-shape={shape} key={shape}><span className="vock-season-ornament-jewel"/></span>)}
   </div>)}
  </div>;
 }
