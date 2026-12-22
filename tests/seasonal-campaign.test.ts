@@ -70,3 +70,25 @@ test("season attributes are absent outside the campaign and reflect toggle choic
  assert.equal(seasonHeroAttributes(c,true)["data-season-button"],undefined);
  assert.equal(seasonHeroAttributes(c,true)["data-season-preview-motion"],"yes");
 });
+
+test("cinematic New Year switch is independent of golden snow and cannot leak into other presets",()=>{
+ assert.equal(seasonHeroAttributes(DEFAULT_CAMPAIGN)["data-season-cinematic"],"yes");
+ assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,density:"none"})["data-season-cinematic"],"yes");
+ assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,cinematicFestive:false})["data-season-cinematic"],undefined);
+ assert.equal(seasonHeroAttributes(null)["data-season-cinematic"],undefined);
+ for(const preset of SEASON_PRESETS.filter(p=>p!=="new-year")){
+  assert.equal(SEASON_TEMPLATES[preset].cinematicFestive,false);
+  assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,preset,cinematicFestive:true})["data-season-cinematic"],undefined);
+ }
+ assert.equal(seasonHeroAttributes(activeSeasonCampaign({...DEFAULT_CAMPAIGN,enabled:false},Date.parse("2026-12-23T10:00Z")))["data-season-cinematic"],undefined);
+});
+test("existing campaigns and discarded hats preview settings migrate without accepting invalid keys",()=>{
+ const {cinematicFestive:_,...legacy}=DEFAULT_CAMPAIGN;
+ assert.deepEqual(parseSeasonCampaign(legacy),DEFAULT_CAMPAIGN);
+ assert.deepEqual(parseSeasonCampaign({...legacy,festiveHats:true}),DEFAULT_CAMPAIGN);
+ assert.equal(parseSeasonCampaign({...legacy,preset:"ramadan"})?.cinematicFestive,false);
+ assert.equal(parseSeasonCampaign({...legacy,festiveHats:"yes"}),null);
+ assert.equal(parseSeasonCampaign({...legacy,cinematicFestive:"yes"}),null);
+ assert.equal(parseSeasonCampaign({...legacy,unexpected:true}),null);
+ assert.deepEqual(parseSeasonCampaign({...DEFAULT_CAMPAIGN,cinematicFestive:false}),{...DEFAULT_CAMPAIGN,cinematicFestive:false});
+});

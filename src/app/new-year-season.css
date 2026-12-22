@@ -134,3 +134,131 @@ body:has(.vock-hero[data-season-logo="yes"] .vock-new-year-atmosphere[data-runni
  body:has(.vock-hero[data-season-preview-motion="yes"] .vock-new-year-atmosphere[data-running="yes"]) .vock-site-header[data-vock-home="yes"] .vock-header-brand>span:first-child{animation-duration:12s!important;animation-iteration-count:infinite!important}
  .vock-season-seam::after{animation:none!important;opacity:.68}
 }
+
+/* Cinematic New Year: restrained champagne/copper against the actual VOCK hero.
+   All decoration lives behind the copy, is non-interactive and reserves no layout space. */
+.vock-cinematic-season-details{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.vock-copper-frame{
+ position:absolute;inset:0;pointer-events:none;
+ background:
+   linear-gradient(90deg,#d88d4b85 0%,#e6b47e44 17%,transparent 40%,transparent 60%,#e6b47e44 83%,#d88d4b85 100%) top/100% 1px no-repeat,
+   linear-gradient(90deg,#d88d4b44,transparent 35%,transparent 65%,#d88d4b44) bottom/100% 1px no-repeat,
+   radial-gradient(ellipse at 0% 1%,#ffc88836,transparent 28%),
+   radial-gradient(ellipse at 100% 1%,#e9a7682b,transparent 28%),
+   radial-gradient(ellipse at 5% 100%,#c97b3d1c,transparent 26%),
+   radial-gradient(ellipse at 95% 100%,#c97b3d1c,transparent 26%);
+ opacity:.85;
+ animation:vock-copper-breathe 12s ease-in-out infinite;
+}
+/* Two asymmetric champagne fireworks with softly tapering trails and bright tips.
+   Their centers stay outside the central headline/gallery. */
+.vock-gold-burst{
+ position:absolute;width:126px;height:126px;transform:translate(-50%,-50%) scale(var(--burst-scale,1));
+ transform-origin:center;opacity:.67;isolation:isolate;
+ animation:vock-gold-blossom 9.5s ease-in-out var(--burst-delay,0s) infinite;
+}
+.vock-gold-burst--left{left:17.5%;top:17%;--burst-scale:.91;--burst-delay:-2.6s}
+.vock-gold-burst--right{left:83%;top:19%;--burst-scale:1.02;--burst-delay:-6.3s}
+.vock-gold-burst::before{
+ content:"";position:absolute;inset:8px;border-radius:50%;
+ background:radial-gradient(circle,#ffd69a26 0%,#f3a75b14 22%,transparent 60%);
+}
+.vock-gold-burst>span{
+ position:absolute;left:50%;top:50%;width:1.5px;height:var(--ray-length);border-radius:60% 60% 80% 80%;
+ transform-origin:50% 0;transform:rotate(var(--ray-angle)) translateY(var(--ray-distance));
+ background:linear-gradient(180deg,transparent,#d59a6370 34%,#f6c98ed0 73%,#fff0c9 93%,transparent 100%);
+ box-shadow:0 0 5px #edb36a66;opacity:var(--ray-alpha,.7);
+}
+.vock-gold-burst>span::after{
+ content:"";position:absolute;bottom:-1px;left:50%;width:2.5px;height:2.5px;transform:translateX(-50%);
+ background:#ffedbd;border-radius:50%;box-shadow:0 0 5px #ffd090aa;
+}
+@keyframes vock-gold-blossom{
+ 0%,100%{transform:translate(-50%,-50%) scale(calc(var(--burst-scale,1)*.7));opacity:.18}
+ 22%{transform:translate(-50%,-50%) scale(var(--burst-scale,1));opacity:.85}
+ 52%{transform:translate(-50%,-50%) scale(calc(var(--burst-scale,1)*1.1));opacity:.52}
+ 78%{transform:translate(-50%,-50%) scale(calc(var(--burst-scale,1)*1.18));opacity:.18}
+}
+@keyframes vock-copper-breathe{0%,100%{opacity:.72}50%{opacity:1}}
+/* Suspended ornaments: a satin champagne bauble, a cut-metal star and a
+   faceted crystal. Every shape hangs from its own slow pendulum. */
+.vock-season-ornaments{position:absolute;top:0;width:100px;height:108px;opacity:.94}
+.vock-season-ornaments--left{left:clamp(8px,2vw,28px)}
+.vock-season-ornaments--right{right:clamp(8px,2vw,28px);transform:scaleX(-1)}
+.vock-season-ornament{
+ position:absolute;top:0;left:var(--ornament-x);height:var(--chain-length);width:1px;
+ background:linear-gradient(#dbad7b70,#f6d79b90,#ad663a);
+ transform-origin:50% 0;
+ animation:vock-ornament-sway var(--swing-period,7s) ease-in-out var(--swing-delay,-2s) infinite alternate;
+}
+.vock-season-ornament:nth-child(1){--ornament-x:13px;--chain-length:42px;--ornament-size:18px;--swing-angle:5deg;--swing-period:7.4s;--swing-delay:-2.7s;--shine-delay:-4s}
+.vock-season-ornament:nth-child(2){--ornament-x:43px;--chain-length:65px;--ornament-size:27px;--swing-angle:4deg;--swing-period:9.1s;--swing-delay:-5.3s;--shine-delay:-7s}
+.vock-season-ornament:nth-child(3){--ornament-x:79px;--chain-length:27px;--ornament-size:17px;--swing-angle:7deg;--swing-period:6.3s;--swing-delay:-1.9s;--shine-delay:-1s}
+.vock-season-ornaments--right .vock-season-ornament:nth-child(1){--swing-period:8.8s;--swing-delay:-6.4s;--shine-delay:-2s}
+.vock-season-ornaments--right .vock-season-ornament:nth-child(2){--swing-period:7.8s;--swing-delay:-1.2s;--shine-delay:-8s}
+.vock-season-ornaments--right .vock-season-ornament:nth-child(3){--swing-period:10.2s;--swing-delay:-4.6s;--shine-delay:-5s}
+.vock-season-ornament::before{
+ content:"";position:absolute;bottom:-3px;left:50%;width:5px;height:4px;transform:translateX(-50%);
+ border-radius:1px;background:linear-gradient(90deg,#92613a,#e5bb7e,#a66a38);
+}
+.vock-season-ornament-jewel{
+ position:absolute;top:calc(100% + 3px);left:50%;width:var(--ornament-size);height:var(--ornament-size);
+ transform:translateX(-50%);display:block;
+}
+.vock-season-ornament-jewel::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(114deg,transparent 37%,#fff4d8b5 48%,transparent 59%);
+ background-size:260% 100%;background-position:100% 50%;
+ opacity:.65;animation:vock-ornament-glint 11s ease-in-out var(--shine-delay,-2s) infinite;
+}
+.vock-season-ornament[data-shape="bauble"] .vock-season-ornament-jewel{
+ border:1px solid #e9b47966;border-radius:50%;overflow:hidden;
+ background:radial-gradient(ellipse at 29% 23%,#fff0cf 0%,#e5bb83 14%,#b77c48 38%,#82502c 66%,#43271a 100%);
+ box-shadow:inset -2px -2px 4px #35180988,0 2px 9px #d4944d26;
+}
+.vock-season-ornament[data-shape="star"] .vock-season-ornament-jewel{
+ clip-path:polygon(50% 0%,61% 34%,98% 35%,69% 58%,80% 96%,50% 73%,19% 96%,31% 58%,2% 35%,39% 34%);
+ background:conic-gradient(from -18deg at 50% 51%,#fff5d6,#c18a4e,#f8dba4,#916039,#eec18a,#754522,#ffe5b2,#c89158,#fff5d6);
+}
+.vock-season-ornament[data-shape="crystal"] .vock-season-ornament-jewel{
+ height:calc(var(--ornament-size)*1.45);clip-path:polygon(50% 0%,93% 34%,83% 71%,50% 100%,17% 71%,7% 34%);
+ background:conic-gradient(from 20deg at 50% 38%,#fcebc9,#b8834d,#ecc897,#855330,#f6dea8,#c38b54,#fff2d3);
+}
+@keyframes vock-ornament-sway{
+ from{transform:rotate(calc(-1 * var(--swing-angle,5deg)))}to{transform:rotate(var(--swing-angle,5deg))}
+}
+@keyframes vock-ornament-glint{
+ 0%,12%,100%{background-position:100% 50%;opacity:.18}30%{opacity:.62}49%{background-position:0% 50%;opacity:.35}65%{background-position:0% 50%;opacity:.12}
+}
+.vock-hero[data-season-cinematic="yes"] .vock-season-year{
+ font-size:clamp(30px,2.7vw,39px);letter-spacing:.025em;
+ background-image:linear-gradient(112deg,#b17042 0%,#e7bb86 28%,#fff0d0 45%,#db9e63 57%,#b77843 78%,#f4ca93 100%);
+}
+body:has(.vock-hero[data-season-cinematic="yes"]) .vock-site-header[data-vock-home="yes"],
+.vock-season-preview:has(.vock-hero[data-season-cinematic="yes"]) .sc-mock-header{
+ border-bottom-color:#8b56354f;box-shadow:inset 0 -1px 0 #e5b37c1f,0 2px 15px #a35e2d15;
+}
+.vock-new-year-atmosphere :is(.vock-gold-burst,.vock-copper-frame,.vock-season-ornament),.vock-new-year-atmosphere .vock-season-ornament-jewel::after{animation-play-state:paused}
+.vock-new-year-atmosphere[data-running="yes"] :is(.vock-gold-burst,.vock-copper-frame,.vock-season-ornament),.vock-new-year-atmosphere[data-running="yes"] .vock-season-ornament-jewel::after{animation-play-state:running}
+@media(max-width:760px){
+ .vock-gold-burst--left{left:14%;top:13%;--burst-scale:.51}
+ .vock-gold-burst--right{left:86%;top:13%;--burst-scale:.54}
+ .vock-gold-burst{filter:opacity(.68)}
+ .vock-season-ornaments{width:46px;height:58px;opacity:.7}
+ .vock-season-ornament:nth-child(1){--ornament-x:7px;--chain-length:26px;--ornament-size:12px}
+ .vock-season-ornament:nth-child(2){--ornament-x:28px;--chain-length:43px;--ornament-size:16px}
+ .vock-season-ornament:nth-child(3){display:none}
+ .vock-hero[data-season-cinematic="yes"] .vock-season-year{font-size:29px}
+}
+@container(max-width:600px){
+ .vock-season-preview .vock-season-ornament:nth-child(3){display:none}
+ .vock-season-preview .vock-gold-burst{filter:opacity(.56);--burst-scale:.52}
+ .vock-season-preview .vock-season-ornaments{scale:.7;transform-origin:top left}
+ .vock-season-preview .vock-season-ornaments--right{transform-origin:top right}
+}
+@media(prefers-reduced-motion:reduce){
+ .vock-hero:not([data-season-preview-motion="yes"]) .vock-gold-burst{animation:none!important;opacity:.48}
+ .vock-hero:not([data-season-preview-motion="yes"]) .vock-copper-frame{animation:none!important;opacity:.85}
+ .vock-hero:not([data-season-preview-motion="yes"]) .vock-season-ornament,
+ .vock-hero:not([data-season-preview-motion="yes"]) .vock-season-ornament-jewel::after{animation:none!important}
+}
