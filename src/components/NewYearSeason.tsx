@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,type CSSProperties} from "react";
-import {seasonParticleCount,type SeasonalCampaign} from "@/lib/seasonal-campaign";
+import {seasonParticleCount,showCinematicFestive,type SeasonalCampaign} from "@/lib/seasonal-campaign";
 
 // Fixed, deliberately spaced particles; no random values or hydration changes.
 // x (%) | size (px) | cycle (s) | delay (s) | drift (px) | opacity
@@ -18,6 +18,29 @@ const snow = [
  [5.5,2,21,-9,12,.55],[17,3,18,-13,16,.61],[28.4,2,23,-6,-21,.52],[39,3,20,-10,13,.42],
  [61,2,19,-8,19,.42],[72,3,21,-16,-18,.62],[84,2,18,-11,22,.58],[96,3,23,-15,-15,.65],
 ] as const;
+// Deliberately irregular, deterministic light trails (not a random particle engine).
+const burstRays=[
+ [3,31,22,.78],[18,39,13,.56],[38,33,24,.9],[59,37,15,.5],[77,29,20,.68],
+ [97,40,17,.83],[114,33,12,.48],[135,29,24,.85],[152,40,16,.7],[170,33,19,.57],
+ [191,37,21,.9],[210,32,15,.65],[228,42,12,.54],[247,30,22,.8],[265,37,18,.93],
+ [286,28,23,.65],[303,40,13,.56],[325,35,25,.87],[344,29,15,.64],
+ [8,13,11,.64],[54,19,8,.5],[103,14,13,.78],[149,17,10,.64],[201,14,12,.7],
+ [243,16,8,.59],[293,15,14,.8],[333,18,9,.54]
+] as const;
+function GoldenBurst({side}:{side:"left"|"right"}){
+ return <div className={"vock-gold-burst vock-gold-burst--"+side}>
+  {burstRays.map(([angle,distance,length,strength],index)=><span key={index} style={{"--ray-angle":angle+"deg","--ray-distance":distance+"px","--ray-length":length+"px","--ray-alpha":strength} as CSSProperties}/>)}
+ </div>;
+}
+function CinematicNewYearDetails(){
+ return <div className="vock-cinematic-season-details" aria-hidden="true">
+  <div className="vock-copper-frame"/>
+  <GoldenBurst side="left"/><GoldenBurst side="right"/>
+  {(["left","right"] as const).map(side=><div className={"vock-season-ornaments vock-season-ornaments--"+side} key={side}>
+   <span className="vock-season-ornament"/><span className="vock-season-ornament"/><span className="vock-season-ornament"/>
+  </div>)}
+ </div>;
+}
 export function NewYearEyebrow({ar,eyebrow,campaign}:{ar:boolean;eyebrow:string;campaign:SeasonalCampaign|null|undefined}){
  if(!campaign)return <p className="vock-hero-eyebrow font-mono">{eyebrow}</p>;
  return <p className="vock-hero-eyebrow font-mono vock-season-eyebrow">
@@ -60,6 +83,7 @@ export function NewYearAtmosphere({campaign,previewMotion=false}:{campaign:Seaso
  const mobileIndices=campaign.density==="low"?new Set([0,3,6,12,14,17,26]):new Set([0,1,3,4,6,9,12,13,14,15,17,19,26,27,28,31,33,35].slice(0,mobileCount));
  return <div ref={layer} className="vock-new-year-atmosphere" data-running="no" aria-hidden="true">
    <div className="vock-season-leaks"/>
+   {showCinematicFestive(campaign)&&<CinematicNewYearDetails/>}
    <div className="vock-season-snow">
     {particleIndices.map(i=>{const [x,size,cycle,delay,drift,opacity]=snow[i];return <span key={i} className="vock-season-flake" data-crystal={size>=6?"yes":"no"} data-mobile={mobileIndices.has(i)?"yes":"no"} style={{"--x":x+"%","--size":size+"px","--cycle":cycle+"s","--delay":delay+"s","--drift":drift+"px","--strength":opacity} as CSSProperties}/>})}
    </div>

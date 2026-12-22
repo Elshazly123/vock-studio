@@ -7,14 +7,14 @@ export type SeasonDensity=typeof SEASON_DENSITIES[number];
 export type SeasonalCampaign={
  version:1;enabled:boolean;preset:SeasonPreset;start:string;end:string;
  labelEn:string;labelAr:string;greetingEn:string;greetingAr:string;
- accent:string;density:SeasonDensity;logoShimmer:boolean;sectionTransition:boolean;buttonShimmer:boolean;festiveHats:boolean;
+ accent:string;density:SeasonDensity;logoShimmer:boolean;sectionTransition:boolean;buttonShimmer:boolean;cinematicFestive:boolean;
 };
-type PresetText=Pick<SeasonalCampaign,"labelEn"|"labelAr"|"greetingEn"|"greetingAr"|"accent"|"density"|"festiveHats">;
+type PresetText=Pick<SeasonalCampaign,"labelEn"|"labelAr"|"greetingEn"|"greetingAr"|"accent"|"density"|"cinematicFestive">;
 export const SEASON_TEMPLATES:Record<SeasonPreset,PresetText>={
- "new-year":{labelEn:"2027",labelAr:"2027",greetingEn:"New Year. New Stories.",greetingAr:"سنة جديدة، حكايات جديدة.",accent:"#e5ad76",density:"balanced",festiveHats:true},
- ramadan:{labelEn:"Ramadan",labelAr:"رمضان كريم",greetingEn:"A season of meaningful stories.",greetingAr:"رمضان يجمعنا على حكايات جديدة.",accent:"#d5b36e",density:"low",festiveHats:false},
- eid:{labelEn:"Eid Mubarak",labelAr:"عيد سعيد",greetingEn:"Make every moment a story.",greetingAr:"خلّي كل لحظة حكاية.",accent:"#e7ba83",density:"low",festiveHats:false},
- "black-friday":{labelEn:"Black Friday",labelAr:"بلاك فرايدي",greetingEn:"Make your next story count.",greetingAr:"ابدأ حكايتك الجاية مع VOCK.",accent:"#eb8247",density:"low",festiveHats:false}
+ "new-year":{labelEn:"2027",labelAr:"2027",greetingEn:"New Year. New Stories.",greetingAr:"سنة جديدة، حكايات جديدة.",accent:"#e5ad76",density:"balanced",cinematicFestive:true},
+ ramadan:{labelEn:"Ramadan",labelAr:"رمضان كريم",greetingEn:"A season of meaningful stories.",greetingAr:"رمضان يجمعنا على حكايات جديدة.",accent:"#d5b36e",density:"low",cinematicFestive:false},
+ eid:{labelEn:"Eid Mubarak",labelAr:"عيد سعيد",greetingEn:"Make every moment a story.",greetingAr:"خلّي كل لحظة حكاية.",accent:"#e7ba83",density:"low",cinematicFestive:false},
+ "black-friday":{labelEn:"Black Friday",labelAr:"بلاك فرايدي",greetingEn:"Make your next story count.",greetingAr:"ابدأ حكايتك الجاية مع VOCK.",accent:"#eb8247",density:"low",cinematicFestive:false}
 };
 export const DEFAULT_CAMPAIGN:SeasonalCampaign={version:1,enabled:true,preset:"new-year",start:"2026-12-22",end:"2027-01-03",...SEASON_TEMPLATES["new-year"],logoShimmer:true,sectionTransition:true,buttonShimmer:true};
 const campaignKeys=Object.keys(DEFAULT_CAMPAIGN);
@@ -28,12 +28,13 @@ export function parseSeasonCampaign(value:unknown):SeasonalCampaign|null{
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
  const x=value as Record<string,unknown>;
  const own=(key:string)=>Object.prototype.hasOwnProperty.call(x,key);
- // Accept pre-hat campaign records without allowing unknown fields.
- if(Object.keys(x).some(k=>!campaignKeys.includes(k))||!campaignKeys.every(k=>k==="festiveHats"||own(k))||(own("festiveHats")&&typeof x.festiveHats!=="boolean"))return null;
+ // Normalize pre-cinematic records, including the discarded hats preview, without accepting arbitrary fields.
+ if(Object.keys(x).some(k=>!campaignKeys.includes(k)&&k!=="festiveHats")||!campaignKeys.every(k=>k==="cinematicFestive"||own(k))||(own("cinematicFestive")&&typeof x.cinematicFestive!=="boolean")||(own("festiveHats")&&typeof x.festiveHats!=="boolean"))return null;
  if(x.version!==1||typeof x.enabled!=="boolean"||!SEASON_PRESETS.some(p=>p===x.preset)||!SEASON_DENSITIES.some(d=>d===x.density)||!validSeasonDate(x.start)||!validSeasonDate(x.end)||x.start>x.end||
    !displayText(x.labelEn,28)||!displayText(x.labelAr,28)||!displayText(x.greetingEn,72)||!displayText(x.greetingAr,72)||
    typeof x.accent!=="string"||!/^#[0-9a-f]{6}$/i.test(x.accent)||typeof x.logoShimmer!=="boolean"||typeof x.sectionTransition!=="boolean"||typeof x.buttonShimmer!=="boolean")return null;
- return {...x,festiveHats:own("festiveHats")?x.festiveHats:x.preset==="new-year",labelEn:x.labelEn.trim(),labelAr:x.labelAr.trim(),greetingEn:x.greetingEn.trim(),greetingAr:x.greetingAr.trim(),accent:x.accent.toLowerCase()} as SeasonalCampaign;
+ const {festiveHats:_discarded,...rest}=x;
+ return {...rest,cinematicFestive:own("cinematicFestive")?x.cinematicFestive:x.preset==="new-year",labelEn:x.labelEn.trim(),labelAr:x.labelAr.trim(),greetingEn:x.greetingEn.trim(),greetingAr:x.greetingAr.trim(),accent:x.accent.toLowerCase()} as SeasonalCampaign;
 }
 const cairo=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"});
 export function cairoSeasonDay(now:number):string{
@@ -70,13 +71,14 @@ export function decodeSeasonEnvelope(raw:string):SeasonEnvelope|null{
   return {campaign,updatedAt:value.updatedAt,updatedBy:value.updatedBy};
  }catch{return null;}
 }
+export function showCinematicFestive(campaign:SeasonalCampaign|null|undefined){return campaign?.preset==="new-year"&&campaign.cinematicFestive===true;}
 export function seasonHeroAttributes(campaign:SeasonalCampaign|null|undefined,previewMotion=false){
  return {
   "data-seasonal":campaign?"yes":undefined,
   "data-season-preset":campaign?.preset,
   "data-new-year":campaign?.preset==="new-year"?"2027":undefined, // compatibility with the original edition
   "data-season-logo":campaign?.logoShimmer?"yes":undefined,
-  "data-season-hats":campaign?.preset==="new-year"&&campaign.festiveHats?"yes":undefined,
+  "data-season-cinematic":showCinematicFestive(campaign)?"yes":undefined,
   "data-season-button":campaign?.buttonShimmer?"yes":undefined,
   "data-season-preview-motion":campaign&&previewMotion?"yes":undefined,
  };

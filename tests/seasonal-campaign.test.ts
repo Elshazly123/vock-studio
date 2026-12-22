@@ -71,25 +71,24 @@ test("season attributes are absent outside the campaign and reflect toggle choic
  assert.equal(seasonHeroAttributes(c,true)["data-season-preview-motion"],"yes");
 });
 
-test("festive hats default to New Year only, and follow the independent switch",()=>{
- assert.equal(seasonHeroAttributes(DEFAULT_CAMPAIGN)["data-season-hats"],"yes");
- assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,festiveHats:false})["data-season-hats"],undefined);
- assert.equal(seasonHeroAttributes(null)["data-season-hats"],undefined);
+test("cinematic New Year switch is independent of golden snow and cannot leak into other presets",()=>{
+ assert.equal(seasonHeroAttributes(DEFAULT_CAMPAIGN)["data-season-cinematic"],"yes");
+ assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,density:"none"})["data-season-cinematic"],"yes");
+ assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,cinematicFestive:false})["data-season-cinematic"],undefined);
+ assert.equal(seasonHeroAttributes(null)["data-season-cinematic"],undefined);
  for(const preset of SEASON_PRESETS.filter(p=>p!=="new-year")){
-  assert.equal(SEASON_TEMPLATES[preset].festiveHats,false);
-  assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,preset,festiveHats:true})["data-season-hats"],undefined);
+  assert.equal(SEASON_TEMPLATES[preset].cinematicFestive,false);
+  assert.equal(seasonHeroAttributes({...DEFAULT_CAMPAIGN,preset,cinematicFestive:true})["data-season-cinematic"],undefined);
  }
- const inactive=activeSeasonCampaign({...DEFAULT_CAMPAIGN,enabled:false},Date.parse("2026-12-23T10:00Z"));
- assert.equal(seasonHeroAttributes(inactive)["data-season-hats"],undefined);
- const expired=activeSeasonCampaign(DEFAULT_CAMPAIGN,Date.parse("2027-01-04T10:00Z"));
- assert.equal(seasonHeroAttributes(expired)["data-season-hats"],undefined);
+ assert.equal(seasonHeroAttributes(activeSeasonCampaign({...DEFAULT_CAMPAIGN,enabled:false},Date.parse("2026-12-23T10:00Z")))["data-season-cinematic"],undefined);
 });
-test("pre-hat saved configs migrate safely and malformed switches are rejected",()=>{
- const {festiveHats:_,...legacy}=DEFAULT_CAMPAIGN;
+test("existing campaigns and discarded hats preview settings migrate without accepting invalid keys",()=>{
+ const {cinematicFestive:_,...legacy}=DEFAULT_CAMPAIGN;
  assert.deepEqual(parseSeasonCampaign(legacy),DEFAULT_CAMPAIGN);
- assert.equal(parseSeasonCampaign({...legacy,preset:"eid"})?.festiveHats,false);
- assert.equal(parseSeasonCampaign({...legacy,unexpected:true}),null);
+ assert.deepEqual(parseSeasonCampaign({...legacy,festiveHats:true}),DEFAULT_CAMPAIGN);
+ assert.equal(parseSeasonCampaign({...legacy,preset:"ramadan"})?.cinematicFestive,false);
  assert.equal(parseSeasonCampaign({...legacy,festiveHats:"yes"}),null);
- assert.equal(parseSeasonCampaign({...legacy,festiveHats:undefined}),null);
- assert.deepEqual(parseSeasonCampaign({...DEFAULT_CAMPAIGN,festiveHats:false}),{...DEFAULT_CAMPAIGN,festiveHats:false});
+ assert.equal(parseSeasonCampaign({...legacy,cinematicFestive:"yes"}),null);
+ assert.equal(parseSeasonCampaign({...legacy,unexpected:true}),null);
+ assert.deepEqual(parseSeasonCampaign({...DEFAULT_CAMPAIGN,cinematicFestive:false}),{...DEFAULT_CAMPAIGN,cinematicFestive:false});
 });
