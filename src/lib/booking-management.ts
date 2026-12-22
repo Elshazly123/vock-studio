@@ -14,7 +14,7 @@ type Actor={id:string;isOwner:boolean};
 const slotStart=(date:string,time:string)=>fromZonedTime(date+"T"+time+":00","Africa/Cairo");
 const isoDay=(d:Date)=>d.toISOString().slice(0,10);
 export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:EditInput,actor:Actor,now=new Date()):Promise<{ok:true;delta:number}|{error:string}>{
- const b=await tx.booking.findUnique({where:{id:v.id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,createdAt:true,categoryId:true,price:true,discountAmount:true,depositAmount:true,cancellationHours:true}});
+ const b=await tx.booking.findUnique({where:{id:v.id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,createdAt:true,categoryId:true,price:true,discountAmount:true,depositAmount:true,cancellationHours:true,reelCount:true}});
  if(!b||b.status==="cancelled")return {error:"الحجز غير متاح للتعديل"};
  if(b.updatedAt.toISOString()!==v.version)return {error:"الحجز اتعدل بالفعل، افتحه من جديد"};
  if(b.status==="pending_deposit"&&now.getTime()-b.createdAt.getTime()>=7200000)return {error:"انتهت مهلة الحجز، سجل حجزًا جديدًا"};
@@ -28,7 +28,9 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
  const delta=v.hours-b.tierHours;
  let financial:{price:number;discountAmount:number}|undefined;
  let settlement:{dueCents:number;overpaidCents:number}|undefined;
- if(!entry&&delta!==0){
+ if(!entry&&delta!==0&&b.reelCount){
+  if(!actor.isOwner||b.status!=="confirmed")return {error:"تغيير مدة جلسة الريلز متاح لصاحب الحساب فقط"};
+ }else if(!entry&&delta!==0){
   if(await tx.studioQuote.findUnique({where:{booking:b.id}}))return {error:"تغيير مدة عرض مخصص يتطلب مراجعة العرض أولاً"};
   if(!actor.isOwner||b.status!=="confirmed")return {error:"تغيير مدة الحجز النقدي المؤكد متاح لصاحب الحساب فقط"};
   const tier=await tx.pricingTier.findUnique({where:{categoryId_hours:{categoryId:b.categoryId,hours:v.hours}},select:{price:true,category:{select:{key:true,isActive:true}}}});
@@ -41,7 +43,8 @@ export async function editBookingInTransaction(tx:Prisma.TransactionClient,v:Edi
  if(entry&&v.hours>12)return {error:"جلسة الرصيد حدها 12 ساعة"};
  const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours,b.id,v.date===isoDay(b.date)&&v.startTime===b.startTime&&v.hours===b.tierHours);if(conflict)return {error:conflict};
  if(entry){
-  const w=await tx.hoursWallet.findUniqueOrThrow({where:{id:entry.walletId}});
+  const w=await tx.hoursWallet.findUniqueOrThrow({where:{id:entry.walletId},include:{info:true}});
+  if(w.info&&w.info.state!=="active")return {error:"الباقة غير نشطة"};
   if(slotStart(v.date,v.startTime).getTime()+v.hours*3600000>w.expiresAt.getTime())return {error:"الموعد الجديد يتجاوز صلاحية الباقة"};
   if(delta>w.remainingHours)return {error:"الرصيد المتبقي لا يكفي"};
   if(delta<0&&w.remainingHours-delta>w.totalHours)return {error:"راجع سجل الرصيد مع الإدارة"};
@@ -67,3 +70,5 @@ export async function cancelBookingInTransaction(tx:Prisma.TransactionClient,v:C
  await tx.bookingAudit.create({data:{bookingId:b.id,actorId:actor.id,event:"booking.cancelled",previousStatus:b.status,details:{reason:v.reason,mode:v.mode,cutoffHours:cutoff,refundEligible,restoredHours:restored?b.tierHours:0}}});
  return {ok:true,restoredHours:restored?b.tierHours:0};
 }
+
+

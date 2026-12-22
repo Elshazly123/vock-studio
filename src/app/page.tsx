@@ -25,16 +25,25 @@ import HeroMotionLab from "@/components/HeroMotionLab";
 import {heroLabCatalogPhotos} from "@/lib/hero-lab";
 import {getHeroMotion} from "@/lib/hero-motion-store";
 import {DEFAULT_HERO_MOTION,selectHeroMedia} from "@/lib/hero-motion-settings";
+import {activeSeasonCampaign,seasonHeroAttributes} from "@/lib/seasonal-campaign";
+import {getSeasonCampaign} from "@/lib/seasonal-campaign-store";
+import type {CSSProperties} from "react";
+import {NewYearAtmosphere,NewYearEyebrow,SeasonSeam} from "@/components/NewYearSeason";
+import "./new-year-season.css";
 
 export const revalidate = 30;
 export async function generateMetadata(){const locale=await getLocale();return publicMetadata("/",locale==="ar"?"استوديو تصوير وبودكاست في مدينة نصر، القاهرة":"Photography & podcast studio in Nasr City, Cairo",locale==="ar"?"احجز سيت تصوير في VOCK Studio بمدينة نصر. شاهد أعمال البودكاست والريلز والتصوير الفوتوغرافي، وراجع الباقات والأسعار والمواعيد.":"Book a VOCK Studio set in Nasr City. Explore podcast, reels and photography projects, compare packages and check availability.",locale);}
 
-export default async function HomePage() {
-  const [sets,settings,work,locale,stories,savedMotion,instagramCovers,homePricing]=await Promise.all([
+export default async function HomePage({searchParams}:{searchParams:Promise<{season?:string|string[];motion?:string|string[]}>}) {
+  const params=await searchParams;
+  const preview=process.env.VERCEL_ENV==="preview";
+  const [sets,settings,work,locale,stories,savedMotion,instagramCovers,homePricing,savedSeason]=await Promise.all([
     getPublicCatalog(),
     getHomeSettings(),getHomepagePortfolio(),getLocale(),
-    prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12}),getHeroMotion(),getInstagramCovers(),getHomePricing()
+    prisma.studioShowcase.findMany({where:{published:true},orderBy:{key:"asc"},take:12}),getHeroMotion(),getInstagramCovers(),getHomePricing(),getSeasonCampaign()
   ]);
+  const seasonal=activeSeasonCampaign(savedSeason,Date.now(),preview,params.season);
+  const seasonPreviewMotion=!!seasonal&&preview&&params.motion==="on";
   const frames=settings.heroImages.length ? settings.heroImages.slice(0,6) : (process.env.VERCEL_ENV==="preview" ? Array.from({length:6},(_,i)=>"/images/hero/scene-"+(i+1)+".jpg") : sets.flatMap(st=>st.images).slice(0,6));
   const heroVideo=settings.heroVideoUrl&&/\.(mp4|webm)(\?|$)/i.test(settings.heroVideoUrl)?settings.heroVideoUrl:null;
   const ar=locale==="ar";
@@ -49,16 +58,18 @@ export default async function HomePage() {
 
   return (
     <>
-      {labPhotos.length>=2?<HeroMotionLab config={config} allowPreviewMotion={process.env.VERCEL_ENV==="preview"} frames={heroFrames(labPhotos)} ar={ar} title1={s.hero_title_1} title2={s.hero_title_2} eyebrow={s.hero_eyebrow} description={s.hero_sub} cta={s.hero_cta}/>:<section className="vock-hero vock-cinematic-hero" aria-labelledby="hero-title">
+      {labPhotos.length>=2?<HeroMotionLab campaign={seasonal} seasonPreviewMotion={seasonPreviewMotion} config={config} allowPreviewMotion={process.env.VERCEL_ENV==="preview"} frames={heroFrames(labPhotos)} ar={ar} title1={s.hero_title_1} title2={s.hero_title_2} eyebrow={s.hero_eyebrow} description={s.hero_sub} cta={s.hero_cta}/>:<section className="vock-hero vock-cinematic-hero" {...seasonHeroAttributes(seasonal,seasonPreviewMotion)} style={seasonal?{"--season-accent":seasonal.accent} as CSSProperties:undefined} aria-labelledby="hero-title">
+        {seasonal&&<NewYearAtmosphere campaign={seasonal} previewMotion={seasonPreviewMotion}/>} 
         <CinematicHeroMedia frames={frames.map(src=>({src,unoptimized:publicCatalogUrl(src)||src.startsWith("data:")}))} videoSrc={heroVideo} ar={ar} staticOnly/>
         <div className="vock-intro vock-cinematic-intro">
-          <p className="vock-hero-eyebrow font-mono">{s.hero_eyebrow}</p>
+          <NewYearEyebrow ar={ar} eyebrow={s.hero_eyebrow} campaign={seasonal}/>
           <h1 id="hero-title">{s.hero_title_1} <span>{s.hero_title_2}</span></h1>
           <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{s.hero_sub}</p>
           <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{s.hero_cta}</Link>
           <Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
         </div>
       </section>}
+      <SeasonSeam campaign={seasonal}/>
       <div className="vock-home-flow vock-editorial-home">
       <HomeMotion />
       <nav className="vock-service-strip" aria-label={ar?"خدماتنا":"Services"}>
@@ -146,3 +157,4 @@ export default async function HomePage() {
     </>
   );
 }
+

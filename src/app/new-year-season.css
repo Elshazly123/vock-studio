@@ -1,0 +1,136 @@
+/* VOCK seasonal campaigns — contained in the existing hero. No image/video downloads,
+   no additional animation loop, and no hit testing on decorative effects. */
+.vock-hero[data-seasonal="yes"]{isolation:isolate;--season-ink:color-mix(in srgb,var(--season-accent,#e5ad76) 65%,#fff1ce)}
+.vock-hero[data-seasonal="yes"] .vock-new-year-atmosphere{
+ position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;contain:layout paint;
+}
+.vock-hero[data-seasonal="yes"].vock-cinematic-hero .vock-intro{z-index:3}
+.vock-season-leaks{
+ position:absolute;inset:-12%;opacity:.67;pointer-events:none;
+ background:radial-gradient(ellipse at 5% 13%,color-mix(in srgb,var(--season-accent,#e5ad76) 26%,transparent) 0%,#ef8d2918 19%,transparent 42%),radial-gradient(ellipse at 98% 18%,color-mix(in srgb,var(--season-accent,#e5ad76) 20%,transparent) 0%,#d36c2d17 19%,transparent 43%),radial-gradient(ellipse at 80% 105%,#ad602d24,transparent 40%);
+ animation:vock-season-light 12s ease-in-out infinite alternate;
+}
+.vock-season-snow,.vock-season-stars{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.vock-season-flake{
+ position:absolute;left:var(--x);top:-14px;height:calc(100% + 28px);width:12px;
+ animation:vock-season-fall var(--cycle) linear var(--delay) infinite;
+}
+.vock-season-flake::before{
+ content:"";position:absolute;inset:0 auto auto 0;width:var(--size);height:var(--size);
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 35%,#fff8e9,var(--season-ink,#f4cd99) 57%,var(--season-accent,#b98551) 100%);
+ box-shadow:0 0 7px color-mix(in srgb,var(--season-accent,#f5cb82) 43%,transparent);
+ opacity:var(--strength);
+}
+.vock-season-flake[data-crystal="yes"]::before{
+ width:calc(var(--size) + 2px);height:calc(var(--size) + 2px);border-radius:0;
+ background:
+ linear-gradient(0deg,transparent 42%,#fff1d4 43%,#ffe6b1 57%,transparent 58%),
+ linear-gradient(60deg,transparent 42%,#ffe6b1 43%,#ffe6b1 57%,transparent 58%),
+ linear-gradient(120deg,transparent 42%,#fff1d4 43%,#ffe6b1 57%,transparent 58%);
+ box-shadow:none;
+ filter:drop-shadow(0 0 4px #e7ae6d75);
+}
+.vock-season-stars>span{
+ position:absolute;left:var(--sx);top:var(--sy);width:13px;height:13px;opacity:.16;
+ background:linear-gradient(0deg,transparent 15%,#f6d6a9 50%,transparent 85%),linear-gradient(90deg,transparent 15%,#f6d6a9 50%,transparent 85%);
+ clip-path:polygon(50% 0,58% 43%,100% 50%,58% 57%,50% 100%,42% 57%,0 50%,42% 43%);
+ animation:vock-season-star 10s ease-in-out var(--twinkle-delay) infinite;
+}
+.vock-hero[data-seasonal="yes"] .vock-season-eyebrow{
+ display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;
+ margin:0 auto;line-height:1.15;letter-spacing:normal;color:var(--season-ink,#f3c693);
+}
+.vock-season-year{
+ display:inline-block;max-width:100%;overflow-wrap:anywhere;font-family:inherit;font-size:clamp(21px,2.3vw,33px);font-weight:900;letter-spacing:.035em;
+ font-variant-numeric:lining-nums tabular-nums;
+ color:#f6cb94;background-image:linear-gradient(112deg,#aa6037 0%,var(--season-ink,#edb67c) 27%,#fff1ce 42%,var(--season-accent,#d29658) 56%,#b26c3c 74%,#f1bc82 100%);
+ background-size:210% 100%;background-position:95% 50%;
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;
+ animation:vock-season-metal 8s ease-in-out infinite;
+}
+.vock-season-divider{height:20px;width:1px;flex:none;background:linear-gradient(transparent,var(--season-accent,#e5ad76),transparent)}
+.vock-season-greeting{font-size:clamp(10px,1.06vw,13px);font-weight:600;letter-spacing:.085em;text-transform:uppercase;text-shadow:0 2px 16px #050403bb}
+[dir="rtl"] .vock-season-greeting{letter-spacing:0;text-transform:none}
+.vock-hero[data-season-button="yes"] .vock-hero-actions .btn-primary{position:relative;overflow:hidden;isolation:isolate;box-shadow:0 0 18px #f3a4513d}
+.vock-hero[data-season-button="yes"] .vock-hero-actions .btn-primary::after{
+ content:"";position:absolute;inset:-14% auto -14% -65%;width:38%;pointer-events:none;
+ background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--season-accent,#ffdd9d) 45%,transparent),transparent);transform:skewX(-18deg);
+ animation:vock-season-button 8.5s ease-in-out 1.7s infinite;
+}
+.vock-new-year-atmosphere :is(.vock-season-leaks,.vock-season-flake,.vock-season-stars>span),
+.vock-hero[data-seasonal="yes"] .vock-season-year,
+.vock-hero[data-season-button="yes"] .vock-hero-actions .btn-primary::after{animation-play-state:paused}
+.vock-new-year-atmosphere[data-running="yes"] :is(.vock-season-leaks,.vock-season-flake,.vock-season-stars>span),
+.vock-hero[data-seasonal="yes"]:has(.vock-new-year-atmosphere[data-running="yes"]) .vock-season-year,
+.vock-hero[data-season-button="yes"]:has(.vock-new-year-atmosphere[data-running="yes"]) .vock-hero-actions .btn-primary::after{animation-play-state:running}
+@keyframes vock-season-fall{
+ 0%{transform:translate3d(0,-9px,0);opacity:0}
+ 9%{opacity:1}
+ 94%{opacity:1}
+ 100%{transform:translate3d(var(--drift),100%,0);opacity:0}
+}
+@keyframes vock-season-light{0%{transform:translate3d(-1.5%,0,0);opacity:.46}100%{transform:translate3d(1.6%,-1%,0);opacity:.76}}
+@keyframes vock-season-star{0%,17%,70%,100%{opacity:.13;transform:scale(.62)}38%,49%{opacity:.75;transform:scale(1.12)}}
+@keyframes vock-season-metal{0%,17%,100%{background-position:95% 50%}48%,68%{background-position:5% 50%}}
+@keyframes vock-season-button{0%,14%{transform:translateX(0) skewX(-18deg)}36%,100%{transform:translateX(475%) skewX(-18deg)}}
+@media(max-width:760px){
+ .vock-season-flake[data-mobile="no"]{display:none}
+ .vock-season-stars>span:nth-child(n+3){display:none}
+ .vock-hero[data-seasonal="yes"] .vock-season-eyebrow{gap:7px}
+ .vock-season-divider{height:15px}
+ .vock-season-year{font-size:25px}
+ .vock-season-greeting{font-size:10px;letter-spacing:.025em}
+}
+/* Reduced motion stays still, unless a user explicitly opts into motion in preview. */
+@media(prefers-reduced-motion:reduce){
+ .vock-hero[data-seasonal="yes"]:not([data-season-preview-motion="yes"]) :is(.vock-season-flake,.vock-season-stars>span){display:none}
+ .vock-hero[data-seasonal="yes"]:not([data-season-preview-motion="yes"]) :is(.vock-season-year,.vock-season-leaks),
+ .vock-hero[data-seasonal="yes"]:not([data-season-preview-motion="yes"]) .vock-hero-actions .btn-primary::after{animation:none!important}
+}
+
+
+/* Preset-specific motifs, without importing imagery or changing the photo gallery. */
+.vock-hero[data-season-preset="ramadan"] .vock-season-flake[data-crystal="yes"]::before{
+ border-radius:50%;background:transparent;box-shadow:inset 3px -1px 0 0 var(--season-ink,#f4cd99);transform:rotate(-24deg) scale(1.12);
+}
+.vock-hero[data-season-preset="eid"] .vock-season-flake[data-crystal="yes"]::before{
+ clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);background:var(--season-ink,#f4cd99);border-radius:0;
+}
+.vock-hero[data-season-preset="black-friday"] .vock-season-flake[data-crystal="yes"]::before{
+ width:2px;height:10px;border-radius:2px;background:var(--season-ink,#f4cd99);transform:rotate(25deg);
+}
+.vock-hero[data-season-preset="black-friday"] .vock-season-stars{display:none}
+.vock-hero[data-season-preset]:not([data-season-preset="new-year"]) .vock-season-year{font-size:clamp(18px,2vw,27px)}
+.vock-season-greeting{max-width:100%;overflow-wrap:anywhere;text-align:center}
+
+/* VOCK mark: a restrained metallic highlight clipped to the actual wordmark. */
+body:has(.vock-hero[data-season-logo="yes"] .vock-new-year-atmosphere[data-running="yes"]) .vock-site-header[data-vock-home="yes"] .vock-header-brand>span:first-child,
+.vock-season-preview:has(.vock-hero[data-season-logo="yes"] .vock-new-year-atmosphere[data-running="yes"]) .vock-season-preview-mark{
+ display:inline-block;
+ background-image:linear-gradient(105deg,#faf6f1 25%,#e8ab74 45%,#fff3dc 50%,#e8ab74 55%,#faf6f1 75%);
+ background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+ background-size:350% 100%;background-position:100% 50%;animation:vock-season-logo 12s ease-in-out 2s infinite;
+}
+body:has(.vock-hero[data-season-logo="yes"] .vock-new-year-atmosphere[data-running="yes"]) .vock-site-header[data-vock-home="yes"] .vock-header-brand>span:first-child>span,
+.vock-season-preview:has(.vock-hero[data-season-logo="yes"] .vock-new-year-atmosphere[data-running="yes"]) .vock-season-preview-mark>span{-webkit-text-fill-color:currentColor}
+@keyframes vock-season-logo{
+ 0%,10%{background-position:100% 50%}
+ 27%,100%{background-position:0% 50%}
+}
+/* A contained one-shot wash between the perspective gallery and the service strip.
+   It adds no vertical layout space or hit-testing area. */
+.vock-season-seam{position:relative;height:0;isolation:isolate;pointer-events:none;z-index:1}
+.vock-season-seam::before,.vock-season-seam::after{content:"";position:absolute;pointer-events:none;inset-inline:0;top:0}
+.vock-season-seam::before{
+ height:28px;background:linear-gradient(180deg,color-mix(in srgb,var(--season-accent,#e5ad76) 9%,transparent),transparent);
+}
+.vock-season-seam::after{
+ height:1px;background:linear-gradient(90deg,transparent 5%,color-mix(in srgb,var(--season-accent,#e5ad76) 50%,transparent) 50%,transparent 95%);
+ transform-origin:center;animation:vock-season-seam 1.7s cubic-bezier(.22,.7,.17,1) both;
+}
+@keyframes vock-season-seam{0%{transform:scaleX(.12);opacity:0}48%{opacity:1}100%{transform:scaleX(1);opacity:.68}}
+@media(prefers-reduced-motion:reduce){
+ body:has(.vock-hero[data-season-preview-motion="yes"] .vock-new-year-atmosphere[data-running="yes"]) .vock-site-header[data-vock-home="yes"] .vock-header-brand>span:first-child{animation-duration:12s!important;animation-iteration-count:infinite!important}
+ .vock-season-seam::after{animation:none!important;opacity:.68}
+}

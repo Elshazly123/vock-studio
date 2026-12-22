@@ -62,6 +62,8 @@ model Booking {
   setId         String
   categoryId    String
   tierHours     Int
+  reelCount     Int? // single-session reel package snapshot
+  reelPackageName String?
   customerName  String
   customerPhone String
   customerEmail String
@@ -71,6 +73,7 @@ model Booking {
   depositAmount Float
   cancellationHours Int @default(24)
   status        String   @default("pending_deposit")
+  archivedAt      DateTime? // visibility only; the booking remains cancelled
   // pending_deposit -> pending_verification -> confirmed | cancelled
   paymentProofUrl String?
   couponCode      String?
@@ -292,6 +295,7 @@ model PublicRateLimit {
 
 model HoursWallet {
  id String @id @default(cuid())
+ serviceKey String @default("location")
  customerName String
  customerPhone String
  customerEmail String
@@ -302,6 +306,9 @@ model HoursWallet {
  createdAt DateTime @default(now())
  createdBy String
  entries HoursEntry[]
+ payments WalletPayment[]
+ events WalletEvent[]
+ info HoursWalletInfo?
  @@index([customerPhone])
  @@index([expiresAt])
 }
@@ -388,6 +395,9 @@ model Quotation {
   updatedAt DateTime @updatedAt
   viewedAt DateTime?
   acceptedAt DateTime?
+  walletServiceKey String?
+  walletHours Int?
+  walletValidityDays Int?
   @@index([createdAt])
 }
 
@@ -443,4 +453,71 @@ model StudioIncident {
   lastSeen DateTime @default(now())
   @@id([hour,operation,code])
   @@index([lastSeen])
+}
+
+
+// Internal-only package templates and per-wallet customer access metadata.
+model InternalHoursOffer {
+ id String @id @default(cuid())
+ serviceKey String @default("location")
+ name String
+ hours Int
+ price Float
+ validityDays Int?
+ active Boolean @default(true)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+
+model HoursWalletInfo {
+ walletId String @id
+ label String
+ renewedFromId String?
+ quoteId String? @unique
+ state String @default("active")
+ frozenAt DateTime?
+ codeHash String? @unique
+ version Int @default(0)
+ updatedAt DateTime @updatedAt
+ wallet HoursWallet @relation(fields:[walletId], references:[id], onDelete:Restrict)
+}
+
+
+model WalletPayment {
+ id String @id
+ walletId String
+ kind String
+ amountCents Int
+ method String
+ reference String @default("")
+ actorId String
+ reason String @default("")
+ createdAt DateTime @default(now())
+ wallet HoursWallet @relation(fields:[walletId],references:[id],onDelete:Restrict)
+ @@index([walletId,createdAt])
+ @@index([createdAt])
+}
+model WalletEvent {
+ id String @id @default(cuid())
+ walletId String
+ event String
+ actorId String
+ details Json
+ createdAt DateTime @default(now())
+ wallet HoursWallet @relation(fields:[walletId],references:[id],onDelete:Restrict)
+ @@index([walletId,createdAt])
+}
+
+
+// Contact-only single-session reels offers, never hours-wallet credits.
+model ReelCountOffer {
+ id String @id @default(cuid())
+ name String
+ reelCount Int
+ sessionHours Int?
+ price Float
+ active Boolean @default(true)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([active,reelCount])
 }

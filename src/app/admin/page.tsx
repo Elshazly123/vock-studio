@@ -18,7 +18,7 @@ export default async function AdminPage({searchParams}:{searchParams:Promise<{se
   const params=await searchParams;
   const booking=user.canBookings&&params.section==="bookings"&&recordId.safeParse(params.booking).success?params.booking:undefined;
   const customer=user.canBookings&&params.section==="crm"&&recordId.safeParse(params.clientBooking).success?await prisma.booking.findUnique({where:{id:params.clientBooking},select:{customerPhone:true}}):null;
-  const task=typeof params.task==="string"&&["review","deposit","follow","due","unpaid"].includes(params.task)?params.task:undefined;
+  const task=typeof params.task==="string"&&["review","deposit","follow","due","unpaid","expiry"].includes(params.task)?params.task:undefined;
   const bookings = user.canBookings ? await queryBookingPage(1,booking??"",params.section==="bookings"&&task==="review"?"pending_verification":params.section==="bookings"&&task==="deposit"?"pending_deposit":"") : {rows:[],total:0,page:1,pageSize:PAGE_SIZE};
 
   const sets = user.canSets
@@ -56,3 +56,4 @@ export default async function AdminPage({searchParams}:{searchParams:Promise<{se
     />
   );
 }
+

@@ -8,9 +8,11 @@ import {HERO_LAB_MODES,type HeroLabMode} from "@/lib/hero-lab";
 import {depthPanel,depthPanelCount} from "@/lib/hero-depth";
 import {heroPlaybackEnabled,heroImagesReady} from "@/lib/hero-motion-runtime";
 import {DEFAULT_HERO_MOTION,type HeroMotionSettings} from "@/lib/hero-motion-settings";
+import {NewYearAtmosphere,NewYearEyebrow} from "./NewYearSeason";
+import {seasonHeroAttributes,type SeasonalCampaign} from "@/lib/seasonal-campaign";
 
 type Frame={src:string;unoptimized:boolean};
-type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string;config?:HeroMotionSettings;showModes?:boolean;adminPreview?:boolean;allowPreviewMotion?:boolean};
+type Props={frames:Frame[];ar:boolean;title1:string;title2:string;eyebrow:string;description:string;cta:string;config?:HeroMotionSettings;showModes?:boolean;adminPreview?:boolean;allowPreviewMotion?:boolean;campaign?:SeasonalCampaign|null;seasonEditor?:boolean;seasonPreviewMotion?:boolean};
 
 const labels={
  depth:{en:"Depth gallery",ar:"معرض المنظور"},
@@ -19,12 +21,13 @@ const labels={
  editorial:{en:"Editorial studio",ar:"عرض تحريري"},
 };
 
-export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta,config=DEFAULT_HERO_MOTION,showModes=false,adminPreview=false,allowPreviewMotion=false}:Props){
+export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,description,cta,config=DEFAULT_HERO_MOTION,showModes=false,adminPreview=false,allowPreviewMotion=false,campaign=null,seasonEditor=false,seasonPreviewMotion=false}:Props){
  const stage=useRef<HTMLDivElement>(null);
  const timeline=useRef<gsap.core.Timeline|null>(null);
  const syncDepth=useRef<()=>void>(()=>{});
  const [mode,setMode]=useState<HeroLabMode>(config.mode);
- const publicHero=!adminPreview&&!showModes;
+ const publicHero=(!adminPreview||seasonEditor)&&!showModes;
+ const seasonal=publicHero?campaign:null;
  const actionsBelow=publicHero&&mode==="depth";
  const drag=useRef<{x:number;offset:number;id:number}|null>(null);
  const offset=useRef(0);
@@ -210,7 +213,8 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
  const select=(next:HeroLabMode)=>{setMode(next);offset.current=0;setChoice("on")};
 
  return <div className="vock-hero-lab" data-lab-mode={mode} data-public-hero={publicHero?"yes":"no"}>
-   <section className="vock-hero vock-lab-hero" data-mode={mode} data-background={background} data-background-motion={backgroundMotion&&enabled&&visible&&inView?"yes":"no"} style={{"--vock-ambient-strength":backgroundIntensity} as CSSProperties} data-lighting={config.lighting?"yes":"no"} data-intro={config.intro?"yes":"no"} aria-labelledby={adminPreview?"hero-admin-title":"hero-title"}>
+   <section className="vock-hero vock-lab-hero" {...seasonHeroAttributes(seasonal,seasonPreviewMotion)} data-mode={mode} data-background={background} data-background-motion={backgroundMotion&&enabled&&visible&&inView?"yes":"no"} style={{"--vock-ambient-strength":backgroundIntensity,...(seasonal?{"--season-accent":seasonal.accent}:{})} as CSSProperties} data-lighting={config.lighting?"yes":"no"} data-intro={config.intro?"yes":"no"} aria-labelledby={adminPreview?"hero-admin-title":"hero-title"}>
+     {seasonal&&<NewYearAtmosphere campaign={seasonal} previewMotion={seasonPreviewMotion}/>}
      {mode==="depth"&&<div className="vock-depth-atmosphere" aria-hidden="true"><div className="vock-ambient-glow"/><div className="vock-ambient-architecture"/><div className="vock-ambient-grain"/></div>}
      <div key={mode+signature} ref={stage} className="vock-lab-stage" data-motion-running={running?"yes":"no"} data-motion-preference={motionPreference} data-images-ready={ready?"yes":"no"} data-draggable={mode==="depth"&&config.interactive&&enabled?"yes":"no"} aria-hidden="true"
        onPointerDown={e=>{if(mode!=="depth"||!config.interactive||!enabled||e.button!==0)return;drag.current={x:e.clientX,offset:offset.current,id:e.pointerId};timeline.current?.pause();syncDepth.current();try{e.currentTarget.setPointerCapture(e.pointerId)}catch{drag.current=null;syncDepth.current()}}}
@@ -224,13 +228,13 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
        {mode==="editorial"&&inset&&<div className="vock-lab-inset">{photo(inset,4,true)}</div>}
      </div>
      <div className="vock-intro vock-lab-copy">
-       <p className="vock-hero-eyebrow font-mono">{eyebrow}</p>
+       <NewYearEyebrow ar={ar} eyebrow={eyebrow} campaign={seasonal}/>
        <h1 id={adminPreview?"hero-admin-title":"hero-title"}>{title1} <span>{title2}</span></h1>
        <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{description}</p>
        {!actionsBelow&&<div className="vock-hero-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>}
      </div>
-     {actionsBelow&&<div className="vock-hero-actions vock-depth-actions"><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>}
-     {publicHero&&(previewOverride||config.autoplay||choice==="on")&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
+     {actionsBelow&&<div className="vock-hero-actions vock-depth-actions">{adminPreview?<><span className="btn-primary">{cta}</span><span className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</span></>:<><Link href="/sets" className="btn-primary">{cta}</Link><Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></>}</div>}
+     {publicHero&&!adminPreview&&(previewOverride||config.autoplay||choice==="on")&&ready&&<button type="button" className="vock-gallery-access-control" onClick={()=>setChoice(enabled?"off":"on")} aria-label={enabled?(ar?"إيقاف حركة معرض الصور":"Pause photo gallery motion"):(ar?"استئناف حركة معرض الصور":"Resume photo gallery motion")}>{enabled?(ar?"إيقاف الحركة":"Pause gallery"):(ar?"استئناف الحركة":"Resume gallery")}</button>}
    </section>
    {!publicHero&&<div className="vock-lab-toolbar">
      <div className="vock-lab-toolbar-inner">
@@ -245,3 +249,4 @@ export default function HeroMotionLab({frames,ar,title1,title2,eyebrow,descripti
    </div>}
  </div>;
 }
+

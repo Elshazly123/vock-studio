@@ -10,7 +10,7 @@ export const job=z.object({booking:recordId,editor:short,reels:z.coerce.number()
 export const quoteConversion=z.object({id:recordId,setId:recordId,categoryId:recordId,hours:z.coerce.number().int().min(1).max(24),phone,date:day,start:time});
 export async function saveLeadInTransaction(tx:Prisma.TransactionClient,input:z.infer<typeof lead>){
  const {version,...v}=input;
- if(!await tx.booking.findFirst({where:{customerPhone:v.phone},select:{id:true}}))throw Error("Unknown client");
+ if(!await tx.booking.findFirst({where:{customerPhone:v.phone},select:{id:true}})&&!await tx.hoursWallet.findFirst({where:{customerPhone:v.phone},select:{id:true}}))throw Error("Unknown client");
  if(!version)await tx.studioLead.create({data:{...v,version:1}});
  else await tx.studioLead.update({where:{phone:v.phone,version},data:{...v,version:version+1}});
 }
@@ -26,7 +26,7 @@ export async function saveJobInTransaction(tx:Prisma.TransactionClient,input:z.i
 }
 export async function convertQuoteInTransaction(tx:Prisma.TransactionClient,v:z.infer<typeof quoteConversion>,actorId:string){
  const q=await tx.quotation.findUnique({where:{id:v.id}});
- if(!q||q.status!=="accepted"||!isFutureBookingSlot(v.date,v.start))return "راجع صلاحية العرض والميعاد";
+ if(!q||q.status!=="accepted"||q.walletServiceKey||!isFutureBookingSlot(v.date,v.start))return "راجع صلاحية العرض والميعاد";
  if(await tx.studioQuote.findUnique({where:{quote:v.id}}))return "العرض مرتبط بحجز بالفعل";
  const cat=await tx.pricingCategory.findFirst({where:{id:v.categoryId,isActive:true}});
  if(!cat||isHoursPackage(cat.key,v.hours)||!await tx.set.findFirst({where:{id:v.setId,isActive:true}}))return "اختار خدمة ولوكيشن متاحين";
@@ -38,3 +38,4 @@ export async function convertQuoteInTransaction(tx:Prisma.TransactionClient,v:z.
  return "تم إنشاء الطلب. أكّد الحجز من لوحة الحجوزات بعد المراجعة";
 
 }
+

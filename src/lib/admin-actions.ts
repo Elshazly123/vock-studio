@@ -22,6 +22,9 @@ import {currentCancellationHours} from "./cancellation-policy";
 import { getDepositPolicy, depositPolicySchema } from "@/lib/deposit-policy";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { PUBLIC_CATALOG_TAG, PUBLIC_CONTACT_TAG, PUBLIC_HOME_MEDIA_TAG, PUBLIC_HOME_PRICING_TAG } from "./public-cache-policy";
+import {bookingArchiveInput,setBookingArchiveInTransaction} from "./booking-archive";
+import {resolveReelPackageBooking} from "./reel-package-booking";
+import {readBookingStatistics} from "./booking-statistics";
 import {queryBookingPage} from "./booking-list";
 import {paymentInput,recordPaymentInTransaction,paymentTotals} from "./booking-finance";
 import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBookingInTransaction} from "./booking-management";
@@ -109,17 +112,20 @@ export async function deleteBooking(bookingId: string) {
   });
 }
 
-export async function createBookingAdmin(input: z.input<typeof bookingFields>): Promise<{ok:true}|{error:string}> {
+export async function createBookingAdmin(input: z.input<typeof bookingFields>&{reelPackage?:{id:string;expectedPrice:number;expectedCount:number}}): Promise<{ok:true}|{error:string}> {
   const user=await requirePermission("canBookings");
   const parsed = bookingFields.extend({
     customerPhone: z.string().trim().min(1).max(30).regex(/^\+?[\d ()-]+$/),
+    reelPackage:z.object({id:recordId,expectedPrice:z.number().finite().positive().max(1000000),expectedCount:z.number().int().min(1).max(1000)}).optional(),
   }).safeParse({
     ...input, customerEmail: input?.customerEmail || "no-email@vockstudio.com",
   });
   if (!parsed.success) return {error:"راجع بيانات العميل والتاريخ ووقت الحجز والمدة"};
-  const {date,...data}=parsed.data;
+  const {date,reelPackage,...data}=parsed.data;
   return serializable(async (tx) => {
-    const tier = await tx.pricingTier.findUnique({
+    const preset=reelPackage?await resolveReelPackageBooking(tx,{...reelPackage,categoryId:data.categoryId,hours:data.tierHours}):null;
+    if(preset&&"error" in preset)return {error:preset.error??"الباقة غير متاحة"};
+    const tier = preset?{price:preset.price,category:{key:"reels",isActive:true}}:await tx.pricingTier.findUnique({
       where: { categoryId_hours: { categoryId: data.categoryId, hours: data.tierHours } }, select: { price: true, category: { select: { key: true, isActive:true } } },
     });
     if (!tier?.category.isActive || isHoursPackage(tier.category.key,data.tierHours) || !await tx.set.findFirst({where:{id:data.setId,isActive:true},select:{id:true}})) return {error:"الباقة أو اللوكيشن غير متاح"};
@@ -127,11 +133,11 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>): 
     if (conflict) return {error:conflict};
     const booking=await tx.booking.create({
       data: {
-        ...data, date: dateRange(date).gte, price: tier.price,
+        ...data,...(preset?.snapshot??{}), date: dateRange(date).gte, price: tier.price,
         depositAmount: depositFor(tier.price,tier.category.key,await getDepositPolicy(tx)), cancellationHours:await currentCancellationHours(tx),status: "confirmed",
       },select:{id:true},
     });
-    await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual"}});
+    await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual",...(preset?{details:{reelPackageId:reelPackage!.id,reelCount:preset.snapshot.reelCount,packageName:preset.snapshot.reelPackageName,price:preset.price}}:{})}});
     return {ok:true} as const;
   }).catch(async error=>{
     if(isCapacityConflict(error))return {error:"الموعد غير متاح، اختار موعد تاني"};
@@ -384,22 +390,9 @@ export async function removeWaitlistEntry(id: string) {
 // ---------- إحصائيات ----------
 
 export async function getStats() {
-  await requirePermission("canBookings");
-
-  // Aggregate in PostgreSQL, never pull receipt images or customer details for statistics.
-  const where={status:"confirmed"};
-  const [totals,sets,categories,walletSales,discounts]=await Promise.all([
-    prisma.booking.aggregate({where,_sum:{price:true},_count:{_all:true}}),
-    prisma.booking.groupBy({by:["setId"],where,_count:{setId:true},orderBy:{_count:{setId:"desc"}},take:1}),
-    prisma.booking.groupBy({by:["categoryId"],where,_count:{categoryId:true},orderBy:{_count:{categoryId:"desc"}},take:1}),
-    prisma.hoursWallet.aggregate({_sum:{paidAmount:true}}),
-    prisma.booking.aggregate({where,_sum:{discountAmount:true}})
-  ]);
-  const [set,category]=await Promise.all([
-    sets[0]?prisma.set.findUnique({where:{id:sets[0].setId},select:{name:true}}):null,
-    categories[0]?prisma.pricingCategory.findUnique({where:{id:categories[0].categoryId},select:{label:true}}):null
-  ]);
-  return {totalRevenue:totals._sum.price??0,walletSales:walletSales._sum.paidAmount??0,confirmedDiscounts:discounts._sum.discountAmount??0,totalBookings:totals._count._all,topSetName:set?.name??"—",topSetCount:sets[0]?._count.setId??0,topCategoryName:category?.label??"—",topCategoryCount:categories[0]?._count.categoryId??0};
+  const user=await requirePermission("canBookings");
+  try{return await prisma.$transaction(tx=>readBookingStatistics(tx,user.isOwner),{isolationLevel:"RepeatableRead",timeout:12000});}
+  catch(e){await recordIncident("admin.overview",e);throw Error("Statistics unavailable");}
 }
 
 // ---------- بوستات انستجرام مختارة ----------
@@ -589,17 +582,9 @@ export async function loadHoursWallets(search:string=""){
 export async function purchaseHoursWallet(input:{customerName:string;customerPhone:string;customerEmail:string;hours:number;expires:string;paymentConfirmed:boolean;purchaseKey:string}){
  const user=await requirePermission("canPricing");
  const parsed=z.object({customerName:z.string().trim().min(2).max(150),customerPhone:z.string().regex(/^01[0125][0-9]{8}$/),customerEmail:z.string().trim().email().max(254),hours:z.number().int().min(20).max(1000),expires:day,paymentConfirmed:z.literal(true),purchaseKey:z.string().uuid()}).parse(input);
- const expiresAt=fromZonedTime(parsed.expires+"T23:59:59.999","Africa/Cairo");
- if(expiresAt<=new Date())return {error:"اختار تاريخ صلاحية مستقبلي"};
- return serializable(async tx=>{
-  const old=await tx.hoursWallet.findUnique({where:{id:parsed.purchaseKey}});
-  if(old)return old.customerName===parsed.customerName&&old.customerPhone===parsed.customerPhone&&old.customerEmail===parsed.customerEmail&&old.totalHours===parsed.hours&&old.expiresAt.getTime()===expiresAt.getTime()?{ok:true}:{error:"طلب الشراء اتغير"};
-  const tier=await tx.pricingTier.findFirst({where:{hours:parsed.hours,category:{key:"location",isActive:true}},select:{price:true}});
-  if(!tier||tier.price<=0)return {error:"الباقة غير متاحة"};
-  const wallet=await tx.hoursWallet.create({data:{id:parsed.purchaseKey,customerName:parsed.customerName,customerPhone:parsed.customerPhone,customerEmail:parsed.customerEmail,totalHours:parsed.hours,remainingHours:parsed.hours,paidAmount:tier.price,expiresAt,createdBy:user.id}});
-  await tx.hoursEntry.create({data:{walletId:wallet.id,kind:"purchase",hours:parsed.hours,actorId:user.id}});
-  return {ok:true};
- });
+ // Retired legacy mutation: all new sales must record a payment method.
+ return {error:"استخدم قسم باقات ورصيد الساعات لتسجيل البيع وطريقة الدفع"};
+
 }
 export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number}):Promise<{ok?:boolean;error?:string;bookingId?:string}>{
  const user=await requirePermission("canBookings");
@@ -614,13 +599,21 @@ export async function redeemHoursWallet(input:{walletId:string;setId:string;date
 
 export async function loadBookingPage(page:number,search:string,status:string){
  await requirePermission("canBookings");
- const parsed=z.object({page:z.number().int().min(1).max(10000),search:z.string().trim().max(100),status:z.enum(["","confirmed","pending_deposit","pending_verification","cancelled"])}).parse({page,search,status});
+ const parsed=z.object({page:z.number().int().min(1).max(10000),search:z.string().trim().max(100),status:z.enum(["","confirmed","pending_deposit","pending_verification","cancelled","archived"])}).parse({page,search,status});
  return queryBookingPage(parsed.page,parsed.search,parsed.status);
+}
+
+export async function setCancelledBookingArchive(input:unknown){
+ const user=await requirePermission("canBookings");
+ if(!user.isOwner)return {error:"صاحب الحساب فقط يمكنه مسح الحجوزات أو استعادتها"};
+ const v=bookingArchiveInput.safeParse(input);if(!v.success)return {error:"الحجز غير صالح"};
+ try{return await serializable(tx=>setBookingArchiveInTransaction(tx,v.data,user));}
+ catch(e){await recordIncident("booking.archive",e);return {error:"تعذر تغيير الأرشيف؛ حاول مرة أخرى"};}
 }
 
 export async function getBookingManagement(id:string){
  const user=await requirePermission("canBookings");recordId.parse(id);
- const b=await prisma.booking.findUnique({where:{id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,price:true,discountAmount:true,depositAmount:true,categoryId:true,cancellationHours:true}});
+ const b=await prisma.booking.findUnique({where:{id},select:{id:true,setId:true,date:true,startTime:true,tierHours:true,status:true,updatedAt:true,price:true,discountAmount:true,depositAmount:true,categoryId:true,cancellationHours:true,reelCount:true,reelPackageName:true}});
  if(!b)return null;
  const [entry,history]=await Promise.all([prisma.hoursEntry.findFirst({where:{bookingId:id,kind:"redeem"},select:{wallet:{select:{remainingHours:true,totalHours:true,expiresAt:true}}}}),prisma.bookingAudit.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,event:true,actorId:true,details:true,createdAt:true}})]);
  const [totals,tiers,payments]=await Promise.all([paymentTotals(prisma,id),prisma.pricingTier.findMany({where:{categoryId:b.categoryId,category:{isActive:true}},select:{hours:true,price:true,category:{select:{key:true}}},orderBy:{hours:"asc"}}),user.isOwner?prisma.bookingPayment.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,kind:true,amountCents:true,method:true,reason:true,createdAt:true}}):[]]);
@@ -668,3 +661,5 @@ export async function studioAgenda(start:string,phone="",span=7){
   return {...r,date:date.toISOString().slice(0,10),net:net/100,price,due:Math.max(0,Math.round(price*100)-net)/100};
  })};
 }
+
+

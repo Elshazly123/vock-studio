@@ -20,7 +20,7 @@ export function ExecutiveReport({locale}:{locale:Locale}){
   {error?<div className="va-error" role="alert">{t("تعذر تحميل التقرير. حاول مرة أخرى.","Could not load report. Retry.")}</div>:!report?<p className="va-loading" role="status">{t("جاري حساب المؤشرات…","Calculating indicators…")}</p>:<>
    <p className="va-muted">{t("الفترة: من","Period:")} {report.window.start} {t("حتى قبل","through before")} {report.window.end} · {t("أيام مكتملة بتوقيت القاهرة","completed Cairo calendar days")}</p>
    <div className="va-metrics">
-    {metric(t("صافي التحصيل المسجل","Recorded net collections"),money(report.net),t("دفعات − مستردات حسب تاريخ الحركة","Payments less refunds by transaction date"))}
+    {metric(t("صافي التحصيل المسجل","Recorded net collections"),money(report.net),t("الحجوزات + الباقات − المستردات حسب تاريخ الحركة","Bookings + wallets less refunds by transaction date"))}
     {metric(t("إشغال أوقات الحجز","Booking window occupancy"),pct(report.occupancyRate),`${num(report.occupied)} / ${num(report.available)} ${t("ساعة تشغيل","operating hours")}`)}
     {metric(t("عملاء متكررون","Returning clients"),pct(report.repeatRate),`${num(report.returning)} / ${num(report.clients)} ${t("عميل","clients")}`)}
     {metric(t("تحويل زيارات الموقع لحجز مؤكد","Website visit conversion"),pct(report.conversionRate),`${num(report.converted)} / ${num(report.visits)} ${t("زيارة متتبعة","tracked visits")}`)}
@@ -28,7 +28,7 @@ export function ExecutiveReport({locale}:{locale:Locale}){
    <div className="va-metrics">
     {metric(t("قيمة الحجوزات المؤكدة","Confirmed booking value"),money(report.booked),`${num(report.bookings)} ${t("جلسة","sessions")} · ${num(report.hours)} ${t("ساعة","hours")}`)}
     {metric(t("صافي الدفعات قبل الاسترداد","Recorded incoming payments"),money(report.payments),t("مبالغ مستردة","Refunds")+": "+money(report.refunds))}
-    {metric(t("مبيعات أرصدة الساعات","Recorded wallet sales"),money(report.walletSales),t("حسب تاريخ إنشاء الرصيد","By wallet creation date"))}
+    {metric(t("صافي تحصيل الباقات","Wallet net collections"),money(report.walletNet),t("مبيعات","Sales")+": "+money(report.walletSales)+" · "+t("مستردات","Refunds")+": "+money(report.walletRefunds))}
     {metric(t("المتبقي على جلسات الفترة","Recorded session balances"),money(report.due),`${report.dueCount} ${t("حجز برصيد متبقٍّ","bookings with balance")}`)}
    </div>
    <p className="va-muted">{t("التحصيل يعتمد على الدفعات المسجلة فقط؛ مبيعات أرصدة الساعات منفصلة، وقيمة الحجوزات ليست أرباحًا. العميل المتكرر له أكثر من جلسة مؤكدة حتى نهاية الفترة، والزيارات هي المسجلة في نظام التتبع فقط.","Collections include recorded ledger entries only; wallet sales are separate and booking value is not profit. Returning clients have more than one confirmed session through the period; website visits are tracked visits only.")}</p>
@@ -58,3 +58,4 @@ export function OutstandingPanel({locale,initialOpen=false}:{locale:Locale;initi
  useEffect(()=>{if(!open)return;let live=true;setData(null);setError(false);loadOutstandingBookings().then(r=>{if(live)setData(r)}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[open,revision]);
  return <article className="va-panel"><div className="va-section-head"><h2>{t("المتبقي على الجلسات السابقة","Outstanding balances on past sessions")}</h2><button type="button" className="va-link-button" onClick={()=>setOpen(v=>!v)}>{open?t("إخفاء","Hide"):t("عرض المتبقي","Show balances")}</button></div><p className="va-muted">{t("القيمة المتبقية حسب سجل التحصيل؛ قد تكون دفعة فعلية غير مدخلة بعد.","Outstanding recorded balances; actual payments may not yet be entered.")}</p>{open&&(error?<button className="va-link-button" onClick={()=>reload(i=>i+1)}>{t("تعذر التحميل، أعد المحاولة","Retry")}</button>:!data?<p role="status">{t("جاري التحميل","Loading")}</p>:<><strong>{formatEGP(data.total,locale)} · {data.count} {t("حجز","bookings")}</strong><div className="va-agenda-list">{data.rows.map(r=><Link key={r.id} className="va-tool-result" href={"/admin?section=bookings&booking="+encodeURIComponent(r.id)}><strong>{r.name}</strong><small>{r.date} · {formatEGP(r.due,locale)}</small></Link>)}</div>{data.count>50&&<p className="va-muted">{t("يعرض أحدث 50 حجز؛ الإجمالي شامل.","Latest 50 bookings; total includes all matches.")}</p>}</>)}</article>
 }
+

@@ -11,7 +11,7 @@ export default function Footer({ settings, locale }: { settings: ContactSettings
        <div className="vock-footer-main">
         <div className="vock-footer-brand"><Link dir="ltr" href="/" className="text-2xl font-black tracking-tighter text-neutral-50" aria-label="VOCK Studio">VOCK<span className="text-orange-500">©</span></Link><p>{settings.address}</p></div>
         <nav aria-label={locale==="ar"?"روابط الموقع":"Footer links"} className="vock-footer-nav">
-          <Link href="/sets">{s.nav_sets}</Link><Link href="/portfolio">{locale==="ar"?"أعمالنا":"Portfolio"}</Link><Link href="/pricing">{s.nav_pricing}</Link>
+          <Link href="/sets">{s.nav_sets}</Link><Link href="/portfolio">{locale==="ar"?"أعمالنا":"Portfolio"}</Link><Link href="/pricing">{s.nav_pricing}</Link><Link href="/hours">{locale==="ar"?"رصيد ساعاتي":"My hours"}</Link>
         </nav>
         <div className="vock-footer-social">
           <a href={toWhatsappLink(settings.whatsappNumber)} target="_blank" rel="noreferrer" className="vock-footer-icon" aria-label="WhatsApp" title="WhatsApp">
@@ -73,3 +73,4 @@ function TiktokIcon() {
     </svg>
   );
 }
+

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { formatEGP, depositFor, isHoursPackage, hoursLabel, localizeCategory, type PricingCategoryData, type PricingTierData, type DepositPolicyData } from "@/lib/types";
+import {toWhatsappLink} from "@/lib/types";
+import type {ContactPackage} from "@/lib/contact-package-catalog";
 import { t, type Locale } from "@/lib/i18n";
 
 export type SelectedPackage = {
@@ -21,12 +23,16 @@ export default function PackagePicker({
   selectedId,
   onSelect,
   locale,
+  contactPackages=[],
+  whatsappNumber="",
 }: {
   categories: PricingCategoryData[];
   depositPolicy: DepositPolicyData;
   selectedId?: string | null;
   onSelect: (pkg: SelectedPackage) => void;
   locale: Locale;
+  contactPackages?:ContactPackage[];
+  whatsappNumber?:string;
 }) {
   const s = t(locale);
   const [budget,setBudget]=useState("");
@@ -36,6 +42,8 @@ export default function PackagePicker({
   if (!category) return <p className="text-sm text-neutral-500">{locale === "ar" ? "مفيش باقات متاحة دلوقتي." : "No packages available right now."}</p>;
 
   const localizedCurrent = localizeCategory(category, locale);
+  const ar=locale==="ar";
+  const contact=contactPackages.filter(p=>p.serviceKey===category.key);
 
   return (
     <div>
@@ -127,6 +135,25 @@ export default function PackagePicker({
           );
         })}
       </div>
+      {whatsappNumber&&contact.length>0&&<section className="mt-8 border-t border-neutral-800 pt-6 space-y-5" aria-label={ar?"باقات بالتواصل مع الاستوديو":"Packages through the studio"}>
+        {(["hours","reels"] as const).map(unit=>{
+          const list=contact.filter(p=>p.unit===unit);if(!list.length)return null;
+          return <div key={unit}><div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h2 className="text-xl font-bold text-neutral-50">{unit==="reels"?(ar?"باقات تصوير الريلز بالعدد":"Reels per session"):(ar?"باقات الساعات":"Hours packages")}</h2><p className="text-xs text-neutral-400">{ar?"الحجز والدفع بالتواصل مع فريق الاستوديو":"Book and pay through our studio team"}</p></div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{list.map(p=>{
+            const amount=unit==="reels"?p.quantity+(ar?" ريلز":" reels"):p.quantity+" "+hoursLabel(p.quantity,locale);
+            const message=ar?"مرحبًا VOCK Studio، عايز أعرف تفاصيل "+localizedCurrent.label+" - "+amount+(p.name?" ("+p.name+")":"")+" بسعر "+p.price+" جنيه.":"Hi VOCK Studio, I'm interested in "+localizedCurrent.label+" - "+amount+(p.name?" ("+p.name+")":"")+" at "+p.price+" EGP.";
+            return <article key={p.id} className="vock-pricing-card min-w-0 rounded-sm border border-neutral-800 bg-neutral-900 p-4 sm:p-5">
+              <h3 className="text-lg font-bold text-neutral-50">{amount}</h3>
+              {p.name&&p.serviceKey==="location"&&<p className="text-sm text-neutral-400">{p.name}</p>}
+              {unit==="reels"&&p.name&&<p className="text-sm text-neutral-400">{p.name}</p>}
+              <p className="mt-3 vock-price-amount font-black text-orange-500">{formatEGP(p.price,locale)}</p>
+              <p className="mt-2 text-xs text-neutral-400">{unit==="reels"?(ar?"تصوير في جلسة واحدة":"One shooting session")+(p.sessionHours?" · "+p.sessionHours+" "+hoursLabel(p.sessionHours,locale):""):(p.validityDays?(ar?"الصلاحية: ":"Validity: ")+p.validityDays+(ar?" يوم":" days"):(ar?"الصلاحية حسب الاتفاق":"Validity by agreement"))}</p>
+              <a className="mt-4 flex min-h-11 items-center justify-center rounded-sm border border-orange-500/60 px-2 py-2 text-sm font-semibold text-orange-400 hover:bg-orange-600 hover:text-white" href={toWhatsappLink(whatsappNumber,message)} target="_blank" rel="noopener noreferrer">{ar?"تواصل للحجز والدفع":"Contact to book & pay"}</a>
+            </article>;
+          })}</div></div>;
+        })}
+      </section>}
     </div>
   );
 }
+

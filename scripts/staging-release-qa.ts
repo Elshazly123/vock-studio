@@ -17,7 +17,10 @@ export async function runStagingReleaseQA(){
  const identity=await prisma.$queryRaw<{db:string;role:string}[]>`SELECT current_database() AS db,current_user AS role`;
  assert.equal(identity[0].db,"vock_staging");assert.equal(identity[0].role,"vock_staging_runtime");
  const page=await queryBookingPage(1,"","");
- assert(page.rows.length<=50);assert.equal(page.total,await prisma.booking.count());
+ assert(page.rows.length<=50);assert.equal(page.total,await prisma.booking.count({where:{archivedAt:null,status:{in:["confirmed","pending_deposit","pending_verification"]}}}));
+  assert(page.rows.every(b=>b.status!=="cancelled"));
+  assert.equal((await queryBookingPage(1,"","cancelled")).total,await prisma.booking.count({where:{status:"cancelled",archivedAt:null}}));
+  assert.equal((await queryBookingPage(1,"","archived")).total,await prisma.booking.count({where:{status:"cancelled",archivedAt:{not:null}}}));
  assert.equal((await queryBookingPage(1,marker,"")).total,0);
  assert(isHoursPackage("location",20));assert(!isHoursPackage("location",12));
  try{
