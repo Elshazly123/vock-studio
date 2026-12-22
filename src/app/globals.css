@@ -25,8 +25,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    /* Only the two explicitly controlled hero layers may opt in to motion. */
-    *:not(:where(.vock-cinematic-media[data-media-active="yes"] :is(.vock-cinematic-film,.vock-cinematic-light))) {
+    /* Explicit opt-in hero media and preview-only seasonal effects may play. */
+    *:not(:where(.vock-cinematic-media[data-media-active="yes"] :is(.vock-cinematic-film,.vock-cinematic-light),[data-new-year="2027"][data-season-preview-motion="yes"] :is(.vock-season-year,.vock-season-leaks,.vock-season-flake,.vock-season-stars>span))) {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -1231,3 +1231,4 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 @media(max-width:760px){
  .vock-home-flow.vock-editorial-home #home-portfolio .vock-home-work-row,.vock-home-flow.vock-editorial-home .vock-social-row[data-count]{justify-content:safe start}
 }
+

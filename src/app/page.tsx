@@ -25,11 +25,18 @@ import HeroMotionLab from "@/components/HeroMotionLab";
 import {heroLabCatalogPhotos} from "@/lib/hero-lab";
 import {getHeroMotion} from "@/lib/hero-motion-store";
 import {DEFAULT_HERO_MOTION,selectHeroMedia} from "@/lib/hero-motion-settings";
+import {newYear2027Active} from "@/lib/new-year-season";
+import {NewYearAtmosphere,NewYearEyebrow} from "@/components/NewYearSeason";
+import "./new-year-season.css";
 
 export const revalidate = 30;
 export async function generateMetadata(){const locale=await getLocale();return publicMetadata("/",locale==="ar"?"استوديو تصوير وبودكاست في مدينة نصر، القاهرة":"Photography & podcast studio in Nasr City, Cairo",locale==="ar"?"احجز سيت تصوير في VOCK Studio بمدينة نصر. شاهد أعمال البودكاست والريلز والتصوير الفوتوغرافي، وراجع الباقات والأسعار والمواعيد.":"Book a VOCK Studio set in Nasr City. Explore podcast, reels and photography projects, compare packages and check availability.",locale);}
 
-export default async function HomePage() {
+export default async function HomePage({searchParams}:{searchParams:Promise<{season?:string|string[];motion?:string|string[]}>}) {
+  const params=await searchParams;
+  const preview=process.env.VERCEL_ENV==="preview";
+  const seasonal=newYear2027Active(Date.now(),preview,params.season);
+  const seasonPreviewMotion=seasonal&&preview&&params.motion==="on";
   const [sets,settings,work,locale,stories,savedMotion,instagramCovers,homePricing]=await Promise.all([
     getPublicCatalog(),
     getHomeSettings(),getHomepagePortfolio(),getLocale(),
@@ -49,10 +56,11 @@ export default async function HomePage() {
 
   return (
     <>
-      {labPhotos.length>=2?<HeroMotionLab config={config} allowPreviewMotion={process.env.VERCEL_ENV==="preview"} frames={heroFrames(labPhotos)} ar={ar} title1={s.hero_title_1} title2={s.hero_title_2} eyebrow={s.hero_eyebrow} description={s.hero_sub} cta={s.hero_cta}/>:<section className="vock-hero vock-cinematic-hero" aria-labelledby="hero-title">
+      {labPhotos.length>=2?<HeroMotionLab newYear={seasonal} seasonPreviewMotion={seasonPreviewMotion} config={config} allowPreviewMotion={process.env.VERCEL_ENV==="preview"} frames={heroFrames(labPhotos)} ar={ar} title1={s.hero_title_1} title2={s.hero_title_2} eyebrow={s.hero_eyebrow} description={s.hero_sub} cta={s.hero_cta}/>:<section className="vock-hero vock-cinematic-hero" data-new-year={seasonal?"2027":undefined} data-season-preview-motion={seasonPreviewMotion?"yes":undefined} aria-labelledby="hero-title">
+        {seasonal&&<NewYearAtmosphere previewMotion={seasonPreviewMotion}/>} 
         <CinematicHeroMedia frames={frames.map(src=>({src,unoptimized:publicCatalogUrl(src)||src.startsWith("data:")}))} videoSrc={heroVideo} ar={ar} staticOnly/>
         <div className="vock-intro vock-cinematic-intro">
-          <p className="vock-hero-eyebrow font-mono">{s.hero_eyebrow}</p>
+          <NewYearEyebrow ar={ar} eyebrow={s.hero_eyebrow} active={seasonal}/>
           <h1 id="hero-title">{s.hero_title_1} <span>{s.hero_title_2}</span></h1>
           <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{s.hero_sub}</p>
           <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{s.hero_cta}</Link>
@@ -146,3 +154,4 @@ export default async function HomePage() {
     </>
   );
 }
+

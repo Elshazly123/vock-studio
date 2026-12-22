@@ -1,0 +1,90 @@
+/* VOCK New Year 2027 — contained in the existing hero. No image/video downloads,
+   no additional animation loop, and no hit testing on decorative effects. */
+.vock-hero[data-new-year="2027"]{isolation:isolate}
+.vock-hero[data-new-year="2027"] .vock-new-year-atmosphere{
+ position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;contain:layout paint;
+}
+.vock-hero[data-new-year="2027"].vock-cinematic-hero .vock-intro{z-index:3}
+.vock-season-leaks{
+ position:absolute;inset:-12%;opacity:.67;pointer-events:none;
+ background:radial-gradient(ellipse at 5% 13%,#eab46c42 0%,#ef8d2918 19%,transparent 42%),radial-gradient(ellipse at 98% 18%,#ffac6b32 0%,#d36c2d17 19%,transparent 43%),radial-gradient(ellipse at 80% 105%,#ad602d24,transparent 40%);
+ animation:vock-season-light 12s ease-in-out infinite alternate;
+}
+.vock-season-snow,.vock-season-stars{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.vock-season-flake{
+ position:absolute;left:var(--x);top:-14px;height:calc(100% + 28px);width:12px;
+ animation:vock-season-fall var(--cycle) linear var(--delay) infinite;
+}
+.vock-season-flake::before{
+ content:"";position:absolute;inset:0 auto auto 0;width:var(--size);height:var(--size);
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 35%,#fff8e9,#f4cd99 57%,#b98551 100%);
+ box-shadow:0 0 7px #f5cb826e;
+ opacity:var(--strength);
+}
+.vock-season-flake[data-crystal="yes"]::before{
+ width:calc(var(--size) + 2px);height:calc(var(--size) + 2px);border-radius:0;
+ background:
+ linear-gradient(0deg,transparent 42%,#fff1d4 43%,#ffe6b1 57%,transparent 58%),
+ linear-gradient(60deg,transparent 42%,#ffe6b1 43%,#ffe6b1 57%,transparent 58%),
+ linear-gradient(120deg,transparent 42%,#fff1d4 43%,#ffe6b1 57%,transparent 58%);
+ box-shadow:none;
+ filter:drop-shadow(0 0 4px #e7ae6d75);
+}
+.vock-season-stars>span{
+ position:absolute;left:var(--sx);top:var(--sy);width:13px;height:13px;opacity:.16;
+ background:linear-gradient(0deg,transparent 15%,#f6d6a9 50%,transparent 85%),linear-gradient(90deg,transparent 15%,#f6d6a9 50%,transparent 85%);
+ clip-path:polygon(50% 0,58% 43%,100% 50%,58% 57%,50% 100%,42% 57%,0 50%,42% 43%);
+ animation:vock-season-star 10s ease-in-out var(--twinkle-delay) infinite;
+}
+.vock-hero[data-new-year="2027"] .vock-season-eyebrow{
+ display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;
+ margin:0 auto;line-height:1.15;letter-spacing:normal;color:#f3c693;
+}
+.vock-season-year{
+ display:inline-block;font-family:inherit;font-size:clamp(21px,2.3vw,33px);font-weight:900;letter-spacing:.035em;
+ font-variant-numeric:lining-nums tabular-nums;
+ color:#f6cb94;background-image:linear-gradient(112deg,#aa6037 0%,#edb67c 27%,#fff1ce 42%,#d29658 56%,#b26c3c 74%,#f1bc82 100%);
+ background-size:210% 100%;background-position:95% 50%;
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;
+ animation:vock-season-metal 8s ease-in-out infinite;
+}
+.vock-season-divider{height:20px;width:1px;flex:none;background:linear-gradient(transparent,#e5ad76,transparent)}
+.vock-season-greeting{font-size:clamp(10px,1.06vw,13px);font-weight:600;letter-spacing:.085em;text-transform:uppercase;text-shadow:0 2px 16px #050403bb}
+[dir="rtl"] .vock-season-greeting{letter-spacing:0;text-transform:none}
+.vock-hero[data-new-year="2027"] .vock-hero-actions .btn-primary{position:relative;overflow:hidden;isolation:isolate;box-shadow:0 0 18px #f3a4513d}
+.vock-hero[data-new-year="2027"] .vock-hero-actions .btn-primary::after{
+ content:"";position:absolute;inset:-14% auto -14% -65%;width:38%;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#ffdd9d66,transparent);transform:skewX(-18deg);
+ animation:vock-season-button 8.5s ease-in-out 1.7s infinite;
+}
+.vock-new-year-atmosphere :is(.vock-season-leaks,.vock-season-flake,.vock-season-stars>span),
+.vock-hero[data-new-year="2027"] .vock-season-year,
+.vock-hero[data-new-year="2027"] .vock-hero-actions .btn-primary::after{animation-play-state:paused}
+.vock-new-year-atmosphere[data-running="yes"] :is(.vock-season-leaks,.vock-season-flake,.vock-season-stars>span),
+.vock-hero[data-new-year="2027"]:has(.vock-new-year-atmosphere[data-running="yes"]) .vock-season-year,
+.vock-hero[data-new-year="2027"]:has(.vock-new-year-atmosphere[data-running="yes"]) .vock-hero-actions .btn-primary::after{animation-play-state:running}
+@keyframes vock-season-fall{
+ 0%{transform:translate3d(0,-9px,0);opacity:0}
+ 9%{opacity:1}
+ 94%{opacity:1}
+ 100%{transform:translate3d(var(--drift),100%,0);opacity:0}
+}
+@keyframes vock-season-light{0%{transform:translate3d(-1.5%,0,0);opacity:.46}100%{transform:translate3d(1.6%,-1%,0);opacity:.76}}
+@keyframes vock-season-star{0%,17%,70%,100%{opacity:.13;transform:scale(.62)}38%,49%{opacity:.75;transform:scale(1.12)}}
+@keyframes vock-season-metal{0%,17%,100%{background-position:95% 50%}48%,68%{background-position:5% 50%}}
+@keyframes vock-season-button{0%,14%{transform:translateX(0) skewX(-18deg)}36%,100%{transform:translateX(475%) skewX(-18deg)}}
+@media(max-width:760px){
+ .vock-season-flake[data-mobile="no"]{display:none}
+ .vock-season-stars>span:nth-child(n+3){display:none}
+ .vock-hero[data-new-year="2027"] .vock-season-eyebrow{gap:7px}
+ .vock-season-divider{height:15px}
+ .vock-season-year{font-size:25px}
+ .vock-season-greeting{font-size:10px;letter-spacing:.025em}
+}
+/* Reduced motion stays still, unless a user explicitly opts into motion in preview. */
+@media(prefers-reduced-motion:reduce){
+ .vock-hero[data-new-year="2027"]:not([data-season-preview-motion="yes"]) :is(.vock-season-flake,.vock-season-stars>span){display:none}
+ .vock-hero[data-new-year="2027"]:not([data-season-preview-motion="yes"]) :is(.vock-season-year,.vock-season-leaks),
+ .vock-hero[data-new-year="2027"]:not([data-season-preview-motion="yes"]) .vock-hero-actions .btn-primary::after{animation:none!important}
+}
