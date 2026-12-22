@@ -1,5 +1,6 @@
 import type {SessionPayload} from "./auth";
-export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity";
+import {canManageSeasons} from "./seasonal-campaign";
+export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity";
 export type AdminDestination = {id:AdminSection;ar:string;en:string;show:boolean;href?:string};
 export function adminNavigation(u:SessionPayload) {
  const ops=u.canBookings,owner=u.isOwner;
@@ -29,6 +30,7 @@ export function adminNavigation(u:SessionPayload) {
  {id:"portfolio",ar:"معرض الأعمال",en:"Portfolio",show:owner||u.canPortfolio},
  {id:"links",ar:"ربط الأعمال بالسيتات",en:"Project sets",show:owner||u.canPortfolio},
  {id:"hero",ar:"واجهة الموقع",en:"Homepage hero",show:u.canSettings},
+ {id:"seasons",ar:"المناسبات الموسمية",en:"Seasonal campaigns",show:canManageSeasons(u),href:"/admin/seasons"},
  {id:"stories",ar:"التقييمات والكواليس",en:"Reviews & stories",show:owner||u.canSettings},
  {id:"settings",ar:"إعدادات الموقع",en:"Website settings",show:u.canSettings},
  ]),

@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,type CSSProperties} from "react";
+import {seasonParticleCount,type SeasonalCampaign} from "@/lib/seasonal-campaign";
 
 // Fixed, deliberately spaced particles; no random values or hydration changes.
 // x (%) | size (px) | cycle (s) | delay (s) | drift (px) | opacity
@@ -14,16 +15,18 @@ const snow = [
  [27.8,5,22,-15,18,.62],[34.4,2,18,-13,-14,.6],[47.3,2,19,-3,-15,.38],
  [62.7,3,20,-16,16,.55],[77.2,3,17,-12,-28,.62],[90.6,4,23,-5,-22,.68],
  [97.2,2,15,-6,-16,.76],
+ [5.5,2,21,-9,12,.55],[17,3,18,-13,16,.61],[28.4,2,23,-6,-21,.52],[39,3,20,-10,13,.42],
+ [61,2,19,-8,19,.42],[72,3,21,-16,-18,.62],[84,2,18,-11,22,.58],[96,3,23,-15,-15,.65],
 ] as const;
-export function NewYearEyebrow({ar,eyebrow,active}:{ar:boolean;eyebrow:string;active:boolean}){
- if(!active)return <p className="vock-hero-eyebrow font-mono">{eyebrow}</p>;
+export function NewYearEyebrow({ar,eyebrow,campaign}:{ar:boolean;eyebrow:string;campaign:SeasonalCampaign|null|undefined}){
+ if(!campaign)return <p className="vock-hero-eyebrow font-mono">{eyebrow}</p>;
  return <p className="vock-hero-eyebrow font-mono vock-season-eyebrow">
-   <span className="vock-season-year" dir="ltr">2027</span>
+   <span className="vock-season-year" dir="auto">{ar?campaign.labelAr:campaign.labelEn}</span>
    <span className="vock-season-divider" aria-hidden="true"/>
-   <span className="vock-season-greeting">{ar?"سنة جديدة، حكايات جديدة.":"New Year. New Stories."}</span>
+   <span className="vock-season-greeting">{ar?campaign.greetingAr:campaign.greetingEn}</span>
  </p>;
 }
-export function NewYearAtmosphere({previewMotion=false}:{previewMotion?:boolean}){
+export function NewYearAtmosphere({campaign,previewMotion=false}:{campaign:SeasonalCampaign;previewMotion?:boolean}){
  const layer=useRef<HTMLDivElement>(null);
  useEffect(()=>{
    const el=layer.current,hero=el?.closest("section");
@@ -51,16 +54,25 @@ export function NewYearAtmosphere({previewMotion=false}:{previewMotion?:boolean}
      if(motion.removeEventListener)motion.removeEventListener("change",update);else motion.removeListener(update);
    };
  },[previewMotion]);
+ const count=seasonParticleCount(campaign.density);
+ const mobileCount=seasonParticleCount(campaign.density,true);
+ const particleIndices=campaign.density==="low"?[0,1,3,4,6,9,12,13,14,15,17,19,26,27]:Array.from({length:count},(_,i)=>i);
+ const mobileIndices=campaign.density==="low"?new Set([0,3,6,12,14,17,26]):new Set([0,1,3,4,6,9,12,13,14,15,17,19,26,27,28,31,33,35].slice(0,mobileCount));
  return <div ref={layer} className="vock-new-year-atmosphere" data-running="no" aria-hidden="true">
    <div className="vock-season-leaks"/>
    <div className="vock-season-snow">
-    {snow.map(([x,size,cycle,delay,drift,opacity],i)=><span key={i} className="vock-season-flake" data-crystal={size>=6?"yes":"no"} data-mobile={i===0||i===1||i===3||i===4||i===6||i===9||i===12||i===13||i===14||i===15||i===17||i===19||i===26||i===27?"yes":"no"} style={{"--x":x+"%","--size":size+"px","--cycle":cycle+"s","--delay":delay+"s","--drift":drift+"px","--strength":opacity} as CSSProperties}/>)}
+    {particleIndices.map(i=>{const [x,size,cycle,delay,drift,opacity]=snow[i];return <span key={i} className="vock-season-flake" data-crystal={size>=6?"yes":"no"} data-mobile={mobileIndices.has(i)?"yes":"no"} style={{"--x":x+"%","--size":size+"px","--cycle":cycle+"s","--delay":delay+"s","--drift":drift+"px","--strength":opacity} as CSSProperties}/>})}
    </div>
-   <div className="vock-season-stars">
+   {count>0&&<div className="vock-season-stars">
      <span style={{"--sx":"11%","--sy":"18%","--twinkle-delay":"-3s"} as CSSProperties}/>
      <span style={{"--sx":"87%","--sy":"13%","--twinkle-delay":"-7s"} as CSSProperties}/>
      <span style={{"--sx":"23%","--sy":"79%","--twinkle-delay":"-5s"} as CSSProperties}/>
      <span style={{"--sx":"79%","--sy":"82%","--twinkle-delay":"-1s"} as CSSProperties}/>
-   </div>
+   </div>}
  </div>;
+}
+
+export function SeasonSeam({campaign}:{campaign:SeasonalCampaign|null|undefined}){
+ if(!campaign?.sectionTransition)return null;
+ return <div className="vock-season-seam" style={{"--season-accent":campaign.accent} as CSSProperties} aria-hidden="true"/>;
 }
