@@ -21,12 +21,12 @@ const name=z.string().trim().min(2).max(100);
 const custom=z.object({id:recordId.optional(),name,hours:z.number().int(),price:z.number(),validityDays:z.number().int().min(1).max(3650).nullable().optional()}).refine(v=>validCustomPackage(v.hours,v.price));
 export async function listWalletOffers(){
  await access();
- return prisma.internalHoursOffer.findMany({take:106,orderBy:[{serviceKey:"desc"},{active:"desc"},{createdAt:"desc"}],select:{id:true,name:true,hours:true,price:true,validityDays:true,serviceKey:true,active:true}});
+ return prisma.internalHoursOffer.findMany({where:{archivedAt:null},take:106,orderBy:[{serviceKey:"desc"},{active:"desc"},{createdAt:"desc"}],select:{id:true,name:true,hours:true,price:true,validityDays:true,serviceKey:true,active:true}});
 }
 export async function saveWalletOffer(input:unknown){
  const u=await access(true);const {id,...v}=custom.parse(input);
  const result=await serializable(async tx=>{
-  if(id)await tx.internalHoursOffer.update({where:{id,serviceKey:"location"},data:v,select:{id:true}});
+  if(id)await tx.internalHoursOffer.update({where:{id,serviceKey:"location",archivedAt:null},data:v,select:{id:true}});
   else await tx.internalHoursOffer.create({data:{...v,serviceKey:"location"},select:{id:true}});
   await tx.accountAudit.create({data:{actorId:u.id,event:id?"wallet.offer_updated":"wallet.offer_created"},select:{id:true}});
   return {ok:true};
@@ -35,7 +35,7 @@ export async function saveWalletOffer(input:unknown){
 export async function setWalletOfferActive(id:unknown,active:unknown){
  const u=await access(true);const key=recordId.parse(id),value=z.boolean().parse(active);
  const result=await serializable(async tx=>{
-  await tx.internalHoursOffer.update({where:{id:key,serviceKey:"location"},data:{active:value},select:{id:true}});
+  await tx.internalHoursOffer.update({where:{id:key,serviceKey:"location",archivedAt:null},data:{active:value},select:{id:true}});
   await tx.accountAudit.create({data:{actorId:u.id,event:"wallet.offer_updated"},select:{id:true}});
   return {ok:true};
  });revalidatePath("/pricing");return result;
@@ -45,7 +45,7 @@ export async function configureProductionPackage(input:unknown){
  const v=z.object({serviceKey:z.enum(["reels","podcast"]),hours:z.number().int().refine(allowedProductionHours),price:z.number(),validityDays:z.number().int().min(1).max(3650),active:z.boolean()}).refine(x=>validCustomPackage(x.hours,x.price)).parse(input);
  const id=productionPackageId(v.serviceKey,v.hours),name=walletServiceLabel(v.serviceKey)+" – "+v.hours+" ساعة";
  const result=await serializable(async tx=>{
-  await tx.internalHoursOffer.upsert({where:{id},create:{id,name,...v},update:{name,price:v.price,validityDays:v.validityDays,active:v.active},select:{id:true}});
+  await tx.internalHoursOffer.upsert({where:{id},create:{id,name,...v},update:{name,price:v.price,validityDays:v.validityDays,active:v.active,archivedAt:null},select:{id:true}});
   await tx.accountAudit.create({data:{actorId:u.id,event:"wallet.offer_updated"},select:{id:true}});
   return {ok:true};
  });revalidatePath("/pricing");return result;
@@ -140,3 +140,13 @@ export async function recordWalletReminder(input:unknown){
  }));
 }
 
+
+export async function deleteWalletOffer(id:unknown){
+ const u=await access(true),key=recordId.parse(id);
+ // Offers are catalog definitions only; sold wallets carry independent snapshots (hours, price and label).
+ await serializable(async tx=>{
+  const result=await tx.internalHoursOffer.updateMany({where:{id:key,archivedAt:null},data:{active:false,archivedAt:new Date()}});
+  if(result.count)await tx.accountAudit.create({data:{actorId:u.id,event:"wallet.offer_deleted"}});
+ });
+ revalidatePath("/pricing");revalidatePath("/");return {ok:true};
+}

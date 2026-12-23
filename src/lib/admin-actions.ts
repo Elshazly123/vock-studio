@@ -1,4 +1,5 @@
 "use server";
+import {autoBookingConfirmation} from "./whatsapp-dispatch";
 import {confirmBookingInTransaction} from "./booking-transitions";
 import {recordIncident} from "./incidents";
 
@@ -91,10 +92,12 @@ export async function logout() {
 
 // ---------- الحجوزات ----------
 
-export async function confirmBooking(bookingId: string) {
+export async function confirmBooking(bookingId: string,whatsappConsent=false) {
   const user=await requirePermission("canBookings");
   recordId.parse(bookingId);
-  return serializable(tx => confirmBookingInTransaction(tx,bookingId,user.id)).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};await recordIncident("booking.confirm",error);return {error:"تعذر تأكيد الحجز، راجع قسم حالة النظام"};});
+  const result=await serializable(tx => confirmBookingInTransaction(tx,bookingId,user.id,whatsappConsent===true)).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};await recordIncident("booking.confirm",error);return {error:"تعذر تأكيد الحجز، راجع قسم حالة النظام"};});
+  if("newlyConfirmed" in result&&result.newlyConfirmed)return {...result,whatsapp:await autoBookingConfirmation(user,bookingId)};
+  return result;
 }
 
 // Preserve financial and operational history, including when called by older clients of this action.
@@ -112,17 +115,18 @@ export async function deleteBooking(bookingId: string) {
   });
 }
 
-export async function createBookingAdmin(input: z.input<typeof bookingFields>&{reelPackage?:{id:string;expectedPrice:number;expectedCount:number}}): Promise<{ok:true}|{error:string}> {
+export async function createBookingAdmin(input: z.input<typeof bookingFields>&{whatsappConsent?:boolean;reelPackage?:{id:string;expectedPrice:number;expectedCount:number}}): Promise<{ok:true;whatsapp?:string}|{error:string}> {
   const user=await requirePermission("canBookings");
   const parsed = bookingFields.extend({
+    whatsappConsent:z.boolean().optional(),
     customerPhone: z.string().trim().min(1).max(30).regex(/^\+?[\d ()-]+$/),
     reelPackage:z.object({id:recordId,expectedPrice:z.number().finite().positive().max(1000000),expectedCount:z.number().int().min(1).max(1000)}).optional(),
   }).safeParse({
     ...input, customerEmail: input?.customerEmail || "no-email@vockstudio.com",
   });
   if (!parsed.success) return {error:"راجع بيانات العميل والتاريخ ووقت الحجز والمدة"};
-  const {date,reelPackage,...data}=parsed.data;
-  return serializable(async (tx) => {
+  const {date,reelPackage,whatsappConsent,...data}=parsed.data;
+  const result=await serializable(async (tx) => {
     const preset=reelPackage?await resolveReelPackageBooking(tx,{...reelPackage,categoryId:data.categoryId,hours:data.tierHours}):null;
     if(preset&&"error" in preset)return {error:preset.error??"الباقة غير متاحة"};
     const tier = preset?{price:preset.price,category:{key:"reels",isActive:true}}:await tx.pricingTier.findUnique({
@@ -133,16 +137,18 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>&{r
     if (conflict) return {error:conflict};
     const booking=await tx.booking.create({
       data: {
-        ...data,...(preset?.snapshot??{}), date: dateRange(date).gte, price: tier.price,
+        ...data,...(whatsappConsent===true?{whatsappConsentAt:new Date(),whatsappConsentSource:"staff_verified"}:{}),...(preset?.snapshot??{}), date: dateRange(date).gte, price: tier.price,
         depositAmount: depositFor(tier.price,tier.category.key,await getDepositPolicy(tx)), cancellationHours:await currentCancellationHours(tx),status: "confirmed",
       },select:{id:true},
     });
     await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual",...(preset?{details:{reelPackageId:reelPackage!.id,reelCount:preset.snapshot.reelCount,packageName:preset.snapshot.reelPackageName,price:preset.price}}:{})}});
-    return {ok:true} as const;
+    return {ok:true,bookingId:booking.id} as const;
   }).catch(async error=>{
     if(isCapacityConflict(error))return {error:"الموعد غير متاح، اختار موعد تاني"};
     await recordIncident("booking.manual",error);return {error:"تعذر حفظ الحجز، راجع حالة النظام"};
   });
+  if("bookingId" in result&&result.bookingId)return {ok:true,whatsapp:await autoBookingConfirmation(user,result.bookingId)};
+  return result as {error:string};
 }
 
 export async function issueBookingRecovery(bookingId: string) {
@@ -219,7 +225,8 @@ export async function deleteSet(id: string) {
   try {
     await prisma.set.delete({ where: { id: recordId.parse(id) }, select: { id: true } });
     mode = "deleted";
-  } catch {
+  } catch(error) {
+    if((error as {code?:string})?.code!=="P2003")throw error;
     // فيه حجوزات مرتبطة بالسيت ده، فمينفعش يتمسح نهائي (عشان محتفظين بسجل
     // الحجوزات القديمة). بدل كده بنخفيه من الموقع بس (isActive: false).
     await prisma.set.update({ where: { id: recordId.parse(id) }, data: { isActive: false }, select: { id: true } });
@@ -367,8 +374,14 @@ export async function toggleCoupon(id: string, isActive: boolean) {
 }
 
 export async function deleteCoupon(id: string) {
-  await requirePermission("canPricing");
-  await prisma.coupon.update({ where: { id: recordId.parse(id) },data:{isActive:false} });
+  const actor=await requirePermission("canPricing"),key=recordId.parse(id);
+  return serializable(async tx=>{
+   const coupon=await tx.coupon.findUnique({where:{id:key},select:{code:true,usedCount:true}});
+   if(!coupon)return {mode:"deleted" as const};
+   const referenced=coupon.usedCount>0||!!await tx.booking.findFirst({where:{couponCode:coupon.code},select:{id:true}});
+   if(referenced){await tx.coupon.update({where:{id:key},data:{isActive:false}});await tx.accountAudit.create({data:{actorId:actor.id,event:"coupon.archived"}});return {mode:"archived" as const};}
+   await tx.coupon.delete({where:{id:key}});await tx.accountAudit.create({data:{actorId:actor.id,event:"coupon.deleted"}});return {mode:"deleted" as const};
+  });
 }
 
 // ---------- قايمة الانتظار ----------
@@ -586,14 +599,14 @@ export async function purchaseHoursWallet(input:{customerName:string;customerPho
  return {error:"استخدم قسم باقات ورصيد الساعات لتسجيل البيع وطريقة الدفع"};
 
 }
-export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number}):Promise<{ok?:boolean;error?:string;bookingId?:string}>{
+export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number;whatsappConsent?:boolean}):Promise<{ok?:boolean;error?:string;bookingId?:string;whatsapp?:string}>{
  const user=await requirePermission("canBookings");
  const parsed=hoursRedemptionInput.safeParse(input);
  if(!parsed.success){
   const field=parsed.error.issues[0]?.path[0];
   return {error:field==="startTime"?"اختار وقتًا صحيحًا بصيغة الساعة والدقيقة":field==="date"?"اختار تاريخًا صحيحًا":field==="hours"?"مدة الجلسة لازم تكون من ساعة إلى 12 ساعة":"اختار رصيدًا ولوكيشن صالحين"};
  }
- try{return await serializable(tx=>redeemHoursInTransaction(tx,parsed.data,user.id));}
+ try{const result=await serializable(async tx=>{const r=await redeemHoursInTransaction(tx,parsed.data,user.id);if(r.bookingId&&input.whatsappConsent===true)await tx.booking.update({where:{id:r.bookingId},data:{whatsappConsentAt:new Date(),whatsappConsentSource:"staff_verified"},select:{id:true}});return r;});return result.bookingId?{...result,whatsapp:await autoBookingConfirmation(user,result.bookingId)}:result;}
  catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};await recordIncident("booking.wallet",e);return {error:"تعذر حفظ الحجز. لم يتم خصم أي ساعات؛ حاول مرة أخرى."};}
 }
 

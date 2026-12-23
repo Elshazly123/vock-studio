@@ -63,6 +63,7 @@ export default function BookingWizard({
   const [suggestions,suggest]=useState<{date:string;time:string}[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [agreed, setAgreed] = useState(false);
+  const [whatsappConsent,setWhatsAppConsent]=useState(false);
 
   const [form, setForm] = useState({
     customerName: "",
@@ -161,6 +162,7 @@ export default function BookingWizard({
       expectedPrice: couponApplied?.finalPrice ?? pkg.price,
       expectedDeposit: couponApplied?.depositAmount ?? pkg.deposit,
       expectedCancellationHours:cancellationHours,
+      whatsappConsent,
       ...form,
     };
     const signature=JSON.stringify(input);
@@ -359,7 +361,7 @@ export default function BookingWizard({
               placeholder={s.phone}
               dir="ltr"
               value={form.customerPhone}
-              onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
+              onChange={(e) => {setForm({ ...form, customerPhone: e.target.value });setWhatsAppConsent(false)}}
               className="w-full rounded-sm border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm text-neutral-100 placeholder:text-neutral-600"
             />
             <input
@@ -383,6 +385,7 @@ export default function BookingWizard({
             <span>{cancellationPolicy(locale,cancellationHours)}</span>
           </label>
 
+          <label className="mt-4 flex items-start gap-2 text-xs text-neutral-400"><input type="checkbox" checked={whatsappConsent} onChange={e=>setWhatsAppConsent(e.target.checked)} className="mt-0.5"/><span>{locale==="ar"?"أوافق على استقبال رسالة تأكيد الحجز وتفاصيل المبلغ فقط على واتساب.":"I agree to receive the booking confirmation and payment summary via WhatsApp only."}</span></label>
           {pkg&&<div className="my-4 rounded border border-orange-900 p-4 text-sm leading-7"><p>{locale==="ar"?"المتبقي بعد العربون":"Balance after deposit"} · {formatEGP((couponApplied?.finalPrice??pkg.price)-(couponApplied?.depositAmount??pkg.deposit),locale)}</p>{s.step3_b}</div>}
           {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
 

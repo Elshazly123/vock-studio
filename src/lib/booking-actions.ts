@@ -59,7 +59,7 @@ export async function validateBookingCoupon(code: string, categoryId: string, ho
 export async function createBooking(input: BookingInput,conversionVisitId?:string): Promise<{ error: string } | { bookingId: string }> {
   const parsed = customerBooking.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة" };
-  const { date, couponCode: code, expectedPrice, expectedDeposit, expectedCancellationHours, requestKey, ...data } = parsed.data;
+  const { date, couponCode: code, expectedPrice, expectedDeposit, expectedCancellationHours, requestKey, whatsappConsent, ...data } = parsed.data;
 
   assertSigningSecret();
   const replay = async (tx: Prisma.TransactionClient): Promise<{bookingId:string}|{error:string}|null> => {
@@ -124,7 +124,7 @@ export async function createBooking(input: BookingInput,conversionVisitId?:strin
     }
     const booking = await tx.booking.create({
       data: {
-        ...data, requestKey, date: dateRange(date).gte, price: quote.finalPrice,
+        ...data, ...(whatsappConsent===true?{whatsappConsentAt:new Date(),whatsappConsentSource:"customer_booking"}:{}), requestKey, date: dateRange(date).gte, price: quote.finalPrice,
         depositAmount: deposit,cancellationHours,
         status: quote.finalPrice === 0 ? "pending_verification" : "pending_deposit",
         discountAmount: quote.discount, couponCode: code,

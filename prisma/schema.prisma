@@ -73,6 +73,8 @@ model Booking {
   depositAmount Float
   cancellationHours Int @default(24)
   status        String   @default("pending_deposit")
+  whatsappConsentAt DateTime?
+  whatsappConsentSource String?
   archivedAt      DateTime? // visibility only; the booking remains cancelled
   // pending_deposit -> pending_verification -> confirmed | cancelled
   paymentProofUrl String?
@@ -374,6 +376,7 @@ model ConversionBooking {
 }
 
 model Quotation {
+ archivedAt DateTime?
   id String @id
   reference String @unique
   token String @unique
@@ -458,6 +461,7 @@ model StudioIncident {
 
 // Internal-only package templates and per-wallet customer access metadata.
 model InternalHoursOffer {
+ archivedAt DateTime?
  id String @id @default(cuid())
  serviceKey String @default("location")
  name String
@@ -511,6 +515,7 @@ model WalletEvent {
 
 // Contact-only single-session reels offers, never hours-wallet credits.
 model ReelCountOffer {
+ archivedAt DateTime?
  id String @id @default(cuid())
  name String
  reelCount Int
@@ -520,4 +525,28 @@ model ReelCountOffer {
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@index([active,reelCount])
+}
+
+model WhatsAppMessage {
+ id String @id
+ dedupeKey String @unique
+ actorId String
+ kind String
+ sourceId String
+ recipient String
+ templateName String
+ status String
+ metaId String? @unique
+ estimatedMicros Int
+ month String
+ consentSource String
+ errorCode String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([month])
+ @@index([actorId,createdAt])
+}
+model WhatsAppOptOut {
+ phone String @id
+ createdAt DateTime @default(now())
 }

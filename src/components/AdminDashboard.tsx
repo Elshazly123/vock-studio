@@ -223,6 +223,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
   const [showManualForm, setShowManualForm] = useState(!!options.manual);
   const [manageId,setManageId]=useState<string|null>(options.bookingId??null);
   const [archiving,setArchiving]=useState<string|null>(null);
+  const [waConsent,setWaConsent]=useState<Record<string,boolean>>({});
   const [statsRevision,setStatsRevision]=useState(0);
   const requestSequence=useRef(0);
   const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
@@ -248,7 +249,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
   }
 
   async function confirm(id:string){
-    try{const result=await confirmBooking(id);if(result.error){window.alert(result.error);return;}refreshAfterChange();}
+    try{const result=await confirmBooking(id,waConsent[id]===true);if(result.error){window.alert(result.error);return;}if("whatsapp" in result&&result.whatsapp==="not_sent")window.alert("تم تأكيد الحجز، لكن لم يتم إرسال الواتساب. راجع مركز الرسائل.");refreshAfterChange();}
     catch{window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
   }
 
@@ -380,10 +381,11 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                   <td className={"py-2 pr-2 " + st.cls}><span className="va-status" data-status={b.status}>{st.label}</span>{b.conflict&&<strong className="mt-1 block max-w-44 whitespace-normal text-xs text-amber-300">{b.conflict==="confirmed"?"تعارض مع حجز مؤكد أو ساعة التجهيز":b.conflict==="review"?"طلب متعارض قيد المراجعة. راجع التحويلات قبل التأكيد":"طلب تاني على نفس الفترة أو ساعة التجهيز"}</strong>}</td>
                   <td className="py-2 pr-2">
                     <div className="flex gap-2">
-                      {["pending_deposit","pending_verification"].includes(b.status) && (
+                      {["pending_deposit","pending_verification"].includes(b.status) && (<>
+                        <label className="flex items-center gap-1 text-[11px] text-neutral-400"><input type="checkbox" checked={!!waConsent[b.id]} onChange={e=>setWaConsent(v=>({...v,[b.id]:e.target.checked}))}/> العميل وافق على تأكيد واتساب (لو لم يوافق أونلاين)</label>
                         <button onClick={() => confirm(b.id)} className="rounded-sm border border-orange-500 px-2.5 py-1 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
                           تأكيد
-                        </button>
+                        </button></>
                       )}
                       {b.status === "confirmed" && (
                         <a
@@ -398,6 +400,8 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                           واتساب تأكيد
                         </a>
                       )}
+                      {b.status==="confirmed"&&<><Link href={"/admin/whatsapp?kind=booking_confirmed&id="+b.id} className="va-link-button">تأكيد مباشر</Link><Link href={"/admin/whatsapp?kind=booking_reminder&id="+b.id} className="va-link-button">تذكير مباشر</Link></>}
+                      {b.status==="cancelled"&&<Link href={"/admin/whatsapp?kind=booking_cancelled&id="+b.id} className="va-link-button">إبلاغ بالإلغاء</Link>}
                       <button onClick={() => copyRecovery(b.id)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400">
                         نسخ رابط الحجز
                       </button>
@@ -532,6 +536,7 @@ function SetsTab({ sets }: { sets: SetRow[] }) {
   }
 
   async function handleDelete(id: string) {
+    if(!window.confirm("حذف السيت؟ السيتات المرتبطة بحجوزات محفوظة ستُخفى فقط."))return;
     setBusy(true);
     const res = await deleteSet(id);
     if (res.mode === "archived") {
@@ -685,6 +690,7 @@ function PricingTab({ categories, depositPolicy }: { categories: CategoryRow[]; 
   }
 
   async function handleDeleteCategory(id: string) {
+    if(!window.confirm("حذف الفئة من الأسعار؟ الفئات المرتبطة بحجوزات سابقة تُخفى فقط."))return;
     const res = await deleteCategory(id);
     if (res.mode === "archived") {
       alert("الفئة دي ليها حجوزات مسجلة عليها، فمينفعش تتمسح نهائي — تم إخفاؤها من الموقع بدل كده.");
@@ -693,8 +699,8 @@ function PricingTab({ categories, depositPolicy }: { categories: CategoryRow[]; 
   }
 
   async function handleDeleteTier(tierId: string) {
-    await deleteTier(tierId);
-    router.refresh();
+    if(!window.confirm("حذف هذه الباقة من الأسعار؟ الحجوزات والأسعار المسجلة سابقًا ستظل محفوظة."))return;
+    try{await deleteTier(tierId);router.refresh();}catch{window.alert("تعذر حذف الباقة. حدّث الصفحة وراجع صلاحياتك.");}
   }
 
   return (
@@ -852,8 +858,8 @@ function TierEditor({
     <div className="rounded-sm border border-neutral-800 p-3">
       <div className="mb-2 flex items-center justify-between">
         <p className="font-mono text-xs text-neutral-500">{tier.hours} {hoursLabel(tier.hours)}</p>
-        <button onClick={() => onDelete(tier.id)} className="text-[11px] text-neutral-600 hover:text-red-400">
-          ✕
+        <button onClick={() => onDelete(tier.id)} className="text-[11px] text-red-400 hover:text-red-300" aria-label="حذف الباقة">
+          حذف
         </button>
       </div>
       <label className="mb-1 block text-[11px] text-neutral-500">السعر الأصلي</label>
@@ -1221,8 +1227,8 @@ function CouponsTab() {
   }
 
   async function handleDelete(id: string) {
-    await deleteCoupon(id);
-    refresh();
+    if(!window.confirm("مسح الكوبون؟ لو تم استخدامه بالفعل سوف يُعطّل فقط للحفاظ على السجل."))return;
+    try{const r=await deleteCoupon(id);if(r.mode==="archived")window.alert("تم تعطيل الكوبون للحفاظ على سجل استخدامه.");refresh();}catch{window.alert("تعذر حذف الكوبون.");}
   }
 
   return (
@@ -1251,7 +1257,7 @@ function CouponsTab() {
                   فعّال
                 </label>
                 <button onClick={() => handleDelete(c.id)} className="text-xs text-neutral-500 hover:text-red-400">
-                  تعطيل
+                  حذف / تعطيل
                 </button>
               </div>
             </div>
@@ -1385,6 +1391,7 @@ function ManualBookingForm({
   const [date, setDate] = useState("");
   const [startTime, setStartTime] = useState("10:00");
   const [notes, setNotes] = useState("");
+  const [manualConsent,setManualConsent]=useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -1407,8 +1414,10 @@ function ManualBookingForm({
         date,
         startTime,
         notes: notes || undefined,
+        whatsappConsent:manualConsent,
       });
       if ("error" in result) { setError(result.error); return; }
+      if(result.whatsapp==="not_sent")window.alert("تم تسجيل الحجز، لكن تعذر إرسال رسالة التأكيد.");
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "حصل خطأ");
@@ -1444,10 +1453,11 @@ function ManualBookingForm({
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         <input placeholder="اسم العميل" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
-        <input dir="ltr" placeholder="01xxxxxxxxx" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
+        <input dir="ltr" placeholder="01xxxxxxxxx" value={customerPhone} onChange={(e) => {setCustomerPhone(e.target.value);setManualConsent(false)}} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         <input dir="ltr" placeholder="الإيميل (اختياري)" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         <input placeholder="ملاحظات (اختياري)" value={notes} onChange={(e) => setNotes(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 sm:col-span-2" />
       </div>
+      <label className="mt-3 flex items-center gap-2 text-xs text-neutral-300"><input type="checkbox" checked={manualConsent} onChange={e=>setManualConsent(e.target.checked)}/> العميل وافق على استقبال رسالة تأكيد الحجز فقط عبر واتساب</label>
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
       <button onClick={handleSubmit} disabled={saving} className="mt-3 rounded-sm bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">
         {saving ? "جاري الحفظ..." : "تسجيل الحجز"}

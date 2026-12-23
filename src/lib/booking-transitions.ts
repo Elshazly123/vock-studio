@@ -2,12 +2,12 @@ import type {Prisma} from "@prisma/client";
 import {bookingTransitionSelect} from "./read-projections";
 import {bookingConflict,isFutureBookingSlot} from "./booking-rules";
 import {couponHoldExpired,reserveCoupon} from "./coupon-usage";
-export async function confirmBookingInTransaction(tx:Prisma.TransactionClient,bookingId:string,actorId:string){
+export async function confirmBookingInTransaction(tx:Prisma.TransactionClient,bookingId:string,actorId:string,whatsappConsent=false){
     const booking = await tx.booking.findUnique({ where: { id: bookingId }, select: bookingTransitionSelect });
     if (!booking || !["pending_deposit", "pending_verification", "confirmed"].includes(booking.status)) {
       return { error: "الحجز غير موجود" };
     }
-    if (booking.status === "confirmed") return { ok: true };
+    if (booking.status === "confirmed") return { ok: true, newlyConfirmed:false };
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
       booking.startTime, booking.tierHours, booking.id);
     if (conflict) return { error: conflict };
@@ -16,9 +16,9 @@ export async function confirmBookingInTransaction(tx:Prisma.TransactionClient,bo
       if ("error" in reserved) return {error:"مهلة الكوبون انتهت ولا يمكن إعادة استخدامه"};
       if (reserved.finalPrice !== booking.price) throw new Error("قيمة الكوبون اتغيرت، راجع الحجز");
     }
-    await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed" }, select: { id: true } });
+    await tx.booking.update({ where: { id: bookingId }, data: { status: "confirmed", ...(whatsappConsent?{whatsappConsentAt:new Date(),whatsappConsentSource:"staff_verified"}:{}) }, select: { id: true } });
     await tx.bookingAudit.create({data:{bookingId,actorId,event:"booking.confirmed",previousStatus:booking.status}});
-    return { ok: true };
+    return { ok: true, newlyConfirmed:true };
 
 }
 export async function submitProofInTransaction(tx:Prisma.TransactionClient,bookingId:string,proof:Buffer){

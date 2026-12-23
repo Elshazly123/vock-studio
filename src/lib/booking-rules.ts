@@ -25,6 +25,7 @@ export const bookingFields = z.object({
 });
 
 export const customerBooking = bookingFields.extend({
+  whatsappConsent: z.boolean().optional(),
   startTime: time.refine((value) => DAILY_SLOTS.includes(value)),
   couponCode: couponCode.optional(),
   requestKey: z.string().uuid().optional(),
