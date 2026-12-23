@@ -398,6 +398,8 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                           واتساب تأكيد
                         </a>
                       )}
+                      {b.status==="confirmed"&&<><Link href={"/admin/whatsapp?kind=booking_confirmed&id="+b.id} className="va-link-button">تأكيد مباشر</Link><Link href={"/admin/whatsapp?kind=booking_reminder&id="+b.id} className="va-link-button">تذكير مباشر</Link></>}
+                      {b.status==="cancelled"&&<Link href={"/admin/whatsapp?kind=booking_cancelled&id="+b.id} className="va-link-button">إبلاغ بالإلغاء</Link>}
                       <button onClick={() => copyRecovery(b.id)} className="rounded-sm border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400">
                         نسخ رابط الحجز
                       </button>

@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHmac} from "node:crypto";
+import {egyptPhone,cairoMonth,canReserve,monthlyCap,utilityRateFloor,dedupeKey,validSignature,validPrevious,messageBody,isKind} from "../src/lib/whatsapp-policy";
+test("accept only Egyptian mobile destinations",()=>{assert.equal(egyptPhone("01012345678"),"201012345678");assert.equal(egyptPhone("+20 1012345678"),"201012345678");assert.equal(egyptPhone("00201012345678"),"201012345678");assert.equal(egyptPhone("+1 5551234567"),null);assert.equal(egyptPhone("02012345678"),null)});
+test("budget refuses rates below floor and overspend",()=>{assert.equal(monthlyCap,2000000);assert.ok(canReserve(554*utilityRateFloor,utilityRateFloor));assert.equal(canReserve(555*utilityRateFloor,utilityRateFloor),false);assert.equal(canReserve(0,0),false);assert.equal(canReserve(NaN,3600),false)});
+test("month is Cairo not UTC",()=>assert.equal(cairoMonth(new Date("2026-12-31T22:15:00Z")),"2027-01"));
+test("message identity and exact preview",()=>{assert.equal(dedupeKey("a","b","c",["d"],""),dedupeKey("a","b","c",["d"],""));assert.notEqual(dedupeKey("a","b","c",["d"],""),dedupeKey("a","b","c",["e"],""));assert.ok(messageBody("booking_confirmed",["Ali","2026-12-24","10:00","2"]).includes("10:00"));assert.equal(isKind("constructor"),false)});
+test("webhook signature and non-regressing status",()=>{const s="this is only a test secret",body='{"a":1}',sig="sha256="+createHmac("sha256",s).update(body).digest("hex");assert.ok(validSignature(body,sig,s));assert.equal(validSignature(body+" ",sig,s),false);assert.equal(validSignature(body,null,s),false);assert.ok(validPrevious.delivered.includes("sent"));assert.ok(!validPrevious.sent.includes("delivered"));assert.ok(!validPrevious.failed.includes("read"))});

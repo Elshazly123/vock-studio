@@ -1,6 +1,6 @@
 import type {SessionPayload} from "./auth";
 import {canManageSeasons} from "./seasonal-campaign";
-export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity";
+export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"whatsapp"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity";
 export type AdminDestination = {id:AdminSection;ar:string;en:string;show:boolean;href?:string};
 export function adminNavigation(u:SessionPayload) {
  const ops=u.canBookings,owner=u.isOwner;
@@ -16,6 +16,7 @@ export function adminNavigation(u:SessionPayload) {
  group("العملاء والتشغيل","Clients & operations",[
  {id:"crm",ar:"العملاء والمتابعات",en:"Clients & follow-ups",show:ops},
  {id:"quotations",ar:"عروض الأسعار",en:"Quotations",show:owner||u.canQuotations,href:"/admin/quotations"},
+ {id:"whatsapp",ar:"رسائل واتساب",en:"WhatsApp messages",show:owner||ops||u.canQuotations,href:"/admin/whatsapp"},
  {id:"jobs",ar:"المونتاج والتسليمات",en:"Editing & delivery",show:ops},
  ]),
  group("المالية والأسعار","Finance & pricing",[

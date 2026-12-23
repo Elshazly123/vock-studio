@@ -521,3 +521,27 @@ model ReelCountOffer {
  updatedAt DateTime @updatedAt
  @@index([active,reelCount])
 }
+
+model WhatsAppMessage {
+ id String @id
+ dedupeKey String @unique
+ actorId String
+ kind String
+ sourceId String
+ recipient String
+ templateName String
+ status String
+ metaId String? @unique
+ estimatedMicros Int
+ month String
+ consentSource String
+ errorCode String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([month])
+ @@index([actorId,createdAt])
+}
+model WhatsAppOptOut {
+ phone String @id
+ createdAt DateTime @default(now())
+}
