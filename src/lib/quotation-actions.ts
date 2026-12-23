@@ -56,3 +56,14 @@ export async function acceptQuotation(token:string){
  return accepted;
 }
 
+
+export async function deleteDraftQuotation(id:string){
+ const actor=await authorized(),key=z.string().uuid().parse(id);
+ await prisma.$transaction(async tx=>{
+  // Only unpublished drafts are deletable. Sent/accepted/cancelled quotes remain historical records.
+  const removed=await tx.quotation.updateMany({where:{id:key,status:"draft",archivedAt:null},data:{status:"cancelled",archivedAt:new Date()}});
+  if(removed.count!==1)throw Error("المسودة لم تعد قابلة للحذف");
+  await tx.accountAudit.create({data:{actorId:actor.id,event:"quotation.draft_deleted"}});
+ });
+ revalidatePath("/admin/quotations");
+}

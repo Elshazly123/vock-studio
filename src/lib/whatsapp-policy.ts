@@ -3,7 +3,7 @@ import {createHash,createHmac,timingSafeEqual} from "node:crypto";
 export const monthlyCap=2_000_000;
 export const utilityRateFloor=3600;
 export const templates={
- booking_confirmed:{name:"vock_booking_confirmed_ar",label:"تأكيد الحجز",body:"أهلاً {{1}}، تم تأكيد حجزك في VOCK Studio يوم {{2}} الساعة {{3}} لمدة {{4}} ساعة. شكراً لك."},
+ booking_confirmed:{name:"vock_booking_invoice_ar_v2",label:"تأكيد الحجز — ملخص الفاتورة",body:"تم تأكيد حجزك في VOCK Studio.\nرقم الحجز: {{1}}\nالعميل: {{2}}\nالخدمة: {{3}}\nالسيت: {{4}}\nالتاريخ: {{5}}\nوقت البداية: {{6}}\nالمدة: {{7}}\nإجمالي الحجز: {{8}} جنيه\nالعربون المطلوب: {{9}} جنيه\nالمدفوع المسجل: {{10}} جنيه\nالمتبقي المستحق: {{11}} جنيه\nشكراً لاختيارك VOCK Studio."},
  booking_reminder:{name:"vock_booking_reminder_ar",label:"تذكير بالحجز",body:"أهلاً {{1}}، تذكير بحجزك في VOCK Studio يوم {{2}} الساعة {{3}} لمدة {{4}} ساعة. في انتظارك."},
  booking_cancelled:{name:"vock_booking_cancelled_ar",label:"إلغاء الحجز",body:"أهلاً {{1}}، تم إلغاء حجزك في VOCK Studio يوم {{2}} الساعة {{3}}. شكراً لك."},
  quotation:{name:"vock_requested_quote_ar",label:"عرض السعر المطلوب",body:"أهلاً {{1}}، عرض السعر رقم {{2}} الذي طلبته من VOCK Studio متاح على https://vockstudio.com/quote/{{3}}."},
@@ -32,3 +32,17 @@ export function validSignature(raw:string,signature:string|null,secret:string){
 export function safeEqual(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
 export const validPrevious:Record<string,string[]>={sent:["reserved","accepted","unknown"],delivered:["reserved","accepted","unknown","sent","failed"],read:["reserved","accepted","unknown","sent","delivered","failed"],failed:["reserved","accepted","unknown","sent"]};
 export const statusLabels:Record<string,string>={reserved:"محجوز للإرسال",accepted:"قبله واتساب",sent:"تم الإرسال",delivered:"تم التسليم",read:"تمت القراءة",failed:"فشل",rejected:"مرفوض",unknown:"نتيجة غير مؤكدة"};
+
+export function confirmationAmounts(price:number,deposit:number,netCents:number){
+ const total=Math.round(price*100),required=Math.round(deposit*100);
+ if(![total,required,netCents].every(Number.isSafeInteger)||total<0||required<0||netCents<0)throw Error("Invalid confirmation amounts");
+ const money=(cents:number)=>(cents/100).toFixed(2);
+ return [money(total),money(Math.min(required,total)),money(netCents),money(Math.max(0,total-netCents))];
+}
+// A confirmation is a once-per-booking event, independent of later changes to the invoice.
+export function messageKey(kind:string,id:string,phone:string,params:string[],scope:string){
+ return kind==="booking_confirmed"?dedupeKey(kind,id,"",[],""):dedupeKey(kind,id,phone,params,scope);
+}
+export function confirmationCanAutoSend(mode:string,enabled:boolean,consent:boolean,newlyConfirmed:boolean){
+ return mode==="live"&&enabled&&consent&&newlyConfirmed;
+}

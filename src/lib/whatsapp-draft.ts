@@ -1,6 +1,7 @@
 import type {SessionPayload} from "./auth";
 import {prisma} from "./prisma";
-import {type MessageKind,isKind,templates,egyptPhone,cleanParam,messageBody} from "./whatsapp-policy";
+import {type MessageKind,isKind,templates,egyptPhone,cleanParam,messageBody,confirmationAmounts} from "./whatsapp-policy";
+import {paymentTotals} from "./booking-finance";
 import {isFutureBookingSlot} from "./booking-rules";
 export function canMessage(user:SessionPayload,kind?:MessageKind){return user.isOwner||(!kind?(user.canBookings||user.canQuotations):kind==="quotation"?user.canQuotations:user.canBookings);}
 export type Draft={kind:MessageKind;id:string;recipient:string;name:string;params:string[];body:string;label:string;revision:string};
@@ -16,12 +17,16 @@ export async function resolveDraft(user:SessionPayload,kind:unknown,id:unknown):
   if(!w)return null;
   name=w.customerName;recipient=egyptPhone(w.customerPhone)??"";params=[name,String(w.remainingHours),w.expiresAt.toISOString().slice(0,10)];revision=params.join("|");
  }else{
-  const b=await prisma.booking.findUnique({where:{id},select:{customerName:true,customerPhone:true,date:true,startTime:true,tierHours:true,status:true,archivedAt:true,updatedAt:true}});
+  const b=await prisma.booking.findUnique({where:{id},select:{customerName:true,customerPhone:true,date:true,startTime:true,tierHours:true,status:true,archivedAt:true,updatedAt:true,price:true,depositAmount:true,reelCount:true,reelPackageName:true,set:{select:{name:true}},category:{select:{label:true}}}});
   if(!b||b.archivedAt)return null;
   if(kind==="booking_cancelled"?b.status!=="cancelled":b.status!=="confirmed")return null;
   name=b.customerName;recipient=egyptPhone(b.customerPhone)??"";const date=b.date.toISOString().slice(0,10);revision=b.updatedAt.toISOString();
   if(kind==="booking_reminder"&&!isFutureBookingSlot(date,b.startTime))return null;
   params=[name,date,b.startTime,...(kind==="booking_cancelled"?[]:[String(b.tierHours)])];
+  if(kind==="booking_confirmed"){
+   const totals=await paymentTotals(prisma,id);
+   params=[id,name,b.reelCount?b.category.label+" — "+b.reelCount+" ريلز":b.category.label,b.set.name,date,b.startTime,String(b.tierHours)+" ساعة",...confirmationAmounts(b.price,b.depositAmount,totals.net)];
+  }
   if(kind==="editing_update"){
    const edit=await prisma.studioEdit.findUnique({where:{booking:id}});
    const stage:Record<string,string>={received:"استلام الملفات",editing:"جارٍ المونتاج",review:"مراجعة العميل",changes:"التعديلات",delivered:"تم التسليم"};

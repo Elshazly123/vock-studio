@@ -11,7 +11,7 @@ export default function WhatsAppComposer({draft,mode,testRecipient,owner}:{draft
  <div className="va-section-head"><h2>{test?"إرسال رسالة اختبار":draft?.label}</h2><span className="va-muted">{draft?.name}</span></div>
  <div className="space-y-3 max-w-2xl">
  <label className="block">رقم المستلم<input className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-3" dir="ltr" value={phone} onChange={e=>setPhone(e.target.value)} readOnly={test||draft?.kind!=="quotation"} placeholder="01xxxxxxxxx" maxLength={25}/></label>
- <div className="rounded-lg border border-neutral-700 p-4 bg-neutral-900" dir="auto">{test?"Meta Hello World — لا تحتوي على أي بيانات عميل.":draft?.body}</div>
+ <div className="rounded-lg border border-neutral-700 p-4 bg-neutral-900 whitespace-pre-line" dir="auto">{test?"Meta Hello World — لا تحتوي على أي بيانات عميل.":draft?.body}</div>
  {draft?.kind==="quotation"&&<p className="va-muted">تأكد أن الرقم يخص نفس طالب عرض السعر. الرابط خاص بالعميل.</p>}
  {!test&&<label className="block">مصدر موافقة العميل<select className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-3" value={source} onChange={e=>{setSource(e.target.value);setConsent(false)}}><option value="">اختر المصدر</option><option value="customer_chat">موافقة العميل في المحادثة</option><option value="booking_consent">موافقة واضحة أثناء الحجز</option><option value="recorded_permission">موافقة موثقة من العميل</option></select></label>}
  <label className="flex gap-2 items-center"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{test?"أوافق على إرسال رسالة اختبار للرقم المحدد فقط.":"راجعت الرقم والنص، والعميل وافق على استقبال هذه الرسالة عبر واتساب."}</label>

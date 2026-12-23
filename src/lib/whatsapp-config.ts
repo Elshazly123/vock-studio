@@ -5,5 +5,5 @@ export function whatsappConfig(){
  const version=process.env.WHATSAPP_GRAPH_VERSION??"", rate=Number(process.env.WHATSAPP_UTILITY_RATE_MICROS),testRecipient=egyptPhone(process.env.WHATSAPP_TEST_RECIPIENT);
  const valid=accessToken.length>20&&/^\d+$/.test(phoneId)&&/^\d+$/.test(wabaId)&&appSecret.length>=16&&verifyToken.length>=24&&/^v\d{2}\.0$/.test(version)&&Number.isSafeInteger(rate)&&rate>=utilityRateFloor&&rate<=monthlyCap;
  const enabled=valid&&((mode==="live"&&process.env.VERCEL_ENV==="production"&&process.env.WHATSAPP_COEXISTENCE_VERIFIED==="yes")||(mode==="test"&&process.env.VERCEL_ENV==="preview"&&!!testRecipient));
- return {mode:enabled?(mode as "live"|"test"):"off" as const,accessToken,phoneId,wabaId,appSecret,verifyToken,version,rate:valid?rate:utilityRateFloor,testRecipient};
+ return {automatic:process.env.WHATSAPP_CONFIRMATIONS_AUTO==="yes",mode:enabled?(mode as "live"|"test"):"off" as const,accessToken,phoneId,wabaId,appSecret,verifyToken,version,rate:valid?rate:utilityRateFloor,testRecipient};
 }
