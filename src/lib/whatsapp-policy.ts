@@ -46,3 +46,10 @@ export function messageKey(kind:string,id:string,phone:string,params:string[],sc
 export function confirmationCanAutoSend(mode:string,enabled:boolean,consent:boolean,newlyConfirmed:boolean){
  return mode==="live"&&enabled&&consent&&newlyConfirmed;
 }
+
+// Verify Meta's handshake separately from outbound sending, without revealing secrets.
+export function webhookChallenge(params:URLSearchParams,enabled:boolean,verifyToken:string):string|null{
+ if(!enabled||verifyToken.length<24||params.getAll("hub.mode").length!==1||params.getAll("hub.verify_token").length!==1||params.getAll("hub.challenge").length!==1)return null;
+ const challenge=params.get("hub.challenge");
+ return params.get("hub.mode")==="subscribe"&&safeEqual(params.get("hub.verify_token")??"",verifyToken)&&challenge&&/^\d{1,100}$/.test(challenge)?challenge:null;
+}

@@ -1,16 +1,16 @@
 import {prisma} from "@/lib/prisma";
 import {whatsappConfig} from "@/lib/whatsapp-config";
-import {validSignature,safeEqual,validPrevious,egyptPhone} from "@/lib/whatsapp-policy";
+import {validSignature,webhookChallenge,validPrevious,egyptPhone} from "@/lib/whatsapp-policy";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export async function GET(req:Request){
- const c=whatsappConfig(),p=new URL(req.url).searchParams,ch=p.get("hub.challenge");
- if(c.mode==="off"||p.get("hub.mode")!=="subscribe"||!safeEqual(p.get("hub.verify_token")??"",c.verifyToken)||!ch||!/^\d{1,100}$/.test(ch))return new Response("Forbidden",{status:403});
- return new Response(ch,{headers:{"Content-Type":"text/plain"}});
+ const c=whatsappConfig(),ch=webhookChallenge(new URL(req.url).searchParams,c.webhookEnabled,c.verifyToken);
+ if(ch===null)return new Response("Forbidden",{status:403,headers:{"Cache-Control":"no-store"}});
+ return new Response(ch,{headers:{"Content-Type":"text/plain","Cache-Control":"no-store"}});
 }
 type Event={entry?:{id?:string;changes?:{field?:string;value?:{metadata?:{phone_number_id?:string};statuses?:{id?:string;status?:string;recipient_id?:string;biz_opaque_callback_data?:string}[];messages?:{from?:string;text?:{body?:string}}[]}}[]}[]};
 export async function POST(req:Request){
- const c=whatsappConfig();if(c.mode==="off")return new Response("Disabled",{status:403});
+ const c=whatsappConfig();if(!c.webhookEnabled)return new Response("Disabled",{status:403});
  const size=Number(req.headers.get("content-length")??0);if(size>512000)return new Response("Too large",{status:413});
  const raw=await req.text();if(Buffer.byteLength(raw)>512000)return new Response("Too large",{status:413});
  if(!validSignature(raw,req.headers.get("x-hub-signature-256"),c.appSecret))return new Response("Forbidden",{status:403});
