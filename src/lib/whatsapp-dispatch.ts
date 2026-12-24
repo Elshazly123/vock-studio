@@ -31,10 +31,19 @@ export async function dispatchWhatsApp(c:ReturnType<typeof whatsappConfig>,v:Dis
     if(!b||b.status!=="confirmed"||b.archivedAt||egyptPhone(b.customerPhone)!==phone)return "stale";
    }
    if(await tx.whatsAppOptOut.findUnique({where:{phone}}))return "optout";
-   if(await tx.whatsAppMessage.findUnique({where:{dedupeKey:key}})||kind==="booking_confirmed"&&await tx.whatsAppMessage.findFirst({where:{kind,sourceId:id},select:{id:true}}))return "duplicate";
+   if(kind==="booking_confirmed"&&await tx.whatsAppMessage.findFirst({where:{kind,sourceId:id},select:{id:true}}))return "duplicate";
+   const previous=await tx.whatsAppMessage.findUnique({where:{dedupeKey:key},select:{status:true,errorCode:true}});
+   let reservationKey=key;
+   if(previous){
+    // One manually initiated preview-only retry after an explicit authentication rejection.
+    // Accepted, ambiguous and other rejected sends stay deduplicated.
+    if(c.mode!=="test"||kind!=="test"||previous.status!=="rejected"||previous.errorCode!=="190")return "duplicate";
+    reservationKey=messageKey(kind,id,phone,params,scope+":auth-retry");
+    if(await tx.whatsAppMessage.findUnique({where:{dedupeKey:reservationKey},select:{id:true}}))return "duplicate";
+   }
    const sum=await tx.whatsAppMessage.aggregate({where:{month},_sum:{estimatedMicros:true}});
    if(!canReserve(sum._sum.estimatedMicros??0,c.rate))return "cap";
-   await tx.whatsAppMessage.create({data:{id:messageId,dedupeKey:key,actorId,kind,sourceId:id,recipient:phone,templateName:template,status:"reserved",estimatedMicros:c.rate,month,consentSource}});
+   await tx.whatsAppMessage.create({data:{id:messageId,dedupeKey:reservationKey,actorId,kind,sourceId:id,recipient:phone,templateName:template,status:"reserved",estimatedMicros:c.rate,month,consentSource}});
    return "ok";
   });
   if(reserved==="stale")return no("الحجز أو رقم المستلم اتغير. لم يتم الإرسال.");
@@ -54,7 +63,7 @@ export async function dispatchWhatsApp(c:ReturnType<typeof whatsappConfig>,v:Dis
  }catch{/* ambiguous results are never retried automatically */}
  try{await prisma.whatsAppMessage.updateMany({where:{id:messageId,status:"reserved"},data:{status,metaId,errorCode}});}catch{return no("تم تسجيل المحاولة لكن تعذر تحديث النتيجة. لا تعد الإرسال.");}
 
- return status==="accepted"?{ok:true,message:"استلم واتساب طلب الإرسال. راجع حالة التسليم في السجل."}:no(status==="rejected"?"رفض Meta الطلب. راجع رمز الخطأ في السجل.":"النتيجة غير مؤكدة. لا تعد الإرسال حتى مراجعة السجل.");
+ return status==="accepted"?{ok:true,message:"استلم واتساب طلب الإرسال. راجع حالة التسليم في السجل."}:no(status==="rejected"?(errorCode==="190"?"رمز الوصول لدى Meta غير صالح أو منتهي. جدده قبل إعادة الاختبار.":"رفض Meta الطلب. راجع رمز الخطأ في السجل."):"النتيجة غير مؤكدة. لا تعد الإرسال حتى مراجعة السجل.");
 }
 export async function autoBookingConfirmation(user:SessionPayload,bookingId:string):Promise<string>{
  const c=whatsappConfig();
