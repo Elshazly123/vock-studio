@@ -17,8 +17,8 @@ export async function saveLeadInTransaction(tx:Prisma.TransactionClient,input:z.
 export async function saveJobInTransaction(tx:Prisma.TransactionClient,input:z.infer<typeof job>,actorId:string){
  const {version,...v}=input;
  if(v.reels+v.episodes<1)throw Error("Empty job");
-  const booking=await tx.booking.findUnique({where:{id:v.booking},select:{status:true}});
-  if(booking?.status!=="confirmed")throw Error("Not confirmed");
+  const booking=await tx.booking.findUnique({where:{id:v.booking},select:{status:true,archivedAt:true}});
+  if(booking?.status!=="confirmed"||booking.archivedAt)throw Error("Not confirmed");
   if(!version)await tx.studioEdit.create({data:{...v,version:1}});
   else await tx.studioEdit.update({where:{booking:v.booking,version},data:{...v,version:version+1}});
   await tx.bookingAudit.create({data:{bookingId:v.booking,event:"editing."+v.stage,actorId,details:{reels:v.reels,episodes:v.episodes}}});
@@ -39,3 +39,8 @@ export async function convertQuoteInTransaction(tx:Prisma.TransactionClient,v:z.
 
 }
 
+
+export async function readActiveEditingBoard(tx:Prisma.TransactionClient){
+ const rows=await tx.$queryRaw<{booking:string;editor:string;reels:number;episodes:number;due:string;stage:string;version:number;id:string;customerPhone:string;customerName:string;status:string}[]>`SELECT e.*,b.id,b."customerPhone",b."customerName",b.status FROM public."StudioEdit" e JOIN public."Booking" b ON b.id=e.booking WHERE b.status='confirmed' AND b."archivedAt" IS NULL ORDER BY e.due,e.booking`;
+ return rows.map(({id,customerPhone,customerName,status,...r})=>({...r,client:{id,customerPhone,customerName,status}}));
+}

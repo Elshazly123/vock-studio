@@ -12,7 +12,7 @@ async function staff(section:"canBookings"|"canPortfolio"|"canSettings"){
  if(!u||(!u.isOwner&&!u[section]))throw Error("Forbidden");
  return u;
 }
-import {short,version,lead,job,quoteConversion,saveLeadInTransaction,saveJobInTransaction,convertQuoteInTransaction} from "./studio-workflow-core";
+import {short,version,lead,job,quoteConversion,saveLeadInTransaction,saveJobInTransaction,readActiveEditingBoard,convertQuoteInTransaction} from "./studio-workflow-core";
 export async function saveLead(input:unknown){
  const u=await staff("canBookings");await serializable(async tx=>{await saveLeadInTransaction(tx,lead.parse(input));await tx.accountAudit.create({data:{event:"crm.client_updated",actorId:u.id}})});
 }
@@ -40,9 +40,7 @@ export async function clients(search:string,skip:number){
 }
 export async function jobsBoard(){
  await staff("canBookings");
- const rows=await prisma.studioEdit.findMany({orderBy:[{due:"asc"},{booking:"asc"}]});
- const bookings=await prisma.booking.findMany({where:{id:{in:rows.map(r=>r.booking)}},select:{id:true,customerPhone:true,customerName:true,status:true}});
- return rows.map(r=>({...r,client:bookings.find(b=>b.id===r.booking)}));
+ return readActiveEditingBoard(prisma);
 }
 export async function mediaBoard(){
  await staff("canPortfolio");

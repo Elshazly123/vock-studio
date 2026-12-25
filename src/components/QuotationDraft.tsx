@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { saveQuotation } from "@/lib/quotation-actions";
-import { calculateQuote, PACKAGE_PRESETS, type QuoteTemplate } from "@/lib/quotation-policy";
+import { calculateQuote, walletQuoteName, PACKAGE_PRESETS, type QuoteTemplate } from "@/lib/quotation-policy";
 
 type Row={id:number;name:string;quantity:string;price:string};
 const format=(n:number)=>new Intl.NumberFormat("en-EG",{style:"currency",currency:"EGP",maximumFractionDigits:2}).format(n/100);
@@ -27,11 +27,19 @@ export default function QuotationDraft({defaultDeposit,initial,reelPreset}:{defa
  let totals:ReturnType<typeof calculateQuote>|null=null;
  try{totals=calculateQuote(rows.map(r=>({quantity:Number(r.quantity),unitPrice:money(r.price)})),money(discount),deposit===""?NaN:Number(deposit));}catch{}
  const valid=(!walletMode||(rows.length===1&&rows[0].quantity==="1"&&Number.isInteger(+walletHours)&&+walletHours>=21&&+walletHours<=1000&&Number.isInteger(+walletDays)&&+walletDays>=1&&+walletDays<=3650))&&!!totals&&!!client.trim()&&!!project.trim()&&!!validUntil&&rows.every(r=>r.name.trim());
+ const wallet=walletMode?{serviceKey:walletService,hours:+walletHours,validityDays:+walletDays}:null;
+ const payload={template,client:client.trim(),project:project.trim(),validUntil,terms,lines:rows.map(r=>({name:wallet?walletQuoteName(wallet):r.name.trim(),quantity:Number(r.quantity),unitPrice:money(r.price)})),wallet,discount:money(discount),depositPercent:Number(deposit)};
+ const signature=JSON.stringify(payload);
+ const [persisted,setPersisted]=useState(initial?signature:"");
+ const createKey=useRef<string|undefined>(undefined),saving=useRef(false);
+ const canPrint=valid&&!!reference&&signature===persisted&&!busy;
  async function persist(send:boolean){
- if(!valid||busy||share)return;setBusy(true);setNotice("");
- try{const out=await saveQuotation({id:savedId,template,client,project,validUntil,terms,lines:rows.map(r=>({name:r.name,quantity:Number(r.quantity),unitPrice:money(r.price)})),wallet:walletMode?{serviceKey:walletService,hours:+walletHours,validityDays:+walletDays}:null,discount:money(discount),depositPercent:Number(deposit),send});
- setSavedId(out.id);setReference(out.reference);if(out.path)setShare((window.location.hostname==="manage.vockstudio.com"?"https://vockstudio.com":window.location.origin)+out.path);setNotice(send?"تم إصدار العرض":"تم حفظ المسودة");router.refresh();
- }catch{setNotice("تعذر حفظ العرض، راجع البيانات والصلاحية ثم أعد المحاولة");}finally{setBusy(false);}
+ if(!valid||saving.current||share)return;saving.current=true;setBusy(true);setNotice("");
+ try{
+ if(!savedId&&!createKey.current)createKey.current=crypto.randomUUID();
+ const out=await saveQuotation({id:savedId,createKey:savedId?undefined:createKey.current,...payload,send});
+ setSavedId(out.id);setReference(out.reference);setPersisted(signature);if(out.path)setShare((window.location.hostname==="manage.vockstudio.com"?"https://vockstudio.com":window.location.origin)+out.path);setNotice(send?"تم إصدار العرض":"تم حفظ المسودة");router.refresh();
+ }catch{setNotice("تعذر حفظ العرض. راجع البيانات والعروض المحفوظة قبل إعادة المحاولة");}finally{saving.current=false;setBusy(false);}
  }
  function patch(id:number,part:Partial<Row>){setRows(old=>old.map(r=>r.id===id?{...r,...part}:r));}
  function applyPreset(i:string){
@@ -40,7 +48,7 @@ export default function QuotationDraft({defaultDeposit,initial,reelPreset}:{defa
   setRows([{id:nextId,name:p.name,quantity:"1",price:String(p.standard/100)}]);setNextId(n=>n+1);setDiscount(String((p.standard-p.offer)/100));
  }
  return <div className="va-quotation-editor text-white">
- <style>{`@media print { @page { size:A4; margin:12mm; } body { background:white!important; } body * { visibility:hidden; } #vock-quote,#vock-quote * { visibility:visible; } #vock-quote { position:absolute; inset:0; width:100%; background:white!important; color:black!important; box-shadow:none!important; border:0!important; padding:8mm!important; } #vock-quote .quote-total { background:#f5f5f5!important;color:black!important; } #vock-quote .quote-muted{color:#555!important;} #vock-quote tr{break-inside:avoid;} }`}</style>
+ <style>{`@media print { @page { size:A4; margin:12mm; } body { background:white!important; } body * { visibility:hidden; } #vock-quote,#vock-quote * { visibility:visible; } #vock-quote { position:absolute; inset:0; width:100%; background:white!important; color:black!important; box-shadow:none!important; border:0!important; padding:8mm!important; } #vock-quote .quote-total { background:#f5f5f5!important;color:black!important; } #vock-quote .quote-muted{color:#555!important;} #vock-quote tr{break-inside:avoid;} #vock-quote[data-print-ready="no"]{display:none!important;} }`}</style>
  <div className="mx-auto max-w-6xl">
  <p className="mb-5 text-sm text-neutral-400">أنشئ العرض واحفظه أو أصدر رابطاً خاصاً للعميل. العرض المرسل لا يتغير.</p>
  <div className="grid gap-6 lg:grid-cols-2">
@@ -58,18 +66,18 @@ export default function QuotationDraft({defaultDeposit,initial,reelPreset}:{defa
  <label className="block">الشروط والتسليم<textarea className={field} rows={4} value={terms} onChange={e=>setTerms(e.target.value)} maxLength={2000}/></label>
  </fieldset>
  {!valid&&<p className="text-sm text-orange-300">أكمل بيانات العميل والعرض والبنود وتأكد من صحة الحسابات.</p>}
- <button disabled={!valid||!reference||busy} onClick={()=>window.print()} className="w-full rounded-lg bg-orange-500 p-3 font-bold text-black disabled:opacity-40">طباعة / حفظ PDF</button>
+ {!canPrint&&reference&&<p className="text-sm text-orange-300">احفظ التعديلات قبل طباعة العرض.</p>}<button disabled={!canPrint} onClick={()=>{if(canPrint)window.print()}} className="w-full rounded-lg bg-orange-500 p-3 font-bold text-black disabled:opacity-40">طباعة / حفظ PDF</button>
  <div className="flex gap-2"><button disabled={!valid||busy||!!share} onClick={()=>persist(false)} className="btn-secondary disabled:opacity-40">حفظ مسودة</button><button disabled={!valid||busy||!!share} onClick={()=>persist(true)} className="rounded bg-orange-600 p-2 disabled:opacity-40">إصدار رابط العميل</button></div>
  {notice&&<p role="status">{notice}</p>}
  {share&&<div className="space-y-2"><input readOnly value={share} className={field} dir="ltr"/><button onClick={()=>navigator.clipboard.writeText(share).then(()=>setNotice("تم نسخ الرابط")).catch(()=>setNotice("انسخ الرابط يدوياً"))}>نسخ الرابط</button></div>}
  </section>
- <article id="vock-quote" className="self-start rounded-xl border border-orange-500/50 bg-neutral-900 p-6 text-white shadow-xl" dir="ltr">
+ <article id="vock-quote" data-print-ready={canPrint?"yes":"no"} className="self-start rounded-xl border border-orange-500/50 bg-neutral-900 p-6 text-white shadow-xl" dir="ltr">
  <header className="border-b border-orange-500 pb-5"><div className="flex items-center justify-between gap-4"><strong className="text-4xl font-black tracking-tighter">VOCK</strong><span className="text-xs font-bold uppercase tracking-widest text-orange-500">{template==="customized"?"Exclusive offer":"Official quotation"}</span></div><p className="quote-muted mt-1 text-xs tracking-wide text-neutral-400">Visual Output Creators Kingdom</p></header>
  <h2 className="mt-6 text-2xl font-black">{template==="customized"?"YOUR CUSTOMIZED PACKAGE":"PRODUCTION QUOTATION"}</h2>
  <div className="my-5 grid grid-cols-2 gap-4 text-sm">
- {[[ "Prepared for",client],["Quotation no.",reference],["Project",project],["Valid until",validUntil]].map(([k,v])=><div key={k}><div className="quote-muted text-xs uppercase text-neutral-400">{k}</div><div dir="auto" className="font-medium break-words">{v||"—"}</div></div>)}
+ {[[ "Prepared for",client],["Quotation no.",reference],["Project",project.trim()],["Valid until",validUntil]].map(([k,v])=><div key={k}><div className="quote-muted text-xs uppercase text-neutral-400">{k}</div><div dir="auto" className="font-medium break-words">{v||"—"}</div></div>)}
  </div>
- <table className="w-full table-fixed border-collapse text-sm"><thead className="border-b border-orange-500 text-orange-500"><tr><th className="w-1/2 py-2 text-left">Service</th><th className="w-1/6 text-right">Qty</th><th className="text-right">Amount</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-b border-neutral-500/30"><td dir="auto" className="break-words py-3">{r.name||"—"}</td><td className="text-right">{r.quantity}</td><td className="text-right">{Number.isFinite(money(r.price)*Number(r.quantity))?format(money(r.price)*Number(r.quantity)):"—"}</td></tr>)}</tbody></table>
+ <table className="w-full table-fixed border-collapse text-sm"><thead className="border-b border-orange-500 text-orange-500"><tr><th className="w-1/2 py-2 text-left">Service</th><th className="w-1/6 text-right">Qty</th><th className="text-right">Amount</th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-b border-neutral-500/30"><td dir="auto" className="break-words py-3">{wallet?walletQuoteName(wallet):r.name.trim()||"—"}</td><td className="text-right">{r.quantity}</td><td className="text-right">{Number.isFinite(money(r.price)*Number(r.quantity))?format(money(r.price)*Number(r.quantity)):"—"}</td></tr>)}</tbody></table>
  {totals&&<div className="mt-5 space-y-2 text-sm"><div className="flex justify-between"><span>Standard price</span><span>{format(totals.subtotal)}</span></div><div className="flex justify-between"><span>Discount</span><span>{format(totals.discount)}</span></div><div className="quote-total rounded-lg border border-orange-500 p-4"><p className="text-xs uppercase tracking-widest text-orange-500">Your total</p><p className="text-3xl font-black">{format(totals.total)}</p></div><div className="flex justify-between"><span>Booking deposit</span><span>{format(totals.deposit)}</span></div><div className="flex justify-between"><span>Remaining balance</span><span>{format(totals.balance)}</span></div></div>}
  {terms&&<div className="mt-6 border-t border-neutral-500 pt-3"><h3 className="text-xs font-bold uppercase text-orange-500">Terms</h3><p dir="auto" className="whitespace-pre-wrap break-words text-sm">{terms}</p></div>}
  <footer className="quote-muted mt-8 border-t border-orange-500 pt-4 text-center text-xs tracking-wide text-neutral-400">VOCK STUDIO · MORE THAN A STUDIO<br/>vockstudio.com</footer>

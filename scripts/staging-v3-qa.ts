@@ -1,3 +1,5 @@
+import {readClientFinancialSummary} from "../src/lib/client-finance";
+import {saveQuotationInTransaction} from "../src/lib/quotation-store";
 import assert from "node:assert/strict";
 import {randomBytes,randomUUID,randomInt} from "node:crypto";
 import {prisma} from "../src/lib/prisma";
@@ -9,7 +11,7 @@ import {recordPaymentInTransaction,paymentTotals} from "../src/lib/booking-finan
 import {editBookingInTransaction,cancelBookingInTransaction} from "../src/lib/booking-management";
 import {calculateQuote} from "../src/lib/quotation-policy";
 import {acceptQuoteInTransaction} from "../src/lib/quotation-transitions";
-import {convertQuoteInTransaction,saveLeadInTransaction,saveJobInTransaction} from "../src/lib/studio-workflow-core";
+import {convertQuoteInTransaction,saveLeadInTransaction,saveJobInTransaction,readActiveEditingBoard} from "../src/lib/studio-workflow-core";
 import {walletSaleInput,sellWalletInTransaction,issueWalletCodeInTransaction,lookupWalletAccess} from "../src/lib/wallet-core";
 import {generateWalletCode,walletCodeDigest,normalizeWalletCode,normalizeWalletPhone,CODE_TTL_SECONDS} from "../src/lib/wallet-policy";
 import {signAccess,verifyWalletAccess} from "../src/lib/auth";
@@ -81,6 +83,10 @@ export async function runStagingV3QA(){
   await assert.rejects(()=>saveJobInTransaction(tx,{...job,booking:second.id},actor.id));
   await saveJobInTransaction(tx,job,actor.id);await saveJobInTransaction(tx,{...job,version:1,stage:"delivered"},actor.id);
   assert.equal((await tx.studioEdit.findUniqueOrThrow({where:{booking:first.id}})).stage,"delivered");
+  assert((await readActiveEditingBoard(tx)).some(j=>j.booking===first.id));
+  await assert.rejects(()=>saveJobInTransaction(tx,{...job,version:1,stage:"review"},actor.id));
+  const clientConfirmed=await readClientFinancialSummary(tx,phone);
+  assert.equal(clientConfirmed.confirmed,1);assert.equal(clientConfirmed.due,200);assert.equal(clientConfirmed.confirmedNet,200);assert.equal(clientConfirmed.net,200);
   checkpoint="reschedule and cancellation";
   assert("ok" in await editBookingInTransaction(tx,{id:first.id,version:await version(first.id),setId:sets[1].id,date:"2098-11-22",startTime,hours:1,reason:"QA move",override:false},actor));
   assert.equal(await bookingConflict(tx,sets[0].id,date,startTime,1),null);
@@ -89,6 +95,10 @@ export async function runStagingV3QA(){
   assert("ok" in await cancelBookingInTransaction(tx,{id:first.id,version:await version(first.id),reason:"QA cancel",mode:"auto"},actor));
   assert.equal(await bookingConflict(tx,sets[0].id,"2098-11-22",startTime,1),null);
   const statsCancelled=await readBookingStatistics(tx,true);
+  const clientCancelled=await readClientFinancialSummary(tx,phone);
+  assert.equal(clientCancelled.confirmed,0);assert.equal(clientCancelled.due,0);assert.equal(clientCancelled.cancelledNet,200);assert.equal(clientCancelled.net,200);
+  assert(!(await readActiveEditingBoard(tx)).some(j=>j.booking===first.id));
+  assert.equal((await tx.studioEdit.findUniqueOrThrow({where:{booking:first.id}})).stage,"delivered");
   assert.equal(statsCancelled.confirmedCount,statsBeforeCancel.confirmedCount-1);
   assert.equal(Math.round((statsBeforeCancel.confirmedValue-statsCancelled.confirmedValue)*100),40000);
   assert.equal(Math.round((statsBeforeCancel.cash!.confirmedNet-statsCancelled.cash!.confirmedNet)*100),20000);
@@ -114,6 +124,8 @@ export async function runStagingV3QA(){
   assert("ok" in await setBookingArchiveInTransaction(tx,{id:first.id,archive:true},actor));
   assert.equal(await tx.bookingAudit.count({where:{bookingId:first.id,event:"booking.archived"}}),1);
   const statsArchived=await readBookingStatistics(tx,true);
+  const clientArchived=await readClientFinancialSummary(tx,phone);
+  assert.equal(clientArchived.confirmed,1);assert.equal(clientArchived.due,400);assert.equal(clientArchived.cancelledNet,0);assert.equal(clientArchived.net,0);
   assert.equal(statsArchived.archivedCount,statsRefunded.archivedCount+1);
   assert.equal(statsArchived.cancelledCount,statsRefunded.cancelledCount-1);
   assert.equal(statsArchived.confirmedValue,statsRefunded.confirmedValue);
@@ -132,7 +144,19 @@ export async function runStagingV3QA(){
   assert.deepEqual(await readBookingStatistics(tx,true),statsRefunded);
   console.log("BOOKING STATISTICS QA: PASS — pending, confirmed, cancelled, archived, refunds and role separation.");
   console.log("BOOKING ARCHIVE QA: PASS — owner only; cancelled only; idempotent; hidden and recoverable; payment ledger and released capacity unchanged.");
+  console.log("CLIENT FINANCE + EDITING QA: PASS — active debt separated from historical cash; cancelled edits retained but excluded.");
   checkpoint="quotation";
+  const draftKey=randomUUID(),draftLines=[{name:"QA custom",quantity:1,unitPrice:40000}];
+  const draftData={template:"customized",client:marker,project:"QA",terms:"QA terms",walletServiceKey:null,walletHours:null,walletValidityDays:null,expiresAt:new Date("2098-11-20"),depositPercent:50,...calculateQuote(draftLines,0,50),lines:draftLines,status:"draft"};
+  const draft=await saveQuotationInTransaction(tx,draftData,actor.id,undefined,draftKey);
+  assert.deepEqual(await saveQuotationInTransaction(tx,draftData,actor.id,undefined,draftKey),draft);
+  await assert.rejects(()=>saveQuotationInTransaction(tx,{...draftData,project:"changed"},actor.id,undefined,draftKey));
+  const issued=await saveQuotationInTransaction(tx,{...draftData,status:"sent"},actor.id,draft.id);
+  assert.deepEqual(await saveQuotationInTransaction(tx,{...draftData,status:"sent"},actor.id,draft.id),issued);
+  assert.equal(await acceptQuoteInTransaction(tx,issued.token),true);
+  assert.equal((await saveQuotationInTransaction(tx,{...draftData,status:"sent"},actor.id,draft.id)).status,"accepted");
+  assert.equal(await tx.quotation.count({where:{id:draftKey}}),1);
+  console.log("QUOTATION RETRY QA: PASS — one draft and reference; immutable issued and accepted snapshots.");
   const id=randomUUID(),token=randomBytes(32).toString("hex"),lines=[{name:"QA service",quantity:2,unitPrice:75000}],totals=calculateQuote(lines,10000,20);
   assert.deepEqual(totals,{subtotal:150000,discount:10000,total:140000,deposit:28000,balance:112000});
   await tx.quotation.create({data:{id,reference:marker,token,template:"official",client:marker,project:"QA",terms:"",lines,depositPercent:20,...totals,status:"sent",expiresAt:new Date("2098-11-20"),createdBy:actor.id}});
