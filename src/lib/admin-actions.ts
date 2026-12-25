@@ -64,8 +64,8 @@ export async function login(username: string, password: string) {
   try {
     const network = trustedLoginNetwork(request.get("x-vercel-forwarded-for"), process.env.VERCEL === "1");
     if (!await admitLogin(parsed.data.username, network, takeRecoveryLimit)) return invalid;
-  } catch {
-    console.error("login.rate_limit_unavailable");
+  } catch (error) {
+    await recordIncident("account.login",error);
     return invalid;
   }
   const memberSession = await serializable(async (tx) => {

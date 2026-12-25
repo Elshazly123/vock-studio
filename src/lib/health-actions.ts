@@ -1,12 +1,16 @@
 "use server";
 import {prisma} from "./prisma";
 import {getCurrentUser} from "./session";
-import {explainIncident} from "./incident-policy";
+import {explainIncident,safeLabels,incidentDomain,incidentSeverity,incidentHour,summarizeIncidents} from "./incident-policy";
+import {accountEmailConfig} from "./account-email";
+import {whatsappConfig} from "./whatsapp-config";
+import {storageReady} from "./portfolio-blob";
 import {readWalletAudit} from "./wallet-audit-core";
 import {safeFailureCode} from "./observability";
 export async function loadStudioHealth(){
  if(!(await getCurrentUser())?.isOwner)throw Error("Forbidden");
  const start=Date.now();
+ const from24h=incidentHour(new Date(start-24*3600000)),from7d=incidentHour(new Date(start-7*86400000));
  const results=await Promise.allSettled([
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."Booking" b LEFT JOIN public."BookingCapacityGuard" g ON g."bookingId"=b.id
     WHERE b.status='confirmed' AND b.date>=CURRENT_DATE-2 AND (g."bookingId" IS NULL OR
@@ -21,7 +25,7 @@ export async function loadStudioHealth(){
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursWalletInfo" i JOIN public."HoursWallet" w ON w.id=i."walletId" LEFT JOIN public."Quotation" q ON q.id=i."quoteId" LEFT JOIN public."StudioQuote" s ON s.quote=i."quoteId" WHERE i."quoteId" IS NOT NULL AND (q.id IS NULL OR q.status<>'accepted' OR q."walletServiceKey" IS DISTINCT FROM w."serviceKey" OR q."walletHours" IS DISTINCT FROM w."totalHours" OR q.total<>round(w."paidAmount"*100) OR s.quote IS NOT NULL)`,
   prisma.$queryRaw<{bad:number}[]>`SELECT count(*)::int bad FROM public."HoursEntry" e JOIN public."Booking" b ON b.id=e."bookingId" JOIN public."PricingCategory" c ON c.id=b."categoryId" JOIN public."HoursWallet" w ON w.id=e."walletId" LEFT JOIN public."HoursWalletInfo" i ON i."walletId"=w.id WHERE e.kind='redeem' AND (c.key<>w."serviceKey" OR b.price<>0 OR i."walletId" IS NULL)`,
   readWalletAudit(prisma).then(rows=>rows.reduce((n,r)=>n+r.count,0)),
-  prisma.studioIncident.findMany({where:{lastSeen:{gte:new Date(Date.now()-7*86400000)}},orderBy:{lastSeen:"desc"},take:100}),
+  prisma.studioIncident.findMany({where:{hour:{gte:from7d}},orderBy:[{lastSeen:"desc"},{operation:"asc"},{code:"asc"}],take:101,select:{hour:true,operation:true,code:true,hits:true,lastSeen:true}}),
   prisma.$queryRaw<{ok:number}[]>`SELECT 1 AS ok`
  ]);
  const checks=[
@@ -44,8 +48,35 @@ export async function loadStudioHealth(){
   return {id,title,detail,count,state:count===0?"ok":id==="review"?"warning":"error"};
  });
  const log=results[11];
+ // Bounded group cardinality (allowlisted operation and code). Aggregate actual
+ // hits instead of counting hourly rows or just the 100 visible rows.
+ const [daily,weekly,delivery,stale]=await Promise.allSettled([
+  prisma.studioIncident.groupBy({by:["operation","code"],where:{hour:{gte:from24h}},_sum:{hits:true}}),
+  prisma.studioIncident.groupBy({by:["operation","code"],where:{hour:{gte:from7d}},_sum:{hits:true}}),
+  prisma.whatsAppMessage.groupBy({by:["status"],where:{updatedAt:{gte:from7d}},_count:{_all:true}}),
+  prisma.whatsAppMessage.count({where:{status:"reserved",updatedAt:{lt:new Date(start-15*60000)}}})
+ ]);
+ const summary=(r:typeof daily|typeof weekly)=>r.status==="fulfilled"?
+  summarizeIncidents(r.value.map(x=>({operation:x.operation,code:x.code,hits:x._sum.hits??0}))):null;
+ const whatsapp=whatsappConfig();
+ const deliveryCounts=delivery.status==="fulfilled"?{
+  failed:delivery.value.filter(x=>["rejected","failed"].includes(x.status)).reduce((sum,x)=>sum+x._count._all,0),
+  uncertain:delivery.value.filter(x=>x.status==="unknown").reduce((sum,x)=>sum+x._count._all,0),
+ }:null;
+ const emailMode=process.env.ACCOUNT_EMAIL_MODE;
+ const emailReady=!!accountEmailConfig(emailMode==="test"?process.env.ACCOUNT_EMAIL_TEST_RECIPIENT??"":"monitoring@example.invalid");
  return {at:new Date().toISOString(),elapsed:Date.now()-start,db:results[12].status==="fulfilled",checks:status,
-  logAvailable:log.status==="fulfilled",
-  incidents:log.status==="fulfilled"?log.value.map(row=>({...row,hour:row.hour.toISOString(),lastSeen:row.lastSeen.toISOString(),explanation:explainIncident(row.code)})):[]};
+  logAvailable:log.status==="fulfilled",limited:log.status==="fulfilled"&&log.value.length>100,
+  summary24h:summary(daily),summary7d:summary(weekly),
+  from24h:from24h.toISOString(),from7d:from7d.toISOString(),
+  integrations:{
+   whatsapp:{mode:whatsapp.mode,automatic:whatsapp.automatic&&whatsapp.mode==="live",failed:deliveryCounts?.failed??null,uncertain:deliveryCounts?.uncertain??null,stale:stale.status==="fulfilled"?stale.value:null},
+   email:{mode:emailReady?emailMode==="test"?"test":"live":"off"},
+   storage:{configured:storageReady()},
+  },
+  incidents:log.status==="fulfilled"?log.value.slice(0,100).map(row=>{
+   const label=safeLabels(row.operation,row.code);return {...label,hour:row.hour.toISOString(),lastSeen:row.lastSeen.toISOString(),hits:row.hits,
+    domain:incidentDomain(label.operation,label.code),severity:incidentSeverity(label.operation,label.code),explanation:explainIncident(label.code)};
+  }):[]};
 }
 

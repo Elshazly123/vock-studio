@@ -1,0 +1,23 @@
+name: VOCK independent uptime watch
+on:
+  # Schedule is active only once this reviewed workflow reaches the default
+  # branch. Standard GitHub-hosted runner on the existing public repository.
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vock-uptime-watch
+  cancel-in-progress: false
+jobs:
+  probe:
+    name: public-health-probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check public site and database health without credentials
+        run: node scripts/uptime-watch.mjs
