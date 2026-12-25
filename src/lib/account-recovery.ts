@@ -17,7 +17,7 @@ export type AccountEvent =
   | "password.backup_used" | "password.operator_issued" | "password.operator_redeemed"
   | "password.changed" | "password.staff_reset" | "recovery.email_requested"
   | "recovery.email_verified" | "recovery.email_removed" | "recovery.email_delivery_failed"
-  | "recovery.codes_replaced" | "login.succeeded" | "login.locked";
+  | "recovery.codes_replaced" | "login.succeeded" | "login.locked" | "session.revoked_all";
 
 export function secretDigest(secret: string) {
   return createHash("sha256").update(secret, "utf8").digest("hex");
@@ -69,6 +69,17 @@ export async function replacePassword(tx: Prisma.TransactionClient, account: { i
     await tx.accountBackupCode.updateMany({ where: { memberId: account.id, usedAt: null }, data: { usedAt: new Date() } });
   }
   await auditAccount(tx, event, account.id, actorId);
+  return true;
+}
+
+export async function revokeAccountSessions(tx: Prisma.TransactionClient, account: { id:string; sessionVersion:number }) {
+  const changed=await tx.teamMember.updateMany({
+    where:{id:account.id,sessionVersion:account.sessionVersion,mustChangePassword:false,
+      OR:[{lockedUntil:null},{lockedUntil:{lte:new Date()}}]},
+    data:{sessionVersion:{increment:1}},
+  });
+  if(changed.count !== 1) return false;
+  await auditAccount(tx,"session.revoked_all",account.id,account.id);
   return true;
 }
 

@@ -13,9 +13,13 @@ import { prisma } from "@/lib/prisma";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { hashPassword, verifyPassword, signAccess, privateCookie, SESSION_COOKIE_NAME, SESSION_TTL } from "@/lib/auth";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentUser, getAccountSession } from "@/lib/session";
+import { canAlterTeamMember, canGrantTeamPermissions, TEAM_PERMISSION_KEYS } from "./team-permissions";
+import { teamSelect } from "./auth";
+import type { Prisma } from "@prisma/client";
 import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
-import { auditAccount } from "@/lib/account-recovery";
+import { auditAccount, takeRecoveryLimit } from "@/lib/account-recovery";
+import { admitLogin, trustedLoginNetwork } from "./login-limits";
 import { normalizeReceipt } from "@/lib/receipt";
 import { storeCatalogImage } from "@/lib/local-catalog";
 import { depositFor, isHoursPackage, type DepositPolicyData } from "@/lib/types";
@@ -33,7 +37,7 @@ import { hoursRedemptionInput,redeemHoursInTransaction,restoreHours } from "./ho
 import { fromZonedTime } from "date-fns-tz";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
 
-const permission = z.enum(["canBookings", "canSets", "canPricing", "canTeam", "canSettings", "canPortfolio", "canQuotations"]);
+const permission = z.enum(TEAM_PERMISSION_KEYS);
 type Permission = z.infer<typeof permission>;
 
 async function requirePermission(key: Permission) {
@@ -53,7 +57,17 @@ let dummyHash: Promise<string> | undefined;
 export async function login(username: string, password: string) {
   const parsed = credentials.safeParse({ username, password });
   const invalid = { error: "اسم المستخدم أو كلمة السر غلط أو الحساب مقفول مؤقتًا" };
-  if (!adminHostAllowed((await headers()).get("host")) || !parsed.success) return invalid;
+  const request = await headers();
+  if (!adminHostAllowed(request.get("host")) || !parsed.success) return invalid;
+  // Rate-limit before bcrypt and before opening a password transaction.
+  // A storage failure never falls back to unlimited login attempts.
+  try {
+    const network = trustedLoginNetwork(request.get("x-vercel-forwarded-for"), process.env.VERCEL === "1");
+    if (!await admitLogin(parsed.data.username, network, takeRecoveryLimit)) return invalid;
+  } catch {
+    console.error("login.rate_limit_unavailable");
+    return invalid;
+  }
   const memberSession = await serializable(async (tx) => {
     const member = await tx.teamMember.findUnique({
       where: { username: parsed.data.username },
@@ -503,6 +517,16 @@ export async function updateSettings(data: {
 
 // ---------- الفريق ----------
 
+// Re-read the actor and target inside the serializable write transaction.
+// A stale page or an already-revoked session cannot grant/remove access.
+async function freshTeamActor(tx: Prisma.TransactionClient, session: {id:string; sessionVersion:number}) {
+  return tx.teamMember.findUnique({
+    where:{id:session.id,sessionVersion:session.sessionVersion,canTeam:true,mustChangePassword:false,
+      OR:[{lockedUntil:null},{lockedUntil:{lte:new Date()}}]},
+    select:teamSelect,
+  });
+}
+
 
 export async function addTeamMember(input: {
   name: string;
@@ -516,8 +540,8 @@ export async function addTeamMember(input: {
   canPortfolio: boolean;
   canQuotations: boolean;
 }): Promise<{ok:true}|{error:string}> {
-  const actor = await getCurrentUser();
-  if (!actor?.canTeam) return {error:"راجع صلاحية إدارة الفريق أو سجّل الدخول من جديد"};
+  const actor = await getAccountSession();
+  if (!actor?.canTeam || actor.mustChangePassword) return {error:"راجع صلاحية إدارة الفريق أو سجّل الدخول من جديد"};
   const parsed = z.object({
     name:z.string(), username:z.string(), password:z.string(),
     canBookings: z.boolean(), canSets: z.boolean(), canPricing: z.boolean(), canTeam: z.boolean(),
@@ -527,16 +551,19 @@ export async function addTeamMember(input: {
   const error = memberError(parsed.data);
   if (error) return {error};
   const {password,name,username,...grants} = parsed.data;
-  if (!actor.isOwner && permission.options.some(key => grants[key] && !actor[key])) {
+  if (!canGrantTeamPermissions(actor, grants)) {
     return {error:"مش مسموحلك تمنح صلاحية مش عندك"};
   }
   try {
     const passwordHash=await hashPassword(password);
-    await serializable(async tx=>{
-      const created=await tx.teamMember.create({data:{...grants,name:name.trim(),username:username.trim(),passwordHash},select:{id:true}});
-      await tx.accountAudit.create({data:{actorId:actor.id,memberId:created.id,event:"team.member_added"}});
+    const created = await serializable(async tx=>{
+      const fresh = await freshTeamActor(tx, actor);
+      if (!fresh || !canGrantTeamPermissions(fresh, grants)) return false;
+      const row=await tx.teamMember.create({data:{...grants,name:name.trim(),username:username.trim(),passwordHash},select:{id:true}});
+      await tx.accountAudit.create({data:{actorId:fresh.id,memberId:row.id,event:"team.member_added"}});
+      return true;
     });
-    return {ok:true} as const;
+    return created ? {ok:true} as const : {error:"راجع صلاحية إدارة الفريق أو سجّل الدخول من جديد"};
   } catch (cause) {
     if (cause && typeof cause==="object" && "code" in cause && cause.code==="P2002") {
       return {error:"اسم المستخدم ده موجود بالفعل. اختار اسم تاني"};
@@ -547,29 +574,31 @@ export async function addTeamMember(input: {
 }
 
 export async function removeTeamMember(id: string) {
-  const actor = await requirePermission("canTeam");
-  const member = await prisma.teamMember.findUnique({ where: { id: recordId.parse(id) } });
-  if (!member || member.isOwner || member.id === actor.id ||
-      (!actor.isOwner && permission.options.some((key) => member[key] && !actor[key]))) {
-    throw new Error("مش مسموحلك تعدل الحساب ده");
-  }
-  await serializable(async tx=>{await tx.teamMember.delete({where:{id:member.id}});await tx.accountAudit.create({data:{actorId:actor.id,memberId:member.id,event:"team.member_removed"}})});
+  const actor = await getAccountSession();
+  if (!actor?.canTeam || actor.mustChangePassword) throw new Error("مش مسموحلك تعدل الحساب ده");
+  const memberId=recordId.parse(id);
+  await serializable(async tx=>{
+    const fresh=await freshTeamActor(tx,actor);
+    const member=await tx.teamMember.findUnique({where:{id:memberId},select:teamSelect});
+    if (!fresh || !member || !canAlterTeamMember(fresh,member)) throw new Error("مش مسموحلك تعدل الحساب ده");
+    await tx.teamMember.delete({where:{id:member.id}});
+    await tx.accountAudit.create({data:{actorId:fresh.id,memberId:member.id,event:"team.member_removed"}});
+  });
 }
 
-export async function toggleTeamPermission(
-  id: string,
-  key: "canBookings" | "canSets" | "canPricing" | "canTeam" | "canSettings" | "canPortfolio" | "canQuotations",
-  value: boolean
-) {
-  const actor = await requirePermission("canTeam");
-  const field = permission.parse(key);
-  const allowed = z.boolean().parse(value);
-  const member = await prisma.teamMember.findUnique({ where: { id: recordId.parse(id) } });
-  if (!member || member.isOwner || member.id === actor.id ||
-      (!actor.isOwner && (!actor[field] || permission.options.some((item) => member[item] && !actor[item])))) {
-    throw new Error("مش مسموحلك تعدل الحساب ده");
-  }
-  await serializable(async tx=>{await tx.teamMember.update({where:{id:member.id},data:{[field]:allowed}});await tx.accountAudit.create({data:{actorId:actor.id,memberId:member.id,event:"team.permission_updated"}})});
+export async function toggleTeamPermission(id: string, key: Permission, value: boolean) {
+  const actor = await getAccountSession();
+  if (!actor?.canTeam || actor.mustChangePassword) throw new Error("مش مسموحلك تعدل الحساب ده");
+  const field=permission.parse(key), allowed=z.boolean().parse(value), memberId=recordId.parse(id);
+  await serializable(async tx=>{
+    const fresh=await freshTeamActor(tx,actor);
+    const member=await tx.teamMember.findUnique({where:{id:memberId},select:teamSelect});
+    if (!fresh || !member || !canAlterTeamMember(fresh,member,field)) throw new Error("مش مسموحلك تعدل الحساب ده");
+    if (member[field] === allowed) return;
+    // Re-authentication is required after a real change in privileges.
+    await tx.teamMember.update({where:{id:member.id},data:{[field]:allowed,sessionVersion:{increment:1}}});
+    await tx.accountAudit.create({data:{actorId:fresh.id,memberId:member.id,event:"team.permission_updated"}});
+  });
 }
 
 export async function updateDepositPolicy(input: DepositPolicyData): Promise<{ok:true;policy:DepositPolicyData}|{error:string}> {
