@@ -199,7 +199,8 @@ async function main(){
  await mobile.getByPlaceholder('Full name').fill('Synthetic CI customer');
  await mobile.getByPlaceholder('01xxxxxxxxx').fill('01000000000');
  await mobile.getByPlaceholder('name@email.com').fill('fixture@example.invalid');
- await mobile.locator('input[type=checkbox]').check();
+ await mobile.getByRole('checkbox',{name:/^Cancel .*refund of the deposit/}).check();
+ assert.equal(await mobile.getByRole('checkbox',{name:/^I agree to receive the booking confirmation/}).isChecked(),false);
  phase='stale quote rejection after admin price change';
  await section.getByRole('button',{name:'Services & pricing',exact:true}).click();
  const price=p.getByText('السعر بعد الخصم (يتحسب لوحده، أو عدّله يدوي)',{exact:true}).first().locator('xpath=following-sibling::input[1]');
@@ -208,7 +209,7 @@ async function main(){
  await price.fill(String(initialPrice+25));
  const priceSaved=p.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/admin');
  await price.blur();assert.equal((await priceSaved).status(),200);
- await mobile.getByRole('button',{name:'Confirm booking & pay deposit',exact:true}).click();
+ await mobile.getByRole('button',{name:'Submit booking request',exact:true}).click();
  await mobile.getByText('السعر أو العربون اتغير، راجع الباقة والكوبون قبل تأكيد الحجز',{exact:true}).waitFor();
  assert.equal(new URL(mobile.url()).pathname,'/book/qa-set-a');
  console.log('Browser: stale booking quote rejected after price change.');
@@ -230,8 +231,9 @@ async function main(){
  await mobile.getByPlaceholder('Full name').fill('Synthetic CI customer');
  await mobile.getByPlaceholder('01xxxxxxxxx').fill('01000000000');
  await mobile.getByPlaceholder('name@email.com').fill('fixture@example.invalid');
- await mobile.locator('input[type=checkbox]').check();
- await mobile.getByRole('button',{name:'Confirm booking & pay deposit',exact:true}).click();
+ await mobile.getByRole('checkbox',{name:/^Cancel .*refund of the deposit/}).check();
+ assert.equal(await mobile.getByRole('checkbox',{name:/^I agree to receive the booking confirmation/}).isChecked(),false);
+ await mobile.getByRole('button',{name:'Submit booking request',exact:true}).click();
  await mobile.waitForURL('**/book/confirm/**');
  await mobile.goto(origin+'/book/qa-set-b?categoryId=qa-location&hours=1');
  await mobile.locator('input[type=date]').fill(date);
