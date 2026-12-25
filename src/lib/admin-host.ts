@@ -7,10 +7,23 @@ export function adminHostAllowed(host: string | null, env = process.env.VERCEL_E
 }
 export function isAdminHost(host: string | null) { return host?.toLowerCase() === ADMIN_HOST; }
 export function isPrivateAdminPath(path: string) {
-  // Decode once to reject encoded spellings of the protected prefix.
-  let decoded: string;
-  try { decoded = decodeURIComponent(path); } catch { return true; }
-  return /^\/(admin|portfolio\/upload)(\/|$)/i.test(decoded);
+  // Classify normalized and encoded spellings conservatively. Do not rely on
+  // a redirect or on the router normalizing an alternate separator.
+  let decoded = path;
+  try {
+    for (let i = 0; i < 2; i++) {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    }
+  } catch { return true; }
+  const segments: string[] = [];
+  for (const part of decoded.replace(/\\/g, "/").split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") segments.pop();
+    else segments.push(part);
+  }
+  return /^\/(admin|portfolio\/upload)(\/|$)/i.test("/" + segments.join("/"));
 }
 export function customerOrigin(origin: string) {
   return origin === ADMIN_ORIGIN ? PUBLIC_ORIGIN : origin;

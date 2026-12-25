@@ -5,10 +5,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci
-COPY next.config.js postcss.config.js tailwind.config.ts tsconfig.json ./
+COPY next.config.js security-headers.cjs postcss.config.js tailwind.config.ts tsconfig.json ./
 COPY src ./src
 COPY public ./public
 COPY tests ./tests
+COPY vercel.json ./
+COPY .github/workflows/security-release.yml ./.github/workflows/security-release.yml
 COPY scripts ./scripts
 COPY deploy/vps/preflight.mjs deploy/vps/preflight.test.mjs deploy/vps/verify-db.mjs deploy/vps/check-isolation.mjs deploy/vps/check-isolation.test.mjs deploy/vps/synthetic-owner.mjs deploy/vps/booking-acceptance.mjs ./deploy/vps/
 # Build uses a fictitious isolated database URL, never build-time secrets.
