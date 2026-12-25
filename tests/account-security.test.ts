@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { randomBytes } from "node:crypto";
 import { accountEmailConfig, sendAccountLink } from "../src/lib/account-email";
 import { signAccess, verifyAdminAccess } from "../src/lib/auth";
-import { backupInput, newAccountToken, newBackupCode, resetTokenInput, secretDigest } from "../src/lib/account-recovery";
+import { backupInput, newAccountToken, newBackupCode, resetTokenInput, secretDigest, revokeAccountSessions } from "../src/lib/account-recovery";
 
 test("admin sessions preserve legacy version zero and authenticate the security version", () => {
   const previous = process.env.SESSION_SECRET;
@@ -58,4 +58,17 @@ test("Preview email fails closed, and the adapter accepts only its approved test
     };
     assert(await sendAccountLink(config, recipient, "reset", token));
   } finally { globalThis.fetch = original; }
+});
+
+test("session revocation increments the current account version and audits only successful updates", async()=>{
+ const calls:unknown[]=[];
+ const fake = {teamMember:{updateMany:async (args:unknown)=>{calls.push(args);return {count:1}}},accountAudit:{create:async (args:unknown)=>{calls.push(args);return {id:"qa-audit"}}}} as unknown as Parameters<typeof revokeAccountSessions>[0];
+ assert.equal(await revokeAccountSessions(fake,{id:"qa",sessionVersion:2}),true);
+ assert.deepEqual((calls[0] as {data:unknown}).data,{sessionVersion:{increment:1}});
+ assert.equal((calls[0] as {where:{sessionVersion:number}}).where.sessionVersion,2);
+ assert.equal((calls[1] as {data:{event:string}}).data.event,"session.revoked_all");
+ const noMatch={...fake,teamMember:{updateMany:async()=>({count:0})}} as unknown as Parameters<typeof revokeAccountSessions>[0];
+ const before=calls.length;
+ assert.equal(await revokeAccountSessions(noMatch,{id:"qa",sessionVersion:1}),false);
+ assert.equal(calls.length,before);
 });

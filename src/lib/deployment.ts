@@ -23,6 +23,17 @@ export function verifyPreviewEnvironment(env: Record<string, string | undefined>
     throw new Error("Preview requires an independently configured staging database host, name and user.");
   }
 
+  // The staging identity is deliberately pinned to the reviewed isolated
+  // database. Matching arbitrary Preview variables alone could otherwise
+  // admit a mistakenly copied production connection.
+  const approvedStagingHost = env.STAGING_DATABASE_HOST.toLowerCase().replace(/:5432$/, "").replace("-pooler.", ".");
+  if (approvedStagingHost !== stagingHost ||
+      env.STAGING_DATABASE_NAME !== "vock_staging" ||
+      env.STAGING_DATABASE_USER !== "vock_staging_runtime" ||
+      env.VOCK_PRODUCTION_DATABASE_URL) {
+    throw new Error("Preview must use the approved isolated staging database and no Production database secret.");
+  }
+
   const allowedOptions = new Set(["sslmode", "sslaccept", "connection_limit", "connect_timeout", "pool_timeout", "pgbouncer"]);
   try {
     const url = new URL(env.DATABASE_URL ?? "");

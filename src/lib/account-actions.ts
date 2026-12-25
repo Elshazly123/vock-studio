@@ -12,7 +12,7 @@ import { recordId, serializable } from "./booking-rules";
 import { accountEmailConfig, sendAccountLink } from "./account-email";
 import {
   auditAccount, backupInput, emailInput, newAccountToken, newBackupCode, passwordInput,
-  redeemAccountReset, redeemBackupCode, replacePassword, resetTokenInput, secretDigest, storeAccountToken, takeRecoveryLimit,
+  redeemAccountReset, redeemBackupCode, replacePassword, revokeAccountSessions, resetTokenInput, secretDigest, storeAccountToken, takeRecoveryLimit,
 } from "./account-recovery";
 
 const invalid = { error: "invalid" } as const;
@@ -92,6 +92,13 @@ export async function changeAccountPassword(currentPassword: string, newPassword
   if (!account) return invalid;
   const hash = await hashPassword(newPassword);
   if (!await serializable((tx) => replacePassword(tx, account, hash, "password.changed", account.id))) return invalid;
+  (await cookies()).delete(SESSION_COOKIE_NAME);
+  return ok;
+}
+
+export async function revokeAllAdminSessions(currentPassword: string) {
+  const account=await authenticate(currentPassword);
+  if(!account || !await serializable(tx=>revokeAccountSessions(tx,account))) return invalid;
   (await cookies()).delete(SESSION_COOKIE_NAME);
   return ok;
 }

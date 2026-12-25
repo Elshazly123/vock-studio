@@ -1,0 +1,17 @@
+{
+  "name": "VOCK reconnaissance paths - observe",
+  "description": "Draft only: observe unrelated common configuration and CMS probes. No blocking or request-body logging.",
+  "active": true,
+  "conditionGroup": [
+    {
+      "conditions": [
+        {
+          "type": "path",
+          "op": "inc",
+          "value": ["/.env", "/.git/config", "/wp-admin", "/wp-login.php", "/phpmyadmin"]
+        }
+      ]
+    }
+  ],
+  "action": { "mitigate": { "action": "log" } }
+}

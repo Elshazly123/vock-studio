@@ -23,7 +23,7 @@ export function eventName(event:string,ar:boolean){
  "editing.received":["استلام ملفات","Received files"],"editing.editing":["بدء المونتاج","Editing"],"editing.review":["مراجعة العميل","Client review"],"editing.changes":["تعديلات المونتاج","Editing changes"],"editing.delivered":["تسليم المونتاج","Delivered edit"],
  "crm.client_updated":["تحديث ملف عميل","Updated client profile"],"quotation.created":["إنشاء عرض سعر","Created quotation"],"quotation.updated":["تعديل مسودة عرض","Updated draft"],"quotation.sent":["إصدار عرض سعر","Issued quotation"],"quotation.cancelled":["إلغاء عرض سعر","Cancelled quotation"],
  "website.project_linked":["تحديث ربط عمل بالسيت","Updated project link"],"website.showcase_updated":["تحديث محتوى الكواليس أو التقييمات","Updated showcase"],
- "team.member_added":["إضافة عضو فريق","Added team member"],"team.member_removed":["إزالة عضو فريق","Removed team member"],"team.permission_updated":["تعديل صلاحيات","Updated team permissions"],
+ "session.revoked_all":["إنهاء جميع الجلسات","Signed out all devices"],"team.member_added":["إضافة عضو فريق","Added team member"],"team.member_removed":["إزالة عضو فريق","Removed team member"],"team.permission_updated":["تعديل صلاحيات","Updated team permissions"],
  };
  return names[event]?.[ar?0:1]??event;
 }

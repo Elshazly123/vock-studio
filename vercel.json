@@ -1,8 +1,5 @@
 {
   "git": {
-    "deploymentEnabled": {
-      "vock-portfolio-v2": false,
-      "main": false
-    }
+    "deploymentEnabled": false
   }
 }

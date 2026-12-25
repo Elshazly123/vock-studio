@@ -27,3 +27,10 @@ test("Blob dependency chain resolves patched Zod instead of a vulnerable nested 
  assert.equal(JSON.parse(readFileSync(transit,"utf8")).version,"4.6.7");
  assert.equal(JSON.parse(readFileSync(direct,"utf8")).version,"4.6.7");
 });
+
+test("Next.js and selector parser retain the reviewed security patches",()=>{
+ const next=packageFile(rootRequire.resolve("next"),"next");
+ const parser=packageFile(rootRequire.resolve("postcss-selector-parser"),"postcss-selector-parser");
+ assert.equal(JSON.parse(readFileSync(next,"utf8")).version,"15.5.31");
+ assert.equal(JSON.parse(readFileSync(parser,"utf8")).version,"6.1.6");
+});
