@@ -62,6 +62,7 @@ export default function BookingWizard({
   const alternative=useRef<string|null>(null);
   const [suggestions,suggest]=useState<{date:string;time:string}[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(true);
+  const [slotRevision,refreshSlots]=useState(0);
   const [agreed, setAgreed] = useState(false);
   const [whatsappConsent,setWhatsAppConsent]=useState(false);
 
@@ -90,7 +91,7 @@ export default function BookingWizard({
     if (step !== 2) return;
     let cancelled = false;
     setLoadingSlots(true);
-    setTime(null);suggest([]);
+    setTime(null);suggest([]);setError(null);
     setWaitlistSent(false);
     setWaitlistError(null);
     getAvailableSlots(setId, date, pkg?.hours)
@@ -113,7 +114,7 @@ export default function BookingWizard({
     return () => {
       cancelled = true;
     };
-  }, [date, step, setId, pkg?.hours]);
+  }, [date, step, setId, pkg?.hours,slotRevision,locale]);
 
   async function handleApplyCoupon() {
     if (!couponInput.trim() || !pkg) return;
@@ -241,11 +242,11 @@ export default function BookingWizard({
             type="date"
             min={todayISO()}
             value={date}
-            onChange={e=>{alternative.current=null;setTime(null);setDate(e.target.value)}}
+            onChange={e=>{if(!e.target.value)return;alternative.current=null;setLoadingSlots(true);setTime(null);setDate(e.target.value)}}
             className="w-full rounded-sm border border-neutral-800 bg-neutral-900 px-4 py-3 font-mono text-sm text-neutral-100"
           />
 
-          <p className="mb-2 mt-5 text-sm text-neutral-400">{s.available_times}</p>
+          <div className="mb-2 mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-neutral-400">{s.available_times}</p><button type="button" className="btn-secondary" disabled={loadingSlots} onClick={()=>{alternative.current=time;setLoadingSlots(true);refreshSlots(n=>n+1)}}>{locale==="ar"?"تحديث المواعيد":"Refresh availability"}</button></div>
           <p className="mb-3 text-xs text-neutral-400">{locale === "ar" ? "لخصوصيتك، الاستوديو بيستقبل حجز واحد فقط في نفس الفترة، حتى لو اللوكيشن مختلف." : "For your privacy, the entire studio accepts only one booking at a time, regardless of the selected set."}</p>
           <p className="my-3 text-sm text-orange-200">{s.package_label} · {formatEGP(pkg.price,locale)} · {s.deposit_label} {formatEGP(pkg.deposit,locale)}</p>
           {!loadingSlots&&suggestions.length>0&&<div className="my-4"><p>{locale==="ar"?"أقرب بدائل متاحة":"Next available options"}</p>{suggestions.map(s=><button className="btn-secondary m-1" key={s.time} onClick={()=>{alternative.current=s.time;setLoadingSlots(true);setDate(s.date)}}>{s.date} · {clock(s.time,locale==="ar")}</button>)}</div>}
@@ -306,7 +307,7 @@ export default function BookingWizard({
           )}
 
           <button
-            disabled={!time}
+            disabled={!time||loadingSlots||!availableSlots.some(slot=>slot.time===time&&slot.available)}
             onClick={() => setStep(3)}
             className="btn-primary mt-6 w-full disabled:cursor-not-allowed disabled:opacity-30"
           >

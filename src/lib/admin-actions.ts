@@ -17,7 +17,7 @@ import { getCurrentUser, getAccountSession } from "@/lib/session";
 import { canAlterTeamMember, canGrantTeamPermissions, TEAM_PERMISSION_KEYS } from "./team-permissions";
 import { teamSelect } from "./auth";
 import type { Prisma } from "@prisma/client";
-import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot } from "@/lib/booking-rules";
+import { bookingConflict, bookingFields, couponCode, dateRange, day, recordId, serializable, overlaps, isCapacityConflict, isFutureBookingSlot, bookingRequestState, activeBookings, scheduleReason, time } from "@/lib/booking-rules";
 import { auditAccount, takeRecoveryLimit } from "@/lib/account-recovery";
 import { admitLogin, trustedLoginNetwork } from "./login-limits";
 import { normalizeReceipt } from "@/lib/receipt";
@@ -694,14 +694,59 @@ export async function studioAgenda(start:string,phone="",span=7){
  const lt=new Date(gte.getTime()+span*86400000);
  if(phone&&!/^[+0-9 ()-]{1,30}$/.test(phone))throw Error("Invalid customer phone");
  const rows=await prisma.booking.findMany({
-  where:phone?{customerPhone:phone}:{date:{gte,lt},status:{not:"cancelled"}},
+  where:phone?{customerPhone:phone,archivedAt:null}:{date:{gte,lt},status:{not:"cancelled"},archivedAt:null},
   orderBy:[{date:phone?"desc":"asc"},{startTime:"asc"},{id:"asc"}],
-  take:301,select:{id:true,date:true,startTime:true,tierHours:true,status:true,customerName:true,customerPhone:true,price:true,set:{select:{name:true}},category:{select:{label:true}},financialEntries:{select:{kind:true,amountCents:true}}}
+  take:301,select:{id:true,date:true,startTime:true,tierHours:true,status:true,createdAt:true,customerName:true,customerPhone:true,price:true,set:{select:{name:true}},category:{select:{label:true}},financialEntries:{select:{kind:true,amountCents:true}}}
  });
- return {truncated:rows.length>300,rows:rows.slice(0,300).map(({financialEntries,date,price,...r})=>{
+ const now=new Date();
+ return {truncated:rows.length>300,rows:rows.slice(0,300).map(({financialEntries,date,price,createdAt,...r})=>{
   const net=financialEntries.reduce((sum,p)=>sum+(p.kind==="payment"?p.amountCents:p.kind==="refund"?-p.amountCents:0),0);
-  return {...r,date:date.toISOString().slice(0,10),net:net/100,price,due:Math.max(0,Math.round(price*100)-net)/100};
+  return {...r,requestState:bookingRequestState(r.status,createdAt,date.toISOString().slice(0,10),r.startTime,now),date:date.toISOString().slice(0,10),net:net/100,price,due:Math.max(0,Math.round(price*100)-net)/100};
  })};
 }
 
 
+
+
+// Read-only studio-wide capacity, with optional set-specific closures.
+// RepeatableRead keeps all rows in one consistent snapshot.
+export async function studioDaySchedule(value:string,selectedSetId?:string){
+ await requirePermission("canBookings");
+ const date=day.parse(value);
+ if(selectedSetId)recordId.parse(selectedSetId);
+ const {gte,lt}=dateRange(date),ms=86400000,now=new Date();
+ return prisma.$transaction(async tx=>{
+  const sets=await tx.set.findMany({where:{isActive:true},select:{id:true,name:true},orderBy:{name:"asc"}});
+  if(selectedSetId&&!sets.some(s=>s.id===selectedSetId))throw Error("اللوكيشن غير متاح");
+  const existing=await activeBookings(tx,date);
+  const closures=await tx.blockedSlot.findMany({where:{date:{gte,lt:new Date(lt.getTime()+ms)},OR:selectedSetId?[{setId:null},{setId:selectedSetId}]:[{setId:null}]},select:{date:true}});
+  const blocked={today:closures.some(x=>x.date<lt),tomorrow:closures.some(x=>x.date>=lt)};
+  const requests=await tx.booking.findMany({where:{archivedAt:null,date:{gte:new Date(gte.getTime()-ms),lt:new Date(lt.getTime()+ms)},OR:[{status:"pending_verification"},{status:"pending_deposit",createdAt:{gt:new Date(now.getTime()-7200000)}}]},select:{date:true,startTime:true,tierHours:true,status:true,createdAt:true},orderBy:{id:"asc"},take:301});
+  const pending=requests.slice(0,300).filter(r=>["deposit","review"].includes(bookingRequestState(r.status,r.createdAt,r.date.toISOString().slice(0,10),r.startTime,now)??"")).map(r=>({...r,dayOffset:Math.floor((r.date.getTime()-gte.getTime())/ms)}));
+  const slots=Array.from({length:24},(_,i)=>{
+   const time=String(i).padStart(2,"0")+":00";
+   // Existing occupancy is visible even for an earlier hour or a legacy closure.
+   const occupied=existing.some(r=>overlaps(time,1,r)),reason=occupied?"booked":scheduleReason(time,1,existing,blocked)||(!isFutureBookingSlot(date,time,now)?"past":"available");
+   return {time,reason,requests:pending.filter(r=>overlaps(time,1,r)).length};
+  });
+  return {sets,slots,truncated:requests.length>300,checkedAt:now.toISOString()};
+ },{isolationLevel:"RepeatableRead"});
+}
+
+const availabilityPreviewInput=z.object({setId:recordId,date:day,startTime:time,hours:z.number().int().min(1).max(24),excludeBookingId:recordId.optional()});
+export async function previewAdminAvailability(input:unknown){
+ await requirePermission("canBookings");
+ const parsed=availabilityPreviewInput.safeParse(input);
+ if(!parsed.success)return {available:false,reason:"اختار اللوكيشن والتاريخ والميعاد والمدة أولاً",historical:false};
+ const v=parsed.data,now=new Date(),historical=!isFutureBookingSlot(v.date,v.startTime,now);
+ return prisma.$transaction(async tx=>{
+  const selected=await tx.set.findFirst({where:{id:v.setId,isActive:true},select:{id:true}});
+  if(!selected)return {available:false,reason:"اللوكيشن غير متاح",historical};
+  const old=v.excludeBookingId?await tx.booking.findUnique({where:{id:v.excludeBookingId},select:{status:true,date:true,startTime:true,tierHours:true}}):null;
+  if(v.excludeBookingId&&(!old||old.status==="cancelled"))return {available:false,reason:"الحجز غير متاح للتعديل",historical};
+  if(old&&(historical||!isFutureBookingSlot(old.date.toISOString().slice(0,10),old.startTime,now)))return {available:false,reason:"لا يمكن نقل حجز بدأ أو انتهى",historical};
+  const same=!!old&&old.date.toISOString().slice(0,10)===v.date&&old.startTime===v.startTime&&old.tierHours===v.hours;
+  const conflict=await bookingConflict(tx,v.setId,v.date,v.startTime,v.hours,v.excludeBookingId,same);
+  return {available:!conflict,reason:conflict??"",historical};
+ },{isolationLevel:"RepeatableRead"});
+}

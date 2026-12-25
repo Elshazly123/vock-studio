@@ -19,7 +19,7 @@ import { normalizeReceipt } from "@/lib/receipt";
 import { PUBLIC_LIMITS, limitIp, takePublicLimit, unverifiedBookingLimit, takeBookingLimits } from "@/lib/public-limits";
 import { operationalEvent, safeFailureCode } from "@/lib/observability";
 import {
-  availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, overlaps, conflictsWithTurnover, overlapsBlockedDay, phone,
+  availabilitySnapshot, bookingConflict, couponCode, customerBooking, dateRange, day, scheduleReason, conflictsWithTurnover, overlapsBlockedDay, phone,
   recordId, serializable, studioToday, isFutureBookingSlot, isCapacityConflict,
 } from "@/lib/booking-rules";
 
@@ -33,9 +33,7 @@ export async function getAvailableSlots(setId: string, date: string, hours = 1):
   const {active,blocked,existing}=await availabilitySnapshot(setId,date);
   if(!active)return [];
   return DAILY_SLOTS.map(time=>{
-    const reason=!isFutureBookingSlot(date,time,now)?"past":overlapsBlockedDay(time,hours,blocked)?"closed":
-      existing.some(other=>overlaps(time,hours,other))?"booked":
-      existing.some(other=>conflictsWithTurnover(time,hours,other))?"turnover":"";
+    const reason=!isFutureBookingSlot(date,time,now)?"past":scheduleReason(time,hours,existing,blocked);
     return {time,available:!reason,reason};
   });
 }
