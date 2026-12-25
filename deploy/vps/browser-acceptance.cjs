@@ -244,17 +244,26 @@ async function main(){
  phase='conversion report pending then confirmed';
  await p.goto(origin+'/admin');
  await section.getByRole('button',{name:'Website analytics',exact:true}).click();
+ phase='conversion pending metrics';
  await p.getByTestId('conversion-visits').waitFor();
  assert.equal(await p.getByTestId('conversion-visits').innerText(),'1');
  assert.equal(await p.getByTestId('conversion-pending').innerText(),'1');
  assert.equal(await p.getByTestId('conversion-confirmed').innerText(),'0');
+ phase='confirm synthetic booking via owner';
  await section.getByRole('button',{name:'Bookings',exact:true}).click();
  await p.getByRole('row').filter({hasText:'Synthetic CI customer'}).getByRole('button',{name:'تأكيد',exact:true}).click();
  await p.getByRole('row').filter({hasText:'Synthetic CI customer'}).getByText('مؤكد',{exact:true}).waitFor();
+ phase='confirmed cross-set unavailable slot';
  await mobile.goto(origin+'/book/qa-set-b?categoryId=qa-location&hours=1');
+ await mobile.locator('input[type=date]').waitFor();
+ await mobile.getByRole('button',{name:'Refresh availability',exact:true}).waitFor();
  await mobile.locator('input[type=date]').fill(date);
- await mobile.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='10:00'&&b.disabled));
+ const refreshSlot=mobile.getByRole('button',{name:'Refresh availability',exact:true});
+ await refreshSlot.click();
+ await mobile.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>/^10:00/.test(b.textContent.trim())&&b.disabled));
+ assert.equal(await mobile.getByRole('button',{name:/^10:00/}).isDisabled(),true);
  console.log('Browser: confirmation closes cross-set slot.');
+ phase='conversion confirmed metrics';
 
  await section.getByRole('button',{name:'Website analytics',exact:true}).click();
  await p.getByTestId('conversion-confirmed').waitFor();
