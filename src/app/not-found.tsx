@@ -7,7 +7,7 @@ export default async function NotFound() {
   const s = t(locale);
 
   return (
-    <section className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 text-center">
+    <section data-vock-no-analytics="true" className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 text-center">
       <p className="font-black tracking-tighter text-3xl text-neutral-50">
         VOCK<span className="text-orange-500">©</span>
       </p>

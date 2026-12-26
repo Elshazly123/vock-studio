@@ -1,6 +1,7 @@
 import SetPhotoPreview from "./SetPhotoPreview";
 import ContentRail from "./ContentRail";
 import Link from "next/link";
+import {localizedPublicPath} from "@/lib/public-language";
 import {publicCatalogUrl} from "@/lib/catalog-blob-policy";
 import {localizeSet,type SetSummary} from "@/lib/types";
 import type {Locale} from "@/lib/i18n";
@@ -21,7 +22,7 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
       const photo=(image:string|undefined)=>image?{src:image,unoptimized:publicCatalogUrl(image)||/^\/catalog-media\/[a-f0-9]{64}\.jpg$/.test(image)||image.startsWith("data:")}:null;
       const detail=choice?(ar?"شوف المواعيد":"Check available times"):(ar?"التفاصيل والحجز":"Details & booking");
       return <li key={set.id} className="vock-set-catalog-item">
-        <Link href={choice?"/book/"+set.slug+choice:"/sets/"+set.slug} className="vock-set-card group" aria-label={text.name+" — "+detail}>
+        <Link href={choice?"/book/"+set.slug+choice:localizedPublicPath("/sets/"+set.slug,locale)} className="vock-set-card group" aria-label={text.name+" — "+detail}>
           <SetPhotoPreview primary={photo(src)} secondary={photo(secondary)} alt={text.name} ar={ar}/>
           <div className="vock-set-card-copy">
             <div className="min-w-0">
@@ -31,7 +32,7 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
             <span className="vock-set-card-action">{choice?(ar?"المواعيد":"Times"):(ar?"احجز السيت":"Book set")}</span>
           </div>
         </Link>
-        {choice&&<Link href={"/sets/"+set.slug+choice} className="mt-2 flex min-h-11 items-center justify-center rounded border border-neutral-700 px-2 text-center text-sm font-semibold text-neutral-200 hover:border-orange-500 hover:text-orange-300" aria-label={(ar?"صور وتفاصيل ":"Photos and details of ")+text.name}>{ar?"الصور والتفاصيل":"Photos & details"}</Link>}
+        {choice&&<Link href={localizedPublicPath("/sets/"+set.slug+choice,locale)} className="mt-2 flex min-h-11 items-center justify-center rounded border border-neutral-700 px-2 text-center text-sm font-semibold text-neutral-200 hover:border-orange-500 hover:text-orange-300" aria-label={(ar?"صور وتفاصيل ":"Photos and details of ")+text.name}>{ar?"الصور والتفاصيل":"Photos & details"}</Link>}
       </li>;
     })}
   </ul>;

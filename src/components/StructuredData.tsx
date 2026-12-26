@@ -9,7 +9,7 @@ export default async function StructuredData(){
  const phone=raw.startsWith("20")?"+"+raw:raw.startsWith("0")?"+20"+raw.slice(1):undefined;
  const data={"@context":"https://schema.org","@graph":[
  {"@type":"LocalBusiness","@id":OFFICIAL_ORIGIN+"/#studio",name:"VOCK Studio",url:OFFICIAL_ORIGIN,description:"استوديو تصوير في مدينة نصر، القاهرة، للبودكاست والريلز والتصوير الفوتوغرافي وتأجير السيتات.",address:{"@type":"PostalAddress",streetAddress:settings.address,addressLocality:"Cairo",addressCountry:"EG"},...(phone?{telephone:phone}:{}),...(sameAs.length?{sameAs}:{}),hasOfferCatalog:{"@type":"OfferCatalog",name:"Studio services",itemListElement:servicePages.map(s=>({"@type":"Offer",itemOffered:{"@type":"Service",name:s.en.name,url:OFFICIAL_ORIGIN+servicePath(s.slug,"en")}}))}},
- {"@type":"WebSite","@id":OFFICIAL_ORIGIN+"/#website",url:OFFICIAL_ORIGIN,name:"VOCK Studio",publisher:{"@id":OFFICIAL_ORIGIN+"/#studio"}}
+ {"@type":"WebSite","@id":OFFICIAL_ORIGIN+"/#website",url:OFFICIAL_ORIGIN,name:"VOCK Studio",inLanguage:["ar-EG","en"],publisher:{"@id":OFFICIAL_ORIGIN+"/#studio"}}
  ]};
  return <script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd(data)}}/>;
 }

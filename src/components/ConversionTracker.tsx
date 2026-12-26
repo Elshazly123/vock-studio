@@ -4,31 +4,27 @@ import {usePathname} from "next/navigation";
 import Link from "next/link";
 
 import {conversionEvent} from "@/lib/conversion-policy";
-import {analyticsChoice,chooseAnalytics,activeAnalyticsVisit,markConversionEvent,CONVERSION_PREF_EVENT} from "@/lib/conversion-client";
+import {analyticsChoice,chooseAnalytics,sendConversionEvent,CONVERSION_PREF_EVENT} from "@/lib/conversion-client";
+import {localizedPublicPath} from "@/lib/public-language";
 import type {Locale} from "@/lib/i18n";
 export default function ConversionTracker({locale}:{locale:Locale}){
  const path=usePathname(),ar=locale==="ar";
  const [choice,setChoice]=useState<string|null|undefined>(undefined);
- useEffect(()=>{const update=()=>setChoice(analyticsChoice());update();window.addEventListener(CONVERSION_PREF_EVENT,update);return()=>window.removeEventListener(CONVERSION_PREF_EVENT,update)},[]);
+ useEffect(()=>{const update=()=>setChoice(analyticsChoice());update();window.addEventListener(CONVERSION_PREF_EVENT,update);window.addEventListener("storage",update);return()=>{window.removeEventListener(CONVERSION_PREF_EVENT,update);window.removeEventListener("storage",update)}},[]);
  useEffect(()=>{
-  const event=conversionEvent(path);if(choice!=="yes"||!event)return;
-  const visit=activeAnalyticsVisit();if(!visit||visit.seen.includes(event))return;
-  // Independent HTTP request: do not queue analytics with booking server actions.
-  void fetch("/api/conversions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:visit.id,source:visit.source,event}),credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok&&(await r.json()).ok)markConversionEvent(visit.id,event)}).catch(()=>{});
+  const event=conversionEvent(path);if(choice!=="yes"||!event||new URLSearchParams(location.search).get("preview")==="1"||document.querySelector("[data-vock-no-analytics]"))return;
+  // Independent, deduplicated first-party HTTP requests, never queued behind a booking.
+  void sendConversionEvent(event);
  },[choice,path]);
  useEffect(()=>{
-  if(choice!=="yes"||!conversionEvent(path))return;
-  function send(event:string){
-   const visit=activeAnalyticsVisit();if(!visit||analyticsChoice()!=="yes")return;
-   void fetch("/api/conversions",{method:"POST",credentials:"same-origin",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({id:visit.id,source:visit.source,event})}).catch(()=>{});
-  }
-  if(path.includes("/services/"))send("service");
+  if(choice!=="yes"||!conversionEvent(path)||new URLSearchParams(location.search).get("preview")==="1"||document.querySelector("[data-vock-no-analytics]"))return;
   function click(e:MouseEvent){
    if(!(e.target instanceof Element))return;
-   const el=e.target.closest("button,a");
-   if(el?.getAttribute("href")?.startsWith("https://wa.me/"))send("whatsapp");
-   if(el?.getAttribute("data-vock-event")==="package")send("package");
-   if(/شغّل الفيديو|Play video|Watch film|شوف الفيديو/i.test(el?.getAttribute("aria-label")||el?.textContent||""))send("video");
+   const el=e.target.closest("button,a");if(!el)return;
+   const marker=el.getAttribute("data-vock-event");
+   if(marker==="package"||marker==="video"||marker==="quote")void sendConversionEvent(marker);
+   const href=el.getAttribute("href");
+   if(href){try{const url=new URL(href,location.origin);if(url.protocol==="https:"&&(url.hostname==="wa.me"||url.hostname==="api.whatsapp.com"))void sendConversionEvent("whatsapp");}catch{}}
   }
   document.addEventListener("click",click,true);return()=>document.removeEventListener("click",click,true);
  },[path,choice]);
@@ -38,7 +34,7 @@ export default function ConversionTracker({locale}:{locale:Locale}){
   <div className="mt-3 flex flex-wrap items-center gap-2">
    <button type="button" className="btn-primary !px-3 !py-2" onClick={()=>chooseAnalytics(true)}>{ar?"السماح بالتحليلات":"Allow analytics"}</button>
    <button type="button" className="btn-secondary !px-3 !py-2" onClick={()=>chooseAnalytics(false)}>{ar?"رفض":"Decline"}</button>
-   <Link href="/policy" className="text-xs text-neutral-400 underline">{ar?"الخصوصية":"Privacy"}</Link>
+   <Link href={localizedPublicPath("/policy",locale)} className="text-xs text-neutral-400 underline">{ar?"الخصوصية":"Privacy"}</Link>
   </div>
  </aside>;
 }

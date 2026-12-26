@@ -1,5 +1,6 @@
 "use client";
 import {packageQuery} from "@/lib/package-choice";
+import {localizedPublicPath} from "@/lib/public-language";
 
 
 import { useRouter } from "next/navigation";
@@ -10,6 +11,6 @@ import type { Locale } from "@/lib/i18n";
 
 export default function PricingBrowser({ categories, locale, depositPolicy, contactPackages, whatsappNumber, initialCategoryKey }: { categories: PricingCategoryData[]; locale: Locale; depositPolicy: DepositPolicyData; contactPackages?:ContactPackage[]; whatsappNumber?:string; initialCategoryKey?:string }) {
   const router = useRouter();
-  return <PackagePicker key={initialCategoryKey??"all"} initialCategoryKey={initialCategoryKey} categories={categories} depositPolicy={depositPolicy} onSelect={pkg => router.push("/sets"+packageQuery(pkg.categoryId,pkg.hours))} locale={locale} contactPackages={contactPackages} whatsappNumber={whatsappNumber} />;
+  return <PackagePicker key={initialCategoryKey??"all"} initialCategoryKey={initialCategoryKey} categories={categories} depositPolicy={depositPolicy} onSelect={pkg => router.push(localizedPublicPath("/sets"+packageQuery(pkg.categoryId,pkg.hours),locale))} locale={locale} contactPackages={contactPackages} whatsappNumber={whatsappNumber} />;
 }
 

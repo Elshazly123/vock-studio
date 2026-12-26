@@ -1,19 +1,21 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter,usePathname } from "next/navigation";
+import {localizedPublicPath,alternatePublicPaths} from "@/lib/public-language";
 import { useTransition } from "react";
 import { setLocale } from "@/lib/locale-actions";
 import type { Locale } from "@/lib/i18n";
 
 export default function LanguageSwitcher({ locale }: { locale: Locale }) {
-  const router = useRouter();
+  const router = useRouter(),path=usePathname()??"/";
   const [pending, startTransition] = useTransition();
 
   function switchTo(next: Locale) {
     if (next === locale) return;
     startTransition(async () => {
       await setLocale(next);
-      router.refresh();
+      if(alternatePublicPaths(path))window.location.assign(localizedPublicPath(path,next)+window.location.search+window.location.hash);
+      else router.refresh();
     });
   }
 

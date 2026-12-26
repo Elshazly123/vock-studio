@@ -31,7 +31,7 @@ export default function PortfolioPlayer({ media, title, portrait, label, closeLa
 
   return (
     <>
-      <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={`${label} — ${title}`}
+      <button ref={trigger} type="button" data-vock-event="video" aria-haspopup="dialog" aria-label={`${label} — ${title}`}
         className={overlay
           ? `portfolio-play absolute bottom-4 end-4 z-10 ${compact?"portfolio-compact-open":""}`
           : "portfolio-play"}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {localizedPublicPath} from "@/lib/public-language";
 import { toWhatsappLink } from "@/lib/types";
 import type { ContactSettings } from "@/lib/settings";
 import { t, type Locale } from "@/lib/i18n";
@@ -9,9 +10,9 @@ export default function Footer({ settings, locale }: { settings: ContactSettings
     <footer className="vock-site-footer">
       <div className="vock-home-shell">
        <div className="vock-footer-main">
-        <div className="vock-footer-brand"><Link dir="ltr" href="/" className="text-2xl font-black tracking-tighter text-neutral-50" aria-label="VOCK Studio">VOCK<span className="text-orange-500">©</span></Link><p>{settings.address}</p></div>
+        <div className="vock-footer-brand"><Link dir="ltr" href={localizedPublicPath("/",locale)} className="text-2xl font-black tracking-tighter text-neutral-50" aria-label="VOCK Studio">VOCK<span className="text-orange-500">©</span></Link><p>{settings.address}</p></div>
         <nav aria-label={locale==="ar"?"روابط الموقع":"Footer links"} className="vock-footer-nav">
-          <Link href="/sets">{s.nav_sets}</Link><Link href="/portfolio">{locale==="ar"?"أعمالنا":"Portfolio"}</Link><Link href="/pricing">{s.nav_pricing}</Link><Link href="/hours">{locale==="ar"?"رصيد ساعاتي":"My hours"}</Link>
+          <Link href={localizedPublicPath("/sets",locale)}>{s.nav_sets}</Link><Link href={localizedPublicPath("/portfolio",locale)}>{locale==="ar"?"أعمالنا":"Portfolio"}</Link><Link href={localizedPublicPath("/pricing",locale)}>{s.nav_pricing}</Link><Link href="/hours">{locale==="ar"?"رصيد ساعاتي":"My hours"}</Link>
         </nav>
         <div className="vock-footer-social">
           <a href={toWhatsappLink(settings.whatsappNumber)} target="_blank" rel="noreferrer" className="vock-footer-icon" aria-label="WhatsApp" title="WhatsApp">
@@ -34,7 +35,7 @@ export default function Footer({ settings, locale }: { settings: ContactSettings
           )}
         </div>
        </div>
-       <div className="vock-footer-bottom"><span dir="ltr">© {new Date().getFullYear()} VOCK Studio</span><Link href="/policy">{s.footer_privacy}</Link></div>
+       <div className="vock-footer-bottom"><span dir="ltr">© {new Date().getFullYear()} VOCK Studio</span><Link href={localizedPublicPath("/policy",locale)}>{s.footer_privacy}</Link></div>
       </div>
     </footer>
   );

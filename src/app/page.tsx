@@ -7,6 +7,7 @@ import { getHomepagePortfolio } from "@/lib/portfolio";
 import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
 import { isLegacyHeroMediaPath } from "@/lib/legacy-hero-media";
 import Link from "next/link";
+import {localizedPublicPath} from "@/lib/public-language";
 import Image from "next/image";
 import { getPublicCatalog } from "@/lib/public-catalog";
 import { toWhatsappLink } from "@/lib/types";
@@ -66,8 +67,8 @@ export default async function HomePage({searchParams}:{searchParams:Promise<{sea
           <NewYearEyebrow ar={ar} eyebrow={s.hero_eyebrow} campaign={seasonal}/>
           <h1 id="hero-title">{s.hero_title_1} <span>{s.hero_title_2}</span></h1>
           <p className="mx-auto max-w-xl text-sm leading-7 text-neutral-200 sm:text-lg">{s.hero_sub}</p>
-          <div className="vock-hero-actions"><Link href="/sets" className="btn-primary">{s.hero_cta}</Link>
-          <Link href="/portfolio" className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
+          <div className="vock-hero-actions"><Link href={localizedPublicPath("/sets",locale)} className="btn-primary">{s.hero_cta}</Link>
+          <Link href={localizedPublicPath("/portfolio",locale)} className="btn-secondary">{ar?"شاهد أعمالنا":"View work"}</Link></div>
         </div>
       </section>}
       <SeasonSeam campaign={seasonal}/>
@@ -84,7 +85,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<{sea
         })}
       </nav>
       <section className="vock-home-shell vock-locations-section" aria-labelledby="home-sets-title">
-        <div className="vock-section-heading vock-set-heading" data-vock-reveal><div><h2 id="home-sets-title">{s.pick_your_set}</h2><p>{ar?"اختار الديكور اللي يناسب فكرتك، وشوف تفاصيله قبل الحجز.":"Find the right setting for your story."}</p></div><Link href="/sets" className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"}</Link></div>
+        <div className="vock-section-heading vock-set-heading" data-vock-reveal><div><h2 id="home-sets-title">{s.pick_your_set}</h2><p>{ar?"اختار الديكور اللي يناسب فكرتك، وشوف تفاصيله قبل الحجز.":"Find the right setting for your story."}</p></div><Link href={localizedPublicPath("/sets",locale)} className="vock-inline-link">{ar?"عرض كل السيتات":"All studio sets"}</Link></div>
         <HomeSetGallery sets={sets} locale={locale} />
       </section>
 
@@ -98,8 +99,8 @@ export default async function HomePage({searchParams}:{searchParams:Promise<{sea
           <p>{s.about_body}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             {settings.heroVideoUrl&&<Watch url={settings.heroVideoUrl} ar={ar}/>}
-            <Link className="btn-secondary" href="/sets">{ar?"استكشف الديكورات":"Explore the studio"}</Link>
-            <Link className="vock-inline-link self-center" href="/pricing#custom">{ar?"اطلب عرض سعر":"Request a quote"}</Link>
+            <Link className="btn-secondary" href={localizedPublicPath("/sets",locale)}>{ar?"استكشف الديكورات":"Explore the studio"}</Link>
+            <Link className="vock-inline-link self-center" href={localizedPublicPath("/pricing#custom",locale)}>{ar?"اطلب عرض سعر":"Request a quote"}</Link>
           </div>
         </div>
         </div>
@@ -118,7 +119,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<{sea
               <div><h3>{step.t}</h3><p>{step.b}</p></div>
             </li>)}
           </ol>
-          <div className="vock-booking-actions"><Link href="/sets" className="btn-primary">{ar?"احجز سيت":"Book a set"}</Link><Link href="/pricing" className="vock-inline-link">{ar?"قارن الباقات":"Compare packages"}</Link></div>
+          <div className="vock-booking-actions"><Link href={localizedPublicPath("/sets",locale)} className="btn-primary">{ar?"احجز سيت":"Book a set"}</Link><Link href={localizedPublicPath("/pricing",locale)} className="vock-inline-link">{ar?"قارن الباقات":"Compare packages"}</Link></div>
         </div>
 
       </section>
