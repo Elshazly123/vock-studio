@@ -13,6 +13,7 @@ import PublicPageTransition from "@/components/PublicPageTransition";
 import ConversionTracker from "@/components/ConversionTracker";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
+import AssistantLink from "@/components/AssistantLink";
 import StructuredData from "@/components/StructuredData";
 import { getContactSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
@@ -67,7 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} dir={strings.dir} className={`${body.variable} ${mono.variable}`}>
       <body className="bg-ink font-body text-neutral-100 antialiased">
-        {!admin&&<><StructuredData /><WhatsAppButton whatsappNumber={settings.whatsappNumber} /><ConversionTracker locale={locale}/><MobileBooking ar={locale==="ar"}/></>}
+        {!admin&&<><StructuredData /><WhatsAppButton whatsappNumber={settings.whatsappNumber} /><AssistantLink ar={locale==="ar"}/><ConversionTracker locale={locale}/><MobileBooking ar={locale==="ar"}/></>}
         <div className="flex min-h-screen flex-col">
           {admin?<header className="border-b border-neutral-800"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3"><Link href="/admin" className="font-black text-lg">VOCK <span className="text-xs font-medium text-orange-400">{locale==="ar"?"الإدارة":"Management"}</span></Link><LanguageSwitcher locale={locale}/></div></header>:<Header locale={locale} />}
           <main className="flex-1 min-w-0">{children}</main>
