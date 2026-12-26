@@ -1,4 +1,4 @@
-export const operations=["booking.create","booking.proof","booking.confirm","booking.edit","booking.cancel","booking.archive","booking.manual","booking.payment","booking.wallet","wallet.sale","wallet.quote","wallet.manage","wallet.lookup","wallet.report","wallet.history","wallet.reminder","wallet.code","wallet.directory","wallet.overview","quote.save","quote.accept","quote.convert","crm.save","editing.save","portfolio.link","admin.overview","admin.notifications","admin.reports","server.page","server.action","server.api","server.other","server.edge","health.database","account.login","email.send","whatsapp.template","whatsapp.reserve","whatsapp.send","whatsapp.webhook","whatsapp.confirmation","portfolio.upload","portfolio.verify","portfolio.remove","portfolio.media","conversion.record"] as const;
+export const operations=["booking.create","booking.proof","booking.confirm","booking.edit","booking.cancel","booking.archive","booking.manual","booking.payment","booking.wallet","wallet.sale","wallet.quote","wallet.manage","wallet.lookup","wallet.report","wallet.history","wallet.reminder","wallet.code","wallet.directory","wallet.overview","quote.save","quote.accept","quote.convert","crm.save","editing.save","portfolio.link","admin.overview","admin.notifications","admin.reports","server.page","server.action","server.api","server.other","server.edge","health.database","account.login","email.send","whatsapp.template","whatsapp.reserve","whatsapp.send","whatsapp.webhook","whatsapp.confirmation","portfolio.upload","portfolio.verify","portfolio.remove","portfolio.media","hero.public-media","conversion.record"] as const;
 export const failureCodes=["P1000","P1001","P1002","P1003","P1008","P1017","P2002","P2003","P2024","P2025","P2034","unexpected","timeout","db_unreachable","system","provider_auth","provider_rate","provider_rejected","provider_unavailable","provider_template","delivery_unknown","storage_config"] as const;
 const descriptions:Record<string,[string,string]> = {
  P1000:["اتصال قاعدة البيانات مرفوض","راجع إعدادات الاتصال وصلاحياته"],
@@ -46,6 +46,7 @@ export function incidentDomain(operation:unknown,code:unknown):IncidentDomain {
  const safe=safeLabels(operation,code);
  if(dbConnectivity.has(safe.code)||safe.operation==="health.database")return "database";
  if(safe.operation==="account.login")return "security";
+ if(safe.operation==="hero.public-media")return "server";
  const prefix=safe.operation.split(".")[0];
  return Object.prototype.hasOwnProperty.call(domains,prefix)?prefix as IncidentDomain:"other";
 }
@@ -72,6 +73,7 @@ export function routeIncident(context:{routeType?:unknown;routePath?:unknown}){
  if(path==="/api/health")return "health.database";
  if(path==="/api/whatsapp/webhook")return "whatsapp.webhook";
  if(path==="/api/conversions")return "conversion.record";
+ if(path.startsWith("/hero/media/"))return "hero.public-media";
  if(path.startsWith("/portfolio/"))return "portfolio.media";
  if(path.startsWith("/admin/"))return "admin.overview";
  return context.routeType==="action"?"server.action":context.routeType==="route"?"server.api":"server.page";
