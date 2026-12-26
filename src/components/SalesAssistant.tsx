@@ -1,5 +1,6 @@
 "use client";
 import {useRef,useState,type FormEvent} from "react";
+import Link from "next/link";
 import type {CustomerTopic,Language} from "@/lib/ai-assistant-policy";
 import {salesServices,serviceLabel,intentsFor,intentLabel,classifyFaq,type SalesService,type SalesIntent,type SalesRequest,type SalesRecommendation} from "@/lib/sales-assistant-policy";
 import type {Answer,Action} from "@/lib/ai-assistant-data";
@@ -9,6 +10,9 @@ type FaqAnswer=Answer&{kind:"faq";mode:"local"};
 const faqs:[CustomerTopic,string,string][]=[["catalog","أسعار الباقات","Package prices"],["location","إيجار لوكيشن","Location rental"],["reels","تصوير ريلز","Reels"],["podcast","تصوير بودكاست","Podcast"],["photography","تصوير فوتوغرافي","Photography"],["editing","المونتاج","Editing"],["booking","المواعيد والحجز","Booking & availability"],["policy","العربون والإلغاء","Deposit & cancellation"],["contact","العنوان والتواصل","Contact & address"]];
 function track(event:ConversionEvent){
  if(new URLSearchParams(location.search).get("preview")==="1"||document.querySelector("[data-vock-no-analytics]"))return;
+ // A successful guided interaction also establishes the assistant milestone,
+ // even if the layout tracker was not hydrated before the user interacted.
+ void sendConversionEvent("assistant");
  void sendConversionEvent(event);
 }
 const field="mt-2 block w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-3 text-neutral-100 outline-none focus:border-orange-400 disabled:opacity-50";
@@ -37,7 +41,12 @@ export default function SalesAssistant({locale,enabled,topics}:{locale:Language;
   }catch{setError(t("تعذر الاتصال. حاول مرة أخرى.","Connection failed. Try again."))}finally{setBusy(false);active.current=false}
  }
  function submit(e:FormEvent){e.preventDefault();const q=Number(quantity),b=budget.trim()?Number(budget):null;if(!Number.isInteger(q)||q<1||q>(intent==="session"?24:999)||b!==null&&(!Number.isSafeInteger(b)||b<1||b>1_000_000)){setError(t("راجع الكمية والميزانية.","Check quantity and budget."));return}void ask({kind:"recommend",locale,service,intent,quantity:q,budget:b})}
- const action=(a:Action,key:string,primary=false)=><a key={key} href={a.href} target={a.external?"_blank":undefined} rel={a.external?"noopener noreferrer":undefined} onClick={()=>{if(a.kind==="book")track("assistant_booking");if(a.kind==="contact"||a.kind==="quote")track("assistant_quote")}} className={(primary?"bg-orange-400 text-black hover:bg-orange-300":"border border-neutral-700 text-orange-200 hover:border-orange-400")+" inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-3 text-sm font-semibold"}>{a.label}</a>;
+ const action=(a:Action,key:string,primary=false)=>{
+  const className=(primary?"bg-orange-400 text-black hover:bg-orange-300":"border border-neutral-700 text-orange-200 hover:border-orange-400")+" inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-3 text-sm font-semibold";
+  const onClick=()=>{if(a.kind==="book")track("assistant_booking");if(a.kind==="contact"||a.kind==="quote")track("assistant_quote")};
+  // Internal transitions preserve the opt-in session and in-flight telemetry.
+  return a.external?<a key={key} href={a.href} target="_blank" rel="noopener noreferrer" onClick={onClick} className={className}>{a.label}</a>:<Link key={key} href={a.href} onClick={onClick} className={className}>{a.label}</Link>;
+ };
  return <section dir={ar?"rtl":"ltr"} className="w-full text-neutral-100 space-y-5">
   <header className="rounded-2xl border border-orange-900/60 bg-neutral-950 p-5 sm:p-8">
    <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-xs tracking-widest text-orange-400">VOCK / STUDIO ASSISTANT</span><span className="text-xs text-neutral-300">{t("وضع البيانات المباشرة","Live-data mode")}</span></div>

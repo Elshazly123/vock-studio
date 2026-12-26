@@ -350,18 +350,29 @@ async function main(){
  await mobile.goto(origin+'/en/services/studio-rental-cairo');
  await mobile.getByRole('heading',{name:'Hours packages',exact:true}).waitFor();
  console.log('Browser: current package preserved through set details, gallery dialog, credit-only options, and localized quote entry passed.');
- phase='consenting assistant lead to booking';
+ phase='consenting assistant lead form';
  await mobile.goto(origin+'/assistant?lang=en');
  await mobile.locator('#sales-service').selectOption('location');
  await mobile.locator('#sales-quantity').fill('1');
  await mobile.locator('#sales-budget').fill('400');
+ const telemetry=[];
+ mobile.on('response',async r=>{if(new URL(r.url()).pathname==='/api/conversions'){try{telemetry.push({event:r.request().postDataJSON()?.event,status:r.status(),ok:(await r.json()).ok===true})}catch{}}});
  const consentingResult=await submitSales(mobile,'Find matching packages');assert.equal(consentingResult.status,'matched');
+ phase='consenting assistant session selection link';
  const lead=mobile.getByRole('link',{name:'Choose set & times',exact:true});
  await lead.waitFor();assert.equal(await lead.getAttribute('href'),'/sets?categoryId=qa-location&hours=1');
- await mobile.waitForFunction(()=>{const v=JSON.parse(sessionStorage.getItem('vock.analytics.visit.v1')||'null');return v?.seen?.includes('assistant')&&v.seen.includes('assistant_result');});
- const clickEvent=mobile.waitForResponse(r=>new URL(r.url()).pathname==='/api/conversions'&&r.request().postDataJSON()?.event==='assistant_booking');
- await lead.click();assert.equal((await clickEvent).status(),200);
+ phase='consenting assistant page and result events';
+ try{
+  await mobile.waitForFunction(()=>{const v=JSON.parse(sessionStorage.getItem('vock.analytics.visit.v1')||'null');return v?.seen?.includes('assistant')&&v.seen.includes('assistant_result');});
+ }catch(e){
+  console.log('Assistant telemetry status '+JSON.stringify({events:telemetry,choice:await mobile.evaluate(()=>localStorage.getItem('vock.analytics.choice.v1')==='yes'),seen:await mobile.evaluate(()=>JSON.parse(sessionStorage.getItem('vock.analytics.visit.v1')||'null')?.seen??[])}));throw e;
+ }
+ phase='consenting assistant navigation';
+ await lead.click();
  await mobile.waitForURL(origin+'/sets?categoryId=qa-location&hours=1');
+ phase='consenting assistant booking click measured';
+ try{await mobile.waitForFunction(()=>JSON.parse(sessionStorage.getItem('vock.analytics.visit.v1')||'null')?.seen?.includes('assistant_booking'));}catch(e){console.log('Assistant click telemetry '+JSON.stringify(telemetry));throw e;}
+ console.log('Browser: assistant visit, guided request and booking action recorded with opt-in.');
  phase='customer booking';
  await mobile.goto(origin+'/book/qa-set-a?categoryId=qa-location&hours=1');
  const date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
