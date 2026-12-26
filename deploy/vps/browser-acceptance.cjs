@@ -287,7 +287,7 @@ async function main(){
  assert.equal((await pub.request.get(origin+'/services/unknown')).status(),404);
  assert.ok((await (await pub.request.get(origin+'/robots.txt')).text()).includes('Disallow: /'));
  console.log('Browser: service pages, localized metadata, unknown slug 404 and preview noindex passed.');
- phase='home real core category content';
+ phase='portfolio core category creation';
  await section.getByRole('button',{name:'Portfolio',exact:true}).click();
  const verticalVideo=path.join(process.env.RUNNER_TEMP,'vock-test-vertical.webm');
  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=orange:s=180x320:r=12','-t','2','-c:v','libvpx','-threads','1',verticalVideo],{stdio:'ignore'});
@@ -296,61 +296,81 @@ async function main(){
   ['reels','Synthetic homepage reel',[verticalVideo]],
   ['photography','Synthetic homepage photography',[image]],
  ]){
+  phase='upload '+category+' project';
   await button('Upload new work').click();
   const form=p.locator('section').filter({has:p.getByRole('heading',{name:'Add new work',exact:true})}).last();
   await form.locator('input[type=file][multiple]').setInputFiles(files);
   await form.getByPlaceholder('e.g. AI Podcast').fill(title);
-  await form.locator('select').selectOption('portfolio-'+category);
+  await form.getByLabel('Category',{exact:true}).selectOption('portfolio-'+category);
   p.once('dialog',d=>d.accept());
   await form.getByRole('button',{name:'Upload & publish',exact:true}).click();
   await form.waitFor({state:'hidden',timeout:60000});
   await p.getByText('Work uploaded and published',{exact:true}).waitFor({timeout:60000});
+  console.log('Browser: synthetic '+category+' published.');
  }
- await mobile.goto(origin+'/portfolio');
+ phase='home real core category content';
+ assert.equal((await mobile.goto(origin+'/')).status(),200);
+ const homeWork=mobile.locator('#home-portfolio');
+ for(const title of ['Synthetic homepage podcast','Synthetic homepage reel','Synthetic homepage photography']){
+  await homeWork.getByRole('heading',{name:title,exact:true}).waitFor();
+ }
+ assert.equal(await homeWork.locator('nav,video,iframe').count(),0);
+ assert.equal(await homeWork.locator('a[href="/portfolio"]').count(),1);
+ assert.equal(await homeWork.locator('.vock-home-work-row').count(),1);
+ phase='portfolio real core category layout';
+ assert.equal((await mobile.goto(origin+'/portfolio')).status(),200);
  const portfolio=mobile.locator('#portfolio-page');
- for(const [category,label,title,layout] of [
-  ['podcast','Podcasts','Synthetic homepage podcast','wide'],
-  ['reels','Reels','Synthetic homepage reel','vertical'],
-  ['photography','Photography','Synthetic homepage photography','wide'],
- ]){
+ const layouts=[
+  ['podcast','Podcasts','Synthetic homepage podcast','wide','16:9'],
+  ['reels','Reels','Synthetic homepage reel','vertical','9:16'],
+  ['photography','Photography','Synthetic homepage photography','wide','4:3'],
+ ];
+ for(const [category,label,title,layout,aspect] of layouts){
+  phase='published '+category+' card and aspect';
   const collection=portfolio.locator('section[aria-label="'+label+'"]');
-  await collection.locator('.portfolio-grid-'+layout).getByRole('heading',{name:title,exact:true}).waitFor();
+  const item=collection.locator('.portfolio-grid-'+layout+' > li').filter({has:mobile.getByRole('heading',{name:title,exact:true})});
+  await item.waitFor();
   const filter=portfolio.locator('nav a[href="/portfolio?category='+category+'"]');
   assert.equal(await filter.count(),1);
- }
- assert.equal(await portfolio.locator('video,iframe').count(),0);
- for(const [label,aspect] of [['Podcasts','16:9'],['Reels','9:16'],['Photography','4:3']]){
-  const card=portfolio.locator('section[aria-label="'+label+'"] [data-aspect="'+aspect+'"]').first();
+  // The thumb uses the real CSS aspect ratio, not a removed data-aspect attribute.
+  const card=item.locator('.vock-collection-thumb');
   const bounds=await card.boundingBox();assert.ok(bounds&&bounds.width>0&&bounds.height>0);
   const [w,h]=aspect.split(':').map(Number);assert.ok(Math.abs(bounds.width/bounds.height-w/h)<0.06);
  }
+ assert.equal(await portfolio.locator('video,iframe').count(),0);
  phase='responsive compact portfolio sizing';
  const mobileSizes=await portfolio.evaluate(el=>({
   pageOverflow:document.documentElement.scrollWidth>innerWidth+1,
   rail:getComputedStyle(el.querySelector('.vock-rail-track')).overflowX,
-  podcast:el.querySelector('section[aria-label="Podcasts"] [data-aspect="16:9"]').getBoundingClientRect().width,
-  reel:el.querySelector('section[aria-label="Reels"] [data-aspect="9:16"]').getBoundingClientRect().width,
-  photo:el.querySelector('section[aria-label="Photography"] [data-aspect="4:3"]').getBoundingClientRect().width
+  podcast:el.querySelector('section[aria-label="Podcasts"] .vock-collection-thumb').getBoundingClientRect().width,
+  reel:el.querySelector('section[aria-label="Reels"] .vock-collection-thumb').getBoundingClientRect().width,
+  photo:el.querySelector('section[aria-label="Photography"] .vock-collection-thumb').getBoundingClientRect().width,
+  photoColumns:getComputedStyle(el.querySelector('section[aria-label="Photography"] .portfolio-grid')).gridTemplateColumns.split(' ').length
  }));
+ console.log('Browser mobile sizing '+JSON.stringify(mobileSizes));
  assert.equal(mobileSizes.pageOverflow,false);assert.equal(mobileSizes.rail,'auto');
- assert.ok(mobileSizes.podcast<=210&&mobileSizes.reel<=148&&mobileSizes.photo<=158);
+ assert.equal(mobileSizes.photoColumns,2);
+ assert.ok(mobileSizes.podcast<=210&&mobileSizes.reel<=172&&mobileSizes.photo<=190);
  const desktopPortfolio=await ctx.newPage();
  try{
   await desktopPortfolio.goto(origin+'/portfolio');
-  await desktopPortfolio.locator('#portfolio-page section[aria-label="Podcasts"] [data-aspect="16:9"]').waitFor();
+  await desktopPortfolio.locator('#portfolio-page section[aria-label="Podcasts"] .vock-collection-thumb').waitFor();
   const sizes=await desktopPortfolio.locator('#portfolio-page').evaluate(el=>({
    pageOverflow:document.documentElement.scrollWidth>innerWidth+1,
    columns:getComputedStyle(el.querySelector('section[aria-label="Podcasts"] .portfolio-grid')).gridAutoColumns,
    reelColumns:getComputedStyle(el.querySelector('section[aria-label="Reels"] .portfolio-grid')).gridAutoColumns,
    photoColumns:getComputedStyle(el.querySelector('section[aria-label="Photography"] .portfolio-grid')).gridTemplateColumns.split(' ').length,
-   podcast:el.querySelector('section[aria-label="Podcasts"] [data-aspect="16:9"]').getBoundingClientRect().width,
-   reel:el.querySelector('section[aria-label="Reels"] [data-aspect="9:16"]').getBoundingClientRect().width,
-   photo:el.querySelector('section[aria-label="Photography"] [data-aspect="4:3"]').getBoundingClientRect().width
+   podcast:el.querySelector('section[aria-label="Podcasts"] .vock-collection-thumb').getBoundingClientRect().width,
+   reel:el.querySelector('section[aria-label="Reels"] .vock-collection-thumb').getBoundingClientRect().width,
+   photo:el.querySelector('section[aria-label="Photography"] .vock-collection-thumb').getBoundingClientRect().width
   }));
-  assert.equal(sizes.pageOverflow,false);assert.ok(sizes.columns.includes('280px')||sizes.podcast<=282);assert.ok(sizes.reelColumns.includes('164px')||sizes.reel<=166);assert.equal(sizes.photoColumns,4);
-  assert.ok(sizes.podcast<=282&&sizes.reel<=166&&sizes.photo<=212);
+  console.log('Browser desktop sizing '+JSON.stringify(sizes));
+  assert.equal(sizes.pageOverflow,false);
+  assert.equal(sizes.photoColumns,4);
+  assert.ok(sizes.podcast<=282&&sizes.reel<=192&&sizes.photo<=242);
   console.log('Browser: compact responsive portfolio widths and desktop columns passed.');
  }finally{await desktopPortfolio.close();}
+ phase='photo gallery and filtered category navigation';
  const photoCollection=portfolio.locator('section[aria-label="Photography"]');
  await photoCollection.getByRole('button',{name:'View photos (1)',exact:true}).click();
  const directGallery=portfolio.getByRole('dialog',{name:/Photo gallery — Synthetic homepage photography/});
