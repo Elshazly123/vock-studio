@@ -18,7 +18,7 @@ export default function HomeSetGallery({sets,locale,choice,all=false}:{sets:SetS
       const text=localizeSet(set,locale);
       const src=set.images[0];
       const secondary=set.images.find(image=>image!==src);
-      const photo=(image:string|undefined)=>image?{src:image,unoptimized:publicCatalogUrl(image)||image.startsWith("data:")}:null;
+      const photo=(image:string|undefined)=>image?{src:image,unoptimized:publicCatalogUrl(image)||/^\/catalog-media\/[a-f0-9]{64}\.jpg$/.test(image)||image.startsWith("data:")}:null;
       const detail=choice?(ar?"شوف المواعيد":"Check available times"):(ar?"التفاصيل والحجز":"Details & booking");
       return <li key={set.id} className="vock-set-catalog-item">
         <Link href={choice?"/book/"+set.slug+choice:"/sets/"+set.slug} className="vock-set-card group" aria-label={text.name+" — "+detail}>

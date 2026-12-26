@@ -13,7 +13,7 @@ export default function Gallery({images,alt,locale}:{images:string[];alt:string;
  const current=src&&!failed.has(src)?src:null;
  const unavailable=ar?"الصورة غير متاحة":"Image unavailable";
  const label=alt+" — "+s.angle_label+" "+(index+1);
- const unoptimized=(url:string)=>publicCatalogUrl(url)||url.startsWith("data:");
+ const unoptimized=(url:string)=>publicCatalogUrl(url)||/^\/catalog-media\/[a-f0-9]{64}\.jpg$/.test(url)||url.startsWith("data:");
  function move(delta:number){if(count>1)setActive((index+delta+count)%count);}
  function mark(url:string){setFailed(previous=>new Set([...previous,url]));}
  function show(){if(dialog.current&&!dialog.current.open){setOpen(true);dialog.current.showModal();}}
