@@ -1,27 +1,48 @@
 import {prisma} from "./prisma";
 import {getContactSettings} from "./settings";
 import {getDepositPolicy} from "./deposit-policy";
+import {currentCancellationHours} from "./cancellation-policy";
 import {readContactPackages} from "./contact-package-catalog";
-import {isHoursPackage} from "./types";
+import {parseCategory,localizeCategory,cancellationPolicy,hasStudioWhatsApp,toWhatsappLink} from "./types";
+import {sessionTiers,sessionDuration} from "./public-package-catalog";
+import {localizedPublicPath} from "./public-language";
+import {permittedCategories,recommendSales,validPublicPrice,type RecommendationInput} from "./sales-assistant-policy";
+import type {Control} from "./ai-foundation-policy";
 import type {CustomerTopic,Language} from "./ai-assistant-policy";
 export type Fact={label:string;value:string};
-export type Action={label:string;href:string};
+export type Action={label:string;href:string;kind?:"book"|"contact"|"quote";external?:boolean};
 export type Answer={summary:string;facts:Fact[];actions:Action[]};
-const choose=(l:Language,a:string,b:string)=>l==="ar"?a:b;
-const money=(n:number,l:Language)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+choose(l," جنيه"," EGP");
-const count=(n:number)=>String(n);
-function publicPath(l:Language,path:string){return l==="ar"?"/ar"+path:path}
-export async function customerAnswer(topic:CustomerTopic,l:Language):Promise<Answer>{
- const t=(a:string,b:string)=>choose(l,a,b);
- const actions:Action[]=[{label:t("الأسعار والباقات","Pricing & packages"),href:publicPath(l,"/pricing")},{label:t("اختيار لوكيشن والحجز","Choose a set & book"),href:publicPath(l,"/sets")}];
+const money=(n:number,l:Language)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+(l==="ar"?" جنيه":" EGP");
+async function catalog(control:Control,topic:CustomerTopic){
+ const rows=await prisma.pricingCategory.findMany({where:{isActive:true},orderBy:{sortOrder:"asc"},select:{id:true,key:true,label:true,labelEn:true,includes:true,includesEn:true,tiers:{orderBy:{hours:"asc"},select:{id:true,hours:true,price:true,original:true}}}});
+ const categories=permittedCategories(rows.map(parseCategory),control,topic);
+ const keys=new Set(categories.map(c=>c.key));
+ const offers=(await readContactPackages(prisma)).filter(o=>keys.has(o.serviceKey)&&validPublicPrice(o.price));
+ return {categories,offers};
+}
+export async function customerRecommendation(input:RecommendationInput,control:Control){
+ const [{categories,offers},policy,settings]=await Promise.all([catalog(control,input.service),getDepositPolicy(),getContactSettings()]);
+ return recommendSales(input,categories,offers,policy,settings.whatsappNumber);
+}
+export async function customerAnswer(topic:CustomerTopic,l:Language,control:Control):Promise<Answer>{
+ const t=(a:string,b:string)=>l==="ar"?a:b;
+ const path=(p:string)=>localizedPublicPath(p,l);
+ const actions:Action[]=[{label:t("الأسعار والباقات","Pricing & packages"),href:path("/pricing")},{label:t("اختيار لوكيشن والحجز","Choose a set & book"),href:path("/sets"),kind:"book"}];
  const facts:Fact[]=[];
- if(topic==="contact"){const settings=await getContactSettings();facts.push({label:t("عنوان الاستوديو","Studio address"),value:settings.address});return {summary:t("تواصل مع فريق VOCK من زر واتساب بالموقع أو اختار خدمة من الكتالوج.","Contact the VOCK team from the website's WhatsApp button or select a service."),facts,actions}}
- if(topic==="policy"){const p=await getDepositPolicy();facts.push({label:t("العربون الأساسي","Standard deposit"),value:p.standardPercent+"%"},{label:t("عربون اللوكيشن أقل من الحد","Location deposit below threshold"),value:p.lowLocationPercent+"% · "+money(p.locationThreshold,l)});return {summary:t("قيمة العربون النهائية وسياسة الإلغاء تظهر قبل تأكيد طلب الحجز. لا ترسل أي بيانات دفع في المحادثة.","Your final deposit and cancellation terms appear before confirmation. Never enter payment details in this chat."),facts,actions:[...actions,{label:t("السياسة","Policy"),href:publicPath(l,"/policy")} ]}}
- if(topic==="booking")return {summary:t("اختار الخدمة والباقة واللوكيشن ثم التاريخ والوقت. التوافر الحقيقي والحجز المؤكد من شاشة الحجز فقط.","Select the package and set, then a date and time. Real availability and confirmation are handled only in the booking flow."),facts,actions};
- const cats=await prisma.pricingCategory.findMany({where:{isActive:true},orderBy:{sortOrder:"asc"},select:{key:true,label:true,labelEn:true,tiers:{orderBy:{hours:"asc"},select:{hours:true,price:true}}},take:20});
- const match=topic==="catalog"?cats:cats.filter(c=>topic==="photography"?/photo/i.test(c.key):topic==="editing"?/edit/i.test(c.key):c.key===topic);
- const keys=new Set(match.map(c=>c.key));const offers=(await readContactPackages(prisma)).filter(o=>keys.has(o.serviceKey));
- for(const c of match){const label=l==="ar"?c.label:c.labelEn||c.label;for(const p of c.tiers.filter(p=>!isHoursPackage(c.key,p.hours)).slice(0,6))facts.push({label:label+" · "+p.hours+t(" ساعة"," h"),value:money(p.price,l)})}
- for(const o of offers.slice(0,8))facts.push({label:(o.name||o.serviceKey)+" · "+o.quantity+(o.unit==="reels"?t(" ريل"," reels"):t(" ساعة"," h")),value:money(o.price,l)});
- return {summary:facts.length?t("دي الأسعار الحالية من الكتالوج. الباقات الخاصة وتفاصيل الخدمة تتأكد مع فريق الاستوديو، والحجز من الصفحة المخصصة.","These are current catalogue prices. Confirm custom packages and service details with the studio; use the booking page to book."):t("الخدمة تحتاج عرض سعر مخصص أو تأكيد من الفريق. ابعت استفسارك من زر واتساب بالموقع.","This service needs a custom quotation or team confirmation. Contact the studio using the website's WhatsApp button."),facts:facts.slice(0,18),actions}
+ if(topic==="contact"){
+  const settings=await getContactSettings();
+  facts.push({label:t("عنوان الاستوديو","Studio address"),value:settings.address});
+  if(hasStudioWhatsApp(settings.whatsappNumber))actions.unshift({label:t("تواصل مع الفريق على واتساب","Contact the studio on WhatsApp"),href:toWhatsappLink(settings.whatsappNumber),kind:"contact",external:true});
+  return {summary:t("تواصل مع فريق VOCK للتفاصيل والتأكيد. لن يرسل المساعد رسالة تلقائيًا.","Contact the VOCK team for details and confirmation. The assistant sends no automatic messages."),facts,actions};
+ }
+ if(topic==="policy"){
+  const [p,hours]=await Promise.all([getDepositPolicy(),currentCancellationHours(prisma)]);
+  facts.push({label:t("العربون الأساسي","Standard deposit"),value:p.standardPercent+"%"},{label:t("عربون اللوكيشن أقل من الحد","Location deposit below threshold"),value:p.lowLocationPercent+"% · "+money(p.locationThreshold,l)},{label:t("الحد الأدنى للعربون","Minimum deposit"),value:money(p.minimumAmount,l)},{label:t("الإلغاء والاسترداد","Cancellation & refunds"),value:cancellationPolicy(l,hours)});
+  return {summary:t("الشروط الحالية للحجوزات الجديدة. حجز قائم يخضع للشروط المتفق عليها وقت الحجز؛ الفريق يراجع المدفوعات والاسترداد. لا تدخل بيانات دفع هنا.","Current terms for new bookings. Existing bookings follow their agreed terms; the team reviews payments and refunds. Never enter payment details here."),facts,actions:[...actions,{label:t("السياسة","Policy"),href:path("/policy")}]};
+ }
+ if(topic==="booking")return {summary:t("اختار الخدمة والباقة والسيت ثم التاريخ والوقت. التوافر الحقيقي في شاشة الحجز والحجز يتأكد فقط بعد مراجعة الدفع من الفريق. باقات الساعات والريلز بالعدد مع الفريق مباشرة.","Select the service, package, set, date and time. Check live availability in the booking flow; the team confirms only after payment review. Hours and reel-count packages are handled by the team."),facts,actions:[...actions,{label:t("متابعة حجز سابق","Access an existing booking"),href:"/book/access"}]};
+ const {categories,offers}=await catalog(control,topic);
+ for(const c of categories){const label=localizeCategory(c,l).label;for(const p of sessionTiers(c).filter(p=>validPublicPrice(p.price)).slice(0,6))facts.push({label:label+" · "+sessionDuration(p.hours,l),value:money(p.price,l)})}
+ for(const o of offers.slice(0,8))facts.push({label:(o.name||localizeCategory(categories.find(c=>c.key===o.serviceKey)!,l).label)+" · "+o.quantity+(o.unit==="reels"?t(" ريلز"," reels"):t(" ساعة"," h"))+t(" · مع الفريق"," · via studio team"),value:money(o.price,l)});
+ return {summary:facts.length?t("دي الأسعار الحالية من الكتالوج. الباقات الخاصة والدفع الخاص بها مع فريق الاستوديو، والجلسات العادية من صفحة الحجز.","These are current catalogue prices. Custom packages and their payments are handled by the studio team; regular sessions use the booking page."):t("لا توجد أسعار متاحة لهذا الاختيار في المساعد حاليًا. راجع الكتالوج أو تواصل مع الفريق لعرض سعر.","No prices are currently available for this selection in the assistant. Review the catalogue or contact the team for a quote."),facts:facts.slice(0,18),actions};
 }

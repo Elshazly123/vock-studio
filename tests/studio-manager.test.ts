@@ -9,7 +9,7 @@ const sample:ManagerData={
  finance:{monthSessions:8,monthValue:9000,pastDueCount:2,pastDueAmount:1400,bookingReceived:5000,bookingRefunded:300,walletReceived:1000,walletRefunded:100},
  quotations:{validOpen:5,expiring:2,expiredOpen:3,acceptedThisMonth:2},
  editing:{leadToday:1,leadLate:2,leadUnassigned:1,editToday:2,editLate:1,editUnassigned:1},
- marketing:{visits:50,opened:20,converted:5,priorVisits:40,priorConverted:8},
+ marketing:{visits:50,opened:20,converted:5,priorVisits:40,priorConverted:8,assistantVisits:12,assistantResults:5,assistantBookingClicks:4,assistantQuoteClicks:2,assistantConfirmedVisits:1},
  health:{hits:4,operations:2}
 };
 const report=(s:Partial<ManagerData>=sample,scopes=managerModules as readonly (typeof managerModules)[number][])=>makeManagerReport("overview","en",scopes,s,now,day);
@@ -51,7 +51,7 @@ test("recorded cash separates session values and refund-adjusted movement",()=>{
 });
 test("no sample is not zero; limited comparisons never produce conversion drop alert",()=>{
  assert.equal(rate(0,0),null);assert.equal(rate(0,10),0);assert.equal(comparisonEligible(19,100),false);
- const r=report({...sample,marketing:{visits:0,opened:0,converted:0,priorVisits:30,priorConverted:15}});
+ const r=report({...sample,marketing:{...sample.marketing,visits:0,opened:0,converted:0,priorVisits:30,priorConverted:15}});
  assert.ok(r.alerts.some(a=>a.id==="tracking-sample"));assert.ok(!r.alerts.some(a=>a.id==="conversion-drop"));
  assert.equal(r.sections.find(s=>s.module==="marketing")!.metrics.find(m=>m.label==="Confirmed-booking linked visit rate")!.value,"No sample");
 });
@@ -68,3 +68,5 @@ test("Arabic report and no urgency for zero observations",()=>{
  const r=makeManagerReport("overview","ar",["health"],{health:{hits:0,operations:0}},now,day);
  assert.equal(r.alerts.length,0);assert.match(r.sections[0].title,/الأعطال/);assert.equal(r.asOf,now.toISOString());
 });
+
+test("assistant linked bookings are not promoted to causal conversions",()=>{const m=report().sections.find(s=>s.module==="marketing")!;assert.equal(m.metrics.find(x=>x.label==="Assistant visits with confirmed booking")?.value,"1");assert.match(m.description,/not prove/);});

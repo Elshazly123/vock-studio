@@ -1,3 +1,5 @@
+import {prisma} from "@/lib/prisma";
+import {currentCancellationHours} from "@/lib/cancellation-policy";
 import { cancellationPolicy } from "@/lib/types";
 import { getSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
@@ -11,7 +13,7 @@ export async function generateMetadata() {
 }
 
 export default async function PolicyPage() {
-  const settings = await getSettings();
+  const [settings,hours] = await Promise.all([getSettings(),currentCancellationHours(prisma)]);
   const locale = await getLocale();
   const s = t(locale);
   const isAr = locale === "ar";
@@ -33,7 +35,7 @@ export default async function PolicyPage() {
         </div>
         <div>
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr?"قياس أداء الموقع (اختياري)":"Optional website analytics"}</h2>
-          <p>{isAr?"بموافقتك فقط نستخدم معرّف جلسة عشوائي ومصدر زيارة وقناة وصول وفئة صفحة الدخول (تصنيفات عامة فقط) وأحداث فتح البورتفوليو والخدمات والحجز، واختيار الباقة وطلب تشغيل الفيديو والضغط على واتساب والاهتمام بعرض سعر وحالة إرسال الإيصال. نربط الحجز الناجح بمعرّف الجلسة لقياس التأكيد، دون نسخ الاسم أو رقم الهاتف أو البريد أو عنوان الصفحة الكامل أو معرّفات الإعلانات للتحليلات. لا نرسل البيانات لأدوات تتبع إعلانية خارجية. التقارير لآخر 90 يومًا مع تنظيف دوري محدود عند تسجيل الزيارات. يمكنك إيقاف القياس مستقبلًا من هنا.":"Only with your permission, we record a random session ID, coarse traffic source, channel and entry-page category, and activity including service, portfolio and booking visits, package selections, video and WhatsApp clicks, quotation interest and receipt submission status. Successful bookings are linked to the session to measure confirmation, without copying names, phone numbers, emails, advertising click IDs or full URLs into analytics. No external advertising trackers. Reports cover the last 90 days with bounded cleanup during visit recording. You can stop future measurement here."}</p>
+          <p>{isAr?"بموافقتك فقط نستخدم معرّف جلسة عشوائي ومصدر زيارة وقناة وصول وفئة صفحة الدخول (تصنيفات عامة فقط) وأحداث فتح البورتفوليو والخدمات والحجز، واختيار الباقة وطلب تشغيل الفيديو والضغط على واتساب والاهتمام بعرض سعر وحالة إرسال الإيصال وفتح مساعد الاستوديو واستلام نتيجة الترشيح والنقر على الحجز أو التواصل أو عرض سعر. لا نخزن نص السؤال أو الميزانية في التحليلات. نربط الحجز الناجح بمعرّف الجلسة لقياس التأكيد، دون نسخ الاسم أو رقم الهاتف أو البريد أو عنوان الصفحة الكامل أو معرّفات الإعلانات للتحليلات. لا نرسل البيانات لأدوات تتبع إعلانية خارجية. التقارير لآخر 90 يومًا مع تنظيف دوري محدود عند تسجيل الزيارات. يمكنك إيقاف القياس مستقبلًا من هنا.":"Only with your permission, we record a random session ID, coarse traffic source, channel and entry-page category, and activity including service, portfolio and booking visits, package selections, video and WhatsApp clicks, quotation interest, receipt submission status, assistant visits, guided results and clicks to booking, team contact or quotation. Question text and budget are not retained in analytics. Successful bookings are linked to the session to measure confirmation, without copying names, phone numbers, emails, advertising click IDs or full URLs into analytics. No external advertising trackers. Reports cover the last 90 days with bounded cleanup during visit recording. You can stop future measurement here."}</p>
           <ConversionPreferences locale={locale}/>
         </div>
         <div>
@@ -54,7 +56,8 @@ export default async function PolicyPage() {
         </div>
         <div>
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "سياسة الإلغاء والاسترداد" : "Cancellation & refund policy"}</h2>
-          <p>{cancellationPolicy(locale)}</p>
+          <p>{cancellationPolicy(locale,hours)}</p>
+          <p className="mt-2">{isAr?"هذه السياسة الحالية للحجوزات الجديدة؛ الحجوزات القائمة تخضع للشروط المتفق عليها عند الحجز.":"These are current terms for new bookings; existing bookings follow the terms agreed at booking."}</p>
         </div>
         <div>
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "تواصل معنا" : "Contact us"}</h2>

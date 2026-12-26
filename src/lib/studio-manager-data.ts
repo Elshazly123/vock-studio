@@ -78,12 +78,21 @@ async function editing(p:Periods):Promise<ManagerData["editing"]>{
 async function marketing(p:Periods):Promise<ManagerData["marketing"]>{
  const [r]=await prisma.$queryRaw<ManagerData["marketing"][]>`
  WITH cohort AS (
- SELECT v."createdAt",v."openedBooking",EXISTS(SELECT 1 FROM public."ConversionBooking" c JOIN public."Booking" b ON b.id=c."bookingId" WHERE c."visitId"=v.id AND b.status='confirmed' AND b."archivedAt" IS NULL) converted
+ SELECT v."createdAt",v."openedBooking",EXISTS(SELECT 1 FROM public."ConversionBooking" c JOIN public."Booking" b ON b.id=c."bookingId" WHERE c."visitId"=v.id AND b.status='confirmed' AND b."archivedAt" IS NULL) converted,
+ EXISTS(SELECT 1 FROM public."StudioEvent" e WHERE e.visit=v.id AND e.event='assistant') assistant,
+ EXISTS(SELECT 1 FROM public."StudioEvent" e WHERE e.visit=v.id AND e.event='assistant_result') assistant_result,
+ EXISTS(SELECT 1 FROM public."StudioEvent" e WHERE e.visit=v.id AND e.event='assistant_booking') assistant_booking,
+ EXISTS(SELECT 1 FROM public."StudioEvent" e WHERE e.visit=v.id AND e.event='assistant_quote') assistant_quote
  FROM public."ConversionVisit" v WHERE v."createdAt">=${p.last60} AND v."createdAt"<=${p.now}
  )
  SELECT count(*) FILTER(WHERE "createdAt">=${p.last30})::int visits,
  count(*) FILTER(WHERE "createdAt">=${p.last30} AND "openedBooking")::int opened,
  count(*) FILTER(WHERE "createdAt">=${p.last30} AND converted)::int converted,
+ count(*) FILTER(WHERE "createdAt">=${p.last30} AND assistant)::int "assistantVisits",
+ count(*) FILTER(WHERE "createdAt">=${p.last30} AND assistant_result)::int "assistantResults",
+ count(*) FILTER(WHERE "createdAt">=${p.last30} AND assistant_booking)::int "assistantBookingClicks",
+ count(*) FILTER(WHERE "createdAt">=${p.last30} AND assistant_quote)::int "assistantQuoteClicks",
+ count(*) FILTER(WHERE "createdAt">=${p.last30} AND assistant AND converted)::int "assistantConfirmedVisits",
  count(*) FILTER(WHERE "createdAt"<${p.last30})::int "priorVisits",
  count(*) FILTER(WHERE "createdAt"<${p.last30} AND converted)::int "priorConverted"
  FROM cohort`;
