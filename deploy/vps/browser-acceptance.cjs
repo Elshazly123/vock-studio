@@ -99,9 +99,9 @@ async function main(){
  const listing=await mobile.goto(origin+'/portfolio');
  assert.equal(listing.status(),200);
  phase='home category navigation and real published work';
- const home=await mobile.goto(origin+'/?utm_source=instagram');assert.equal(home.status(),200);
+ const home=await mobile.goto(origin+'/?utm_source=instagram&utm_medium=paid_social');assert.equal(home.status(),200);
  await mobile.getByRole('button',{name:'Allow analytics',exact:true}).click();
- await mobile.waitForFunction(()=>{const v=JSON.parse(sessionStorage.getItem('vock.analytics.visit.v1')||'null');return v?.seen?.includes('visit');});
+ await mobile.waitForFunction(()=>{const v=JSON.parse(sessionStorage.getItem('vock.analytics.visit.v1')||'null');return v?.seen?.includes('visit')&&v.channel==='paid'&&v.entry==='home';});
  const showcase=mobile.locator('#home-portfolio');
  await showcase.getByRole('heading',{name:title,exact:true}).waitFor();
  assert.equal(await showcase.locator('nav').count(),0);
@@ -307,7 +307,9 @@ async function main(){
  await p.getByTestId('conversion-confirmed').waitFor();
  assert.equal(await p.getByTestId('conversion-confirmed').innerText(),'1');
  assert.equal(await p.getByTestId('conversion-rate').innerText(),'100%');
- await p.getByRole('row').filter({hasText:'Instagram'}).waitFor();
+ await p.getByRole('row').filter({hasText:'Instagram'}).filter({hasText:'Paid'}).waitFor();
+ await p.getByRole('row').filter({hasText:'Home'}).waitFor();
+ console.log('Browser: first-touch paid Instagram source and home entry verified in owner report.');
  console.log('Browser: optional first-party Instagram visit attributed to real pending then confirmed booking.');
  phase='SEO service pages and preview index protection';
  for(const [url,lang,title] of [
@@ -320,11 +322,32 @@ async function main(){
   assert.match(response.headers()['x-robots-tag']??'',/noindex/);
   await mobile.locator('article[lang="'+lang+'"]').getByRole('heading',{name:title,exact:true}).waitFor();
   assert.ok((await mobile.title()).includes(title));
+  assert.equal(await mobile.locator('html').getAttribute('lang'),lang);
   assert.equal(await mobile.locator('link[rel=canonical]').count(),0);
  }
  assert.equal((await pub.request.get(origin+'/services/unknown')).status(),404);
  assert.ok((await (await pub.request.get(origin+'/robots.txt')).text()).includes('Disallow: /'));
- console.log('Browser: service pages, localized metadata, unknown slug 404 and preview noindex passed.');
+ for(const route of ['/ar','/ar/sets','/ar/pricing','/ar/portfolio','/ar/sets/qa-set-a','/ar/policy']){
+  const response=await mobile.goto(origin+route);assert.equal(response.status(),200);
+  assert.equal(await mobile.locator('html').getAttribute('lang'),'ar');
+  assert.equal(await mobile.locator('html').getAttribute('dir'),'rtl');
+  assert.match(response.headers()['x-robots-tag']??'',/noindex/);
+  assert.equal(await mobile.locator('link[rel=canonical]').count(),0);
+ }
+ await mobile.goto(origin+'/ar/pricing?service=location');
+ await mobile.getByRole('button',{name:'EN',exact:true}).click();
+ await mobile.waitForURL('**/pricing?service=location');assert.equal(await mobile.locator('html').getAttribute('lang'),'en');
+ const declined=await browser.newContext({locale:'en-US'});
+ await declined.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const dpage=await declined.newPage();let analyticsCalls=0;
+ dpage.on('request',req=>{if(new URL(req.url()).pathname==='/api/conversions')analyticsCalls++});
+ await dpage.goto(origin+'/?utm_source=facebook&utm_medium=cpc');
+ await dpage.getByRole('button',{name:'Decline',exact:true}).click();
+ await dpage.goto(origin+'/portfolio');
+ assert.equal(await dpage.evaluate(()=>sessionStorage.getItem('vock.analytics.visit.v1')),null);
+ assert.equal(analyticsCalls,0);
+ await declined.close();
+ console.log('Browser: service and Arabic catalog language, language switch with query retained, preview noindex and analytics refusal passed.');
  phase='portfolio core category creation';
  await section.getByRole('button',{name:'Portfolio',exact:true}).click();
  const verticalVideo=path.join(process.env.RUNNER_TEMP,'vock-test-vertical.webm');

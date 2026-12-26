@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {localizedPublicPath} from "@/lib/public-language";
 import type { Prisma } from "@prisma/client";
 import type { Locale } from "@/lib/i18n";
 import { coverPath, projectVideo, mediaPath, type projectSelect } from "@/lib/portfolio";
@@ -63,17 +64,17 @@ export function WorkGrid({ projects, locale, layout="mixed", collection=false, p
         const previewUrl=hoverVideoUrl(project.assets.find(a=>a.kind==="video"),projectVideo(project));
         return <li key={project.id} className={`portfolio-work ${portrait ? "portfolio-work-portrait" : ""}`}>
           <HoverWorkThumb previewUrl={previewUrl} aspect={video?(portrait?"9 / 16":"16 / 9"):(portrait?"4 / 5":"4 / 3")} className={`vock-collection-thumb relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 ${aspect} ${collection?"portfolio-media-card":""}`}>
-            <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="group absolute inset-0">
+            <Link href={localizedPublicPath(`/portfolio/${project.slug}`,locale)} aria-label={text.title} className="group absolute inset-0">
               <ProjectCover project={project} className={`${!video?"!object-contain":""} motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]`} />
             </Link>
             {(!collection||!video)&& (video||photos>0)&&<div className={`pointer-events-none absolute rounded-full border border-white/15 bg-black/75 font-medium text-white ${collection?"start-2 top-2 px-2 py-0.5 text-[10px]":"start-3 top-3 px-3 py-1 text-xs"}`}>{video?(portrait?"9:16":"16:9"):(locale==="ar"?photos+" صور":photos+" photos")}</div>}
             <ProjectPlay project={project} locale={locale} compact={collection} />
-            {!video&&photos>0&&(collection?<PortfolioPhotoGallery photos={project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id))} title={text.title} ar={locale==="ar"} overlay compact/>:<Link href={`/portfolio/${project.slug}`} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>)}
+            {!video&&photos>0&&(collection?<PortfolioPhotoGallery photos={project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id))} title={text.title} ar={locale==="ar"} overlay compact/>:<Link href={localizedPublicPath(`/portfolio/${project.slug}`,locale)} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>)}
           </HoverWorkThumb>
           <div className={collection?"portfolio-compact-caption":"pt-4"}>
             {(!collection||text.service&&text.service!==text.category)&&<p className={`font-medium text-orange-400 ${collection?"truncate text-[11px]":"text-xs"}`}>{collection?text.service:text.category+(text.service&&text.service!==text.category?` · ${text.service}`:"")}</p>}
             <h3 className={`break-words font-semibold leading-tight ${collection?"text-sm":"mt-1 text-xl"}`}>
-              <Link className="hover:text-orange-400" href={`/portfolio/${project.slug}`}>{text.title}</Link>
+              <Link className="hover:text-orange-400" href={localizedPublicPath(`/portfolio/${project.slug}`,locale)}>{text.title}</Link>
             </h3>
             {project.client && <p className={collection?"mt-1 truncate text-xs text-neutral-400":"mt-1 break-words text-sm text-neutral-400"}>{project.client}</p>}
           </div>
@@ -107,7 +108,7 @@ export function PortfolioCollections({projects,locale,selected=false,homepage=fa
      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><h2 className="portfolio-display text-xl sm:text-2xl">{title}</h2><span className="text-xs text-neutral-500">{group.projects.length} {ar?"أعمال":"projects"}</span></div>
      {copy&&<p className="mt-1 text-xs text-neutral-400">{ar?copy.ar:copy.en}</p>}
     </div>
-    {!selected&&<Link href={`/portfolio?category=${encodeURIComponent(category.slug)}`} aria-label={(ar?"كل أعمال ":"View all ")+title} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-orange-300 hover:underline">{ar?"عرض الكل":"View all"}</Link>}
+    {!selected&&<Link href={localizedPublicPath(`/portfolio?category=${encodeURIComponent(category.slug)}`,locale)} aria-label={(ar?"كل أعمال ":"View all ")+title} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-orange-300 hover:underline">{ar?"عرض الكل":"View all"}</Link>}
    </header>
    {!!wide.length&&<WorkGrid projects={wide} locale={locale} layout="wide" collection photoGrid={photoGrid} preview={!selected&&!homepage}/>}
    {!!vertical.length&&<WorkGrid projects={vertical} locale={locale} layout="vertical" collection photoGrid={photoGrid} preview={!selected&&!homepage}/>}
@@ -127,7 +128,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
     <div className="vock-home-shell">
       <div className="vock-section-heading" data-vock-reveal>
         <div><h2 id="home-work-title">{strings.title}</h2><p>{ar?"بودكاست، ريلز وتصوير من VOCK.":"Podcast, reels and photography by VOCK."}</p></div>
-        <Link className="vock-inline-link" href="/portfolio">{ar?"كل الأعمال":"View all work"}</Link>
+        <Link className="vock-inline-link" href={localizedPublicPath("/portfolio",locale)}>{ar?"كل الأعمال":"View all work"}</Link>
       </div>
       <ContentRail ar={ar} label={ar?"مختارات من كل أعمالنا":"Selected work"} kind="wide">
         <ul className="vock-home-work-row">
@@ -142,12 +143,12 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
             const reel=project.id===showreel?.id;
             return <li key={project.id} className={(portrait?"vock-home-work-portrait":"vock-home-work-landscape")+(reel?" vock-work-showreel":"")}>
               <HoverWorkThumb previewUrl={previewUrl}>
-                <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="absolute inset-0 group">
+                <Link href={localizedPublicPath(`/portfolio/${project.slug}`,locale)} aria-label={text.title} className="absolute inset-0 group">
                   {project.coverVersion>0||project.assets.some(a=>a.kind==="image")?<ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />:<div className="vock-home-cover-fallback" aria-hidden="true"><strong>VOCK<span>©</span></strong><span>{text.category}</span></div>}
                 </Link>
                 {video&&<ProjectPlay project={project} locale={locale} compact />}
               </HoverWorkThumb>
-              <Link href={`/portfolio/${project.slug}`} className="vock-work-caption">
+              <Link href={localizedPublicPath(`/portfolio/${project.slug}`,locale)} className="vock-work-caption">
                 <p>{reel?strings.reel:text.category}</p>
                 <h3>{text.title}</h3>
               </Link>

@@ -2,6 +2,7 @@ import Brief from "@/components/Brief";
 import {getContactSettings} from "@/lib/settings";
 import {publicSessionCategories,selectedPublicService} from "@/lib/public-package-catalog";
 import Link from "next/link";
+import {localizedPublicPath} from "@/lib/public-language";
 import { prisma } from "@/lib/prisma";
 import { getDepositPolicy } from "@/lib/deposit-policy";
 import { parseCategory } from "@/lib/types";
@@ -36,7 +37,7 @@ export default async function PricingPage({searchParams}:{searchParams:Promise<{
     <section className="vock-home-shell py-12 sm:py-16">
       <h1 className="vock-page-title font-black text-neutral-50">{s.pricing_page_title}</h1>
       <p className="mt-3 max-w-xl text-base text-neutral-300">{s.pricing_page_sub}</p>
-      <a className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-orange-300 underline" href="#custom">{ar?"عايز باقة مخصصة؟ اطلب عرض سعر":"Need a custom package? Request a quote"}</a>
+      <a data-vock-event="quote" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-orange-300 underline" href="#custom">{ar?"عايز باقة مخصصة؟ اطلب عرض سعر":"Need a custom package? Request a quote"}</a>
 
       <div className="mt-8">
         <div id="prices" className="scroll-mt-24"><PricingBrowser initialCategoryKey={active} categories={publicSessionCategories(categories)} depositPolicy={await getDepositPolicy()} locale={locale} contactPackages={contactPackages} whatsappNumber={contact.whatsappNumber} /></div>
@@ -44,7 +45,7 @@ export default async function PricingPage({searchParams}:{searchParams:Promise<{
 
       <Brief key={typeof query.service==="string"?query.service:"default"} initialService={typeof query.service==="string"?query.service:undefined} ar={ar} number={contact.whatsappNumber}/>
       <div className="mt-10 text-center">
-        <Link href="/sets" className="btn-primary inline-flex">
+        <Link href={localizedPublicPath("/sets",locale)} className="btn-primary inline-flex">
           {s.pricing_cta}
         </Link>
       </div>

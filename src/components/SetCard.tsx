@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
 import Link from "next/link";
+import {localizedPublicPath} from "@/lib/public-language";
 import { localizeSet, type SetSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -10,7 +11,7 @@ export default function SetCard({ s, index, big, locale, choice }: { choice?:str
 
   return (
     <Link
-      href={choice?`/book/${s.slug}${choice}`:`/sets/${s.slug}`}
+      href={choice?`/book/${s.slug}${choice}`:localizedPublicPath(`/sets/${s.slug}`,locale)}
       className={
         "group relative block w-full overflow-hidden rounded-sm border border-neutral-800 bg-neutral-900 transition-colors hover:border-orange-500 " +
         "aspect-[16/10]"

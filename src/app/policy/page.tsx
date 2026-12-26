@@ -2,11 +2,12 @@ import { cancellationPolicy } from "@/lib/types";
 import { getSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
+import {publicMetadata} from "@/lib/seo";
 import {ConversionPreferences} from "@/components/ConversionTracker";
 
 export async function generateMetadata() {
   const locale = await getLocale();
-  return { title: t(locale).policy_title + " | VOCK" };
+  return publicMetadata("/policy",t(locale).policy_title,locale==="ar"?"تعرف على سياسة الخصوصية واستخدام البيانات والحجز والعربون والإلغاء في VOCK Studio.":"Read the VOCK Studio privacy, booking, deposit and cancellation policies.",locale);
 }
 
 export default async function PolicyPage() {
@@ -32,7 +33,7 @@ export default async function PolicyPage() {
         </div>
         <div>
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr?"قياس أداء الموقع (اختياري)":"Optional website analytics"}</h2>
-          <p>{isAr?"بموافقتك فقط نستخدم معرّف جلسة عشوائي ومصدر زيارة عام وأحداث فتح البورتفوليو والخدمات والحجز، واختيار الباقة وطلب تشغيل الفيديو والضغط على واتساب وحالة إرسال الإيصال. نربط الحجز الناجح بمعرّف الجلسة لقياس التأكيد، دون نسخ الاسم أو رقم الهاتف أو البريد أو عنوان الصفحة الكامل للتحليلات. لا نرسل البيانات لأدوات تتبع إعلانية خارجية. التقارير لآخر 90 يومًا مع تنظيف دوري محدود عند تسجيل الزيارات. يمكنك إيقاف القياس مستقبلًا من هنا.":"Only with your permission, we record a random session ID, a coarse traffic source and activity including service, portfolio and booking visits, package selections, video and WhatsApp clicks and receipt submission status. Successful bookings are linked to the session to measure confirmation, without copying names, phone numbers, emails or full URLs into analytics. No external advertising trackers. Reports cover the last 90 days with bounded cleanup during visit recording. You can stop future measurement here."}</p>
+          <p>{isAr?"بموافقتك فقط نستخدم معرّف جلسة عشوائي ومصدر زيارة وقناة وصول وفئة صفحة الدخول (تصنيفات عامة فقط) وأحداث فتح البورتفوليو والخدمات والحجز، واختيار الباقة وطلب تشغيل الفيديو والضغط على واتساب والاهتمام بعرض سعر وحالة إرسال الإيصال. نربط الحجز الناجح بمعرّف الجلسة لقياس التأكيد، دون نسخ الاسم أو رقم الهاتف أو البريد أو عنوان الصفحة الكامل أو معرّفات الإعلانات للتحليلات. لا نرسل البيانات لأدوات تتبع إعلانية خارجية. التقارير لآخر 90 يومًا مع تنظيف دوري محدود عند تسجيل الزيارات. يمكنك إيقاف القياس مستقبلًا من هنا.":"Only with your permission, we record a random session ID, coarse traffic source, channel and entry-page category, and activity including service, portfolio and booking visits, package selections, video and WhatsApp clicks, quotation interest and receipt submission status. Successful bookings are linked to the session to measure confirmation, without copying names, phone numbers, emails, advertising click IDs or full URLs into analytics. No external advertising trackers. Reports cover the last 90 days with bounded cleanup during visit recording. You can stop future measurement here."}</p>
           <ConversionPreferences locale={locale}/>
         </div>
         <div>

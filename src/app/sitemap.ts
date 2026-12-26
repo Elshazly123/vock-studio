@@ -1,7 +1,7 @@
 import type {MetadataRoute} from "next";
 import {prisma} from "@/lib/prisma";
-import {publicIndexing,OFFICIAL_ORIGIN} from "@/lib/seo";
-import {servicePages,servicePath} from "@/lib/seo-services";
+import {publicIndexing,canonicalPublicUrl,languageAlternates} from "@/lib/seo";
+import {servicePages} from "@/lib/seo-services";
 export const dynamic="force-dynamic";
 export default async function sitemap():Promise<MetadataRoute.Sitemap>{
  if(!publicIndexing())return [];
@@ -9,10 +9,8 @@ export default async function sitemap():Promise<MetadataRoute.Sitemap>{
   prisma.set.findMany({where:{isActive:true},select:{slug:true,updatedAt:true}}),
   prisma.portfolioProject.findMany({where:{publishedAt:{not:null}},select:{slug:true,updatedAt:true}})
  ]);
- return [
- ...["/","/sets","/portfolio","/pricing","/policy"].map(path=>({url:OFFICIAL_ORIGIN+path})),
- ...servicePages.flatMap(s=>(["ar","en"] as const).map(l=>({url:OFFICIAL_ORIGIN+servicePath(s.slug,l)}))),
- ...sets.map(s=>({url:OFFICIAL_ORIGIN+"/sets/"+encodeURIComponent(s.slug),lastModified:s.updatedAt})),
- ...projects.map(s=>({url:OFFICIAL_ORIGIN+"/portfolio/"+encodeURIComponent(s.slug),lastModified:s.updatedAt}))
- ];
+ const paths=[...["/","/sets","/portfolio","/pricing","/policy",...servicePages.map(s=>"/services/"+s.slug)].map(path=>({path,lastModified:undefined as Date|undefined})),
+ ...sets.map(s=>({path:"/sets/"+encodeURIComponent(s.slug),lastModified:s.updatedAt})),
+ ...projects.map(s=>({path:"/portfolio/"+encodeURIComponent(s.slug),lastModified:s.updatedAt}))];
+ return paths.flatMap(({path,lastModified})=>(["en","ar"] as const).map(locale=>({url:canonicalPublicUrl(path,locale),...(lastModified?{lastModified}:{}),alternates:{languages:languageAlternates(path)}})));
 }

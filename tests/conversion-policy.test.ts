@@ -17,3 +17,24 @@ test("conversion is based on distinct confirmed sessions; zero denominator safe"
  assert.equal(conversionRate(3,100),3);assert.equal(conversionRate(0,0),0);
  assert.equal(conversionId.test("12345678-1234-4234-8234-123456789abc"),true);
 });
+
+import {conversionChannel,conversionEntry} from "../src/lib/conversion-policy";
+test("fixed traffic channels distinguish tagged paid from organic and never keep arbitrary medium",()=>{
+ assert.equal(conversionChannel("instagram","paid_social",true),"paid");
+ assert.equal(conversionChannel("google","cpc",true),"paid");
+ assert.equal(conversionChannel("google",null,false),"organic");
+ assert.equal(conversionChannel("instagram","organic_social",true),"organic");
+ assert.equal(conversionChannel("instagram",null,false),"social");
+ assert.equal(conversionChannel("instagram",null,true),"unclassified");
+ assert.equal(conversionChannel("whatsapp","messaging",true),"messaging");
+ assert.equal(conversionChannel("google","someone@example.com",true),"unclassified");
+ assert.equal(conversionChannel("direct",null,false),"direct");
+});
+test("Arabic paths share coarse entry and event classification without identifying URLs",()=>{
+ assert.equal(conversionEntry("/ar"),"home");
+ assert.equal(conversionEntry("/ar/pricing"),"pricing");
+ assert.equal(conversionEntry("/ar/sets/qa-set-a"),"sets");
+ assert.equal(conversionEvent("/ar/portfolio/example"),"portfolio");
+ assert.equal(conversionEvent("/services/podcast-studio-cairo"),"service");
+ for(const path of ["/portfolio/upload","/portfolio/cover","/portfolio/media","/quote/secret","/book/confirm/secret","/admin","/ar/policy"]){assert.equal(conversionEvent(path),null);}
+});

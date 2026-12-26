@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {publicMetadata} from "@/lib/seo";
 import Link from "next/link";
+import {localizedPublicPath} from "@/lib/public-language";
 import { PortfolioCollections, portfolioCopy } from "@/components/PortfolioWorks";
 import {servicePages,servicePath} from "@/lib/seo-services";
 import {orderedCollections} from "@/lib/portfolio-display";
@@ -40,7 +41,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       <nav aria-label={locale==="ar"?"أقسام البورتفوليو":"Portfolio categories"} className="portfolio-category-nav portfolio-compact-tabs my-4 flex gap-2 border-b border-neutral-800 pb-3">
         {tabs.map(({ slug, label }) => {
           const active = slug === (current?.slug ?? "");
-          return <Link key={slug} href={slug ? `/portfolio?category=${encodeURIComponent(slug)}` : "/portfolio"}
+          return <Link key={slug} href={localizedPublicPath(slug ? `/portfolio?category=${encodeURIComponent(slug)}` : "/portfolio",locale)}
             aria-current={active ? "page" : undefined} className={`portfolio-filter ${active ? "portfolio-filter-active" : ""}`}>{label}</Link>;
         })}
       </nav>
@@ -48,7 +49,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       {projects.length ? <PortfolioCollections projects={projects} locale={locale} selected={Boolean(current)} />
         : <div className="portfolio-empty"><p>{strings.empty}</p></div>}
       <div className="mt-8 flex flex-wrap gap-3 border-y border-neutral-800 py-5 sm:mt-10">
-        <Link className="btn-primary" href="/sets">{strings.booking}</Link>
+        <Link className="btn-primary" href={localizedPublicPath("/sets",locale)}>{strings.booking}</Link>
         {hasStudioWhatsApp(settings.whatsappNumber)&&<a className="btn-secondary" href={toWhatsappLink(settings.whatsappNumber)} rel="noreferrer" target="_blank">{strings.contact}</a>}
       </div>
       <nav aria-label={locale==="ar"?"خدمات التصوير":"Studio services"} className="flex flex-wrap gap-x-5 gap-y-2 py-6 text-sm text-neutral-400">
