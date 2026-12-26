@@ -37,4 +37,4 @@ export function parseAssistantInput(value:unknown,mode:"customer"|"manager"){
 }
 export function monthlyBucket(now:Date){return now.getUTCFullYear()*12+now.getUTCMonth()}
 export function monthlyExpiry(now:Date){return new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1))}
-export function gatewayEnabled(env:Record<string,string|undefined>){return env.VOCK_AI_MODEL_ENABLED==="1"&&!!(env.AI_GATEWAY_API_KEY||env.VERCEL_OIDC_TOKEN||env.VERCEL==="1")}
+export function gatewayEnabled(env:Record<string,string|undefined>){return env.VOCK_AI_MODEL_ENABLED==="1"&&!!(env.VERCEL_OIDC_TOKEN||env.VERCEL==="1")}
