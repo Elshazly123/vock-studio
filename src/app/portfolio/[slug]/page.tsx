@@ -1,5 +1,5 @@
 import {getContactSettings} from "@/lib/settings";
-import {toWhatsappLink} from "@/lib/types";
+import {toWhatsappLink,hasStudioWhatsApp} from "@/lib/types";
 import {publicMetadata,publicIndexing,OFFICIAL_ORIGIN,jsonLd} from "@/lib/seo";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -73,7 +73,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           {project.client && <p className="break-words text-neutral-300">{project.client}</p>}
           {text.description && <p className="whitespace-pre-line break-words leading-relaxed text-neutral-300">{text.description}</p>}
           {location&&<Link className="btn-primary" href={"/sets/"+location.slug}>{ar?"احجز نفس اللوكيشن":"Book this set"} · {ar?location.name:location.nameEn||location.name}</Link>}
-          <a className={location?"btn-secondary":"btn-primary"} target="_blank" rel="noopener noreferrer" href={toWhatsappLink(contact.whatsappNumber,(ar?"حابب أصوّر حاجة زي ":"I'd like a shoot similar to ")+text.title+" · "+OFFICIAL_ORIGIN+"/portfolio/"+project.slug)}>{ar?"اطلب شغل مشابه":"Plan a similar shoot"}</a>
+          {hasStudioWhatsApp(contact.whatsappNumber)&&<a className={location?"btn-secondary":"btn-primary"} target="_blank" rel="noopener noreferrer" href={toWhatsappLink(contact.whatsappNumber,(ar?"حابب أصوّر حاجة زي ":"I'd like a shoot similar to ")+text.title+" · "+OFFICIAL_ORIGIN+"/portfolio/"+project.slug)}>{ar?"اطلب شغل مشابه":"Plan a similar shoot"}</a>}
           {!preview&&<div className="flex flex-wrap gap-3 pt-2"><Link className="btn-secondary" href={"/pricing?service="+encodeURIComponent(project.category.slug)+(["photography","commercial"].includes(project.category.slug)?"#custom":"#prices")}>{ar?"شاهد الباقات والأسعار":"Browse packages & pricing"}</Link><ShareProject ar={ar} url={(siteOrigin()??OFFICIAL_ORIGIN)+"/portfolio/"+project.slug}/></div>}
         </div>
       </div>

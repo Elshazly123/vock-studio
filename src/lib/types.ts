@@ -168,3 +168,9 @@ export function cancellationPolicy(locale: Locale, hours=24): string {
 }
 
 export function isHoursPackage(categoryKey:string,hours:number){return categoryKey==="location"&&hours>=20;}
+
+// Do not expose a generic WhatsApp composer when the studio contact is blank or invalid.
+export function hasStudioWhatsApp(number:string) {
+ const digits=number.replace(/\D/g,"");
+ return digits.length>=8&&digits.length<=15;
+}

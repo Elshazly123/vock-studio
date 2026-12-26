@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { sessionTiers,sessionDuration } from "@/lib/public-package-catalog";
 import { formatEGP, depositFor, localizeCategory, type PricingCategoryData, type PricingTierData, type DepositPolicyData } from "@/lib/types";
-import {toWhatsappLink} from "@/lib/types";
+import {toWhatsappLink,hasStudioWhatsApp} from "@/lib/types";
 import type {ContactPackage} from "@/lib/contact-package-catalog";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -144,7 +144,7 @@ export default function PackagePicker({
           );
         })}
       </div>
-      {whatsappNumber&&contact.length>0&&<section className="mt-8 border-t border-neutral-800 pt-6 space-y-5" aria-label={ar?"باقات بالتواصل مع الاستوديو":"Packages through the studio"}>
+      {contact.length>0&&<section className="mt-8 border-t border-neutral-800 pt-6 space-y-5" aria-label={ar?"باقات بالتواصل مع الاستوديو":"Packages through the studio"}>
         {(["hours","reels"] as const).map(unit=>{
           const list=contact.filter(p=>p.unit===unit);if(!list.length)return null;
           return <div key={unit}><div className="mb-3 flex flex-wrap items-end justify-between gap-2"><h2 className="text-xl font-bold text-neutral-50">{unit==="reels"?(ar?"باقات تصوير الريلز بالعدد":"Reels per session"):(ar?"باقات الساعات":"Hours packages")}</h2><p className="text-xs text-neutral-400">{ar?"الحجز والدفع بالتواصل مع فريق الاستوديو":"Book and pay through our studio team"}</p></div>
@@ -157,12 +157,12 @@ export default function PackagePicker({
               {unit==="reels"&&p.name&&<p className="text-sm text-neutral-400">{p.name}</p>}
               <p className="mt-3 vock-price-amount font-black text-orange-500">{formatEGP(p.price,locale)}</p>
               <p className="mt-2 text-xs text-neutral-400">{unit==="reels"?(ar?"تصوير في جلسة واحدة":"One shooting session")+(p.sessionHours?" · "+sessionDuration(p.sessionHours,locale):""):(p.validityDays?(ar?"الصلاحية: ":"Validity: ")+p.validityDays+(ar?" يوم":" days"):(ar?"الصلاحية حسب الاتفاق":"Validity by agreement"))}</p>
-              <a className="mt-4 flex min-h-11 items-center justify-center rounded-sm border border-orange-500/60 px-2 py-2 text-sm font-semibold text-orange-400 hover:bg-orange-600 hover:text-white" href={toWhatsappLink(whatsappNumber,message)} target="_blank" rel="noopener noreferrer">{ar?"تواصل للحجز والدفع":"Contact to book & pay"}</a>
+              {hasStudioWhatsApp(whatsappNumber)?<a className="mt-4 flex min-h-11 items-center justify-center rounded-sm border border-orange-500/60 px-2 py-2 text-sm font-semibold text-orange-400 hover:bg-orange-600 hover:text-white" href={toWhatsappLink(whatsappNumber,message)} target="_blank" rel="noopener noreferrer">{ar?"تواصل للحجز والدفع":"Contact to book & pay"}</a>:<p className="mt-4 text-sm text-neutral-400">{ar?"التواصل للحجز غير متاح دلوقتي.":"Booking contact temporarily unavailable."}</p>}
             </article>;
           })}</div></div>;
         })}
       </section>}
-      {!whatsappNumber&&!tiers.length&&<Link className="btn-secondary mt-3 inline-flex" href={"/pricing?service="+encodeURIComponent(category.key)+"#custom"}>{ar?"اطلب عرض سعر من الاستوديو":"Request a studio quote"}</Link>}
+      {!contact.length&&!tiers.length&&<Link className="btn-secondary mt-3 inline-flex" href={"/pricing?service="+encodeURIComponent(category.key)+"#custom"}>{ar?"اطلب عرض سعر من الاستوديو":"Request a studio quote"}</Link>}
     </div>
   );
 }

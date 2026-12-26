@@ -210,8 +210,10 @@ async function main(){
  phase='catalog pricing credit and brief';
  await mobile.goto(origin+'/pricing?service=location');
  await mobile.getByRole('heading',{name:'Hours packages',exact:true}).waitFor();
+ assert.equal(await mobile.getByRole('link',{name:'Contact to book & pay',exact:true}).count(),0);
  assert.equal(await mobile.getByText('Prepaid hours — use across sessions',{exact:true}).count(),0);
  assert.equal(await mobile.locator('#custom select').inputValue(),'location');
+ assert.equal(await mobile.getByRole('link',{name:'Review on WhatsApp',exact:true}).count(),0);
  phase='catalog service credit consistency';
  await mobile.goto(origin+'/en/services/studio-rental-cairo');
  await mobile.getByRole('heading',{name:'Hours packages',exact:true}).waitFor();
