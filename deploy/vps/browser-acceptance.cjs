@@ -318,6 +318,7 @@ async function main(){
   ['/services/reels-studio-cairo','ar','استوديو تصوير ريلز ومحتوى سوشيال ميديا في القاهرة'],
   ['/en/services/photography-studio-cairo','en','Photography studio in Nasr City, Cairo']
  ]){
+  phase='localized service '+lang+' '+url.split('/').at(-1);
   const response=await mobile.goto(origin+url);assert.equal(response.status(),200);
   assert.match(response.headers()['x-robots-tag']??'',/noindex/);
   await mobile.locator('article[lang="'+lang+'"]').getByRole('heading',{name:title,exact:true}).waitFor();
@@ -328,15 +329,19 @@ async function main(){
  assert.equal((await pub.request.get(origin+'/services/unknown')).status(),404);
  assert.ok((await (await pub.request.get(origin+'/robots.txt')).text()).includes('Disallow: /'));
  for(const route of ['/ar','/ar/sets','/ar/pricing','/ar/portfolio','/ar/sets/qa-set-a','/ar/policy']){
+  phase='Arabic catalog '+route;
   const response=await mobile.goto(origin+route);assert.equal(response.status(),200);
   assert.equal(await mobile.locator('html').getAttribute('lang'),'ar');
   assert.equal(await mobile.locator('html').getAttribute('dir'),'rtl');
   assert.match(response.headers()['x-robots-tag']??'',/noindex/);
   assert.equal(await mobile.locator('link[rel=canonical]').count(),0);
  }
+ phase='switch Arabic pricing to exact English URL';
  await mobile.goto(origin+'/ar/pricing?service=location');
  await mobile.getByRole('button',{name:'EN',exact:true}).click();
- await mobile.waitForURL('**/pricing?service=location');assert.equal(await mobile.locator('html').getAttribute('lang'),'en');
+ await mobile.waitForURL(origin+'/pricing?service=location');
+ await mobile.waitForFunction(()=>document.documentElement.lang==='en');
+ phase='analytics refusal in a clean browser';
  const declined=await browser.newContext({locale:'en-US'});
  await declined.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  const dpage=await declined.newPage();let analyticsCalls=0;
