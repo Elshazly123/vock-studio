@@ -356,14 +356,14 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 .vock-pricing-card>button:disabled{opacity:.55;cursor:not-allowed;}
 #portfolio-page.portfolio-compact-page{max-width:76rem}
 #portfolio-page .portfolio-masthead{padding-block:2.5rem 1.5rem;background:radial-gradient(ellipse at 80% 0%,rgba(249,115,22,.13),transparent 58%);}
-#portfolio-page .portfolio-compact-grid.portfolio-grid-wide{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-#portfolio-page .portfolio-compact-grid.portfolio-grid-vertical{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row):not(.portfolio-photo-grid){grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row):not(.portfolio-photo-grid){grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 #portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-#portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(:has(> :nth-child(2))){grid-template-columns:minmax(0,720px)}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row):not(.portfolio-photo-grid):not(:has(> :nth-child(2))){grid-template-columns:minmax(0,720px)}
 #portfolio-page .portfolio-compact-caption h3{font-size:16px}
 @media(max-width:767px){
- #portfolio-page .portfolio-compact-grid.portfolio-grid-vertical,#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- #portfolio-page .portfolio-compact-grid.portfolio-grid-wide{grid-template-columns:1fr;gap:12px}
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row):not(.portfolio-photo-grid),#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row):not(.portfolio-photo-grid){grid-template-columns:1fr;gap:12px}
  .vock-set-info{padding:18px}
  .vock-rental-panel{padding:14px}
  .vock-pricing-card{padding:12px}
@@ -483,15 +483,15 @@ body:has(.analytics-prompt) .analytics-prompt{bottom:calc(12px + env(safe-area-i
 .vock-home-work-row>li,.vock-home-work-row>.vock-home-work-portrait{width:auto}
 .vock-work-thumb{height:auto;aspect-ratio:4/3}
 .vock-home-work-portrait .vock-work-thumb img{object-position:50% 32%}
-#portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row){grid-template-columns:repeat(auto-fill,minmax(0,190px));gap:16px}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row):not(.portfolio-photo-grid){grid-template-columns:repeat(auto-fill,minmax(0,190px));gap:16px}
 #portfolio-page .vock-rail-vertical .vock-card-row{grid-template-columns:none;grid-auto-columns:min(190px,calc((100% - 48px)/5));gap:12px}
-#portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row){grid-template-columns:repeat(auto-fill,minmax(0,400px))}
+#portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row):not(.portfolio-photo-grid){grid-template-columns:repeat(auto-fill,minmax(0,400px))}
 #portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(auto-fill,minmax(0,240px))}
 @media(max-width:1023px){.vock-home-work-row{grid-auto-columns:max(155px,calc((100% - 42px)/4))}}
 @media(max-width:767px){
  .vock-home-work-row{grid-auto-columns:max(145px,calc((100% - 24px)/3));gap:12px}
- #portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row),#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- #portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row){grid-template-columns:1fr}
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-vertical:not(.vock-card-row):not(.portfolio-photo-grid),#portfolio-page .portfolio-compact-grid.portfolio-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #portfolio-page .portfolio-compact-grid.portfolio-grid-wide:not(.vock-card-row):not(.portfolio-photo-grid){grid-template-columns:1fr}
  #portfolio-page .vock-rail-vertical .vock-card-row{grid-auto-columns:min(42vw,170px)}
 }
 @media(max-width:479px){.vock-home-work-row{grid-auto-columns:max(145px,calc((100% - 12px)/2.15))}}
