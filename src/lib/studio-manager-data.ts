@@ -1,0 +1,102 @@
+import {prisma} from "./prisma";
+import {formatInTimeZone,fromZonedTime} from "date-fns-tz";
+import type {Language,ManagerTopic} from "./ai-assistant-policy";
+import type {Control} from "./ai-foundation-policy";
+import {makeManagerReport,reportScopes,loadScopedManagerData,type ManagerData,type ManagerModule} from "./studio-manager-policy";
+const zone="Africa/Cairo",dayMs=86400000;
+export function managerPeriods(now:Date){
+ const day=formatInTimeZone(now,zone,"yyyy-MM-dd");
+ const today=new Date(day+"T00:00:00.000Z");
+ const month=new Date(day.slice(0,7)+"-01T00:00:00.000Z");
+ const monthEnd=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,1));
+ return {day,today,month,monthEnd,cashStart:fromZonedTime(day.slice(0,7)+"-01T00:00:00",zone),nextSeven:new Date(today.getTime()+7*dayMs),recentWeek:new Date(today.getTime()-7*dayMs),priorWeek:new Date(today.getTime()-14*dayMs),last30:new Date(now.getTime()-30*dayMs),last60:new Date(now.getTime()-60*dayMs),last24:new Date(now.getTime()-dayMs),quoteExpiry:new Date(now.getTime()+3*dayMs),now};
+}
+type Periods=ReturnType<typeof managerPeriods>;
+async function bookings(p:Periods):Promise<ManagerData["bookings"]>{
+ const [r]=await prisma.$queryRaw<ManagerData["bookings"][]>`
+ SELECT count(*) FILTER(WHERE status='confirmed' AND date=${p.today})::int "todayCount",
+ count(*) FILTER(WHERE status='confirmed' AND date>=${p.today} AND date<${p.nextSeven})::int "nextSevenCount",
+ coalesce(sum("tierHours") FILTER(WHERE status='confirmed' AND date>=${p.today} AND date<${p.nextSeven}),0)::int "nextSevenHours",
+ count(*) FILTER(WHERE status='confirmed' AND date>=${p.priorWeek} AND date<${p.recentWeek})::int "previousWeek",
+ count(*) FILTER(WHERE status='confirmed' AND date>=${p.recentWeek} AND date<${p.today})::int "recentWeek",
+ count(*) FILTER(WHERE status='pending_verification' AND date>=${p.today})::int "pendingReview",
+ count(*) FILTER(WHERE status='pending_deposit' AND date>=${p.today})::int "pendingDeposit",
+ count(*) FILTER(WHERE status IN ('pending_verification','pending_deposit') AND date<${p.today})::int "stalePending"
+ FROM public."Booking" WHERE "archivedAt" IS NULL AND ((status='confirmed' AND date>=${p.priorWeek} AND date<${p.nextSeven}) OR status IN ('pending_verification','pending_deposit'))`;
+ return r;
+}
+async function finance(p:Periods):Promise<ManagerData["finance"]>{
+ // Booking value, actual movements and historical balances are separate measures.
+ // A redemption is already paid through its hours wallet: never flag it for duplicate collection.
+ const [r]=await prisma.$queryRaw<ManagerData["finance"][]>`
+ WITH month_sessions AS (
+   SELECT count(*)::int "monthSessions",coalesce(sum(price),0)::float8 "monthValue"
+   FROM public."Booking" WHERE status='confirmed' AND "archivedAt" IS NULL AND date>=${p.month} AND date<${p.monthEnd}
+ ), past_balances AS (
+   SELECT greatest(0,round(b.price*100)-coalesce(pay.net,0)) due
+   FROM public."Booking" b
+   LEFT JOIN LATERAL (SELECT sum(CASE kind WHEN 'payment' THEN "amountCents" WHEN 'refund' THEN -"amountCents" ELSE 0 END) net FROM public."BookingPayment" WHERE "bookingId"=b.id) pay ON true
+   WHERE b.status='confirmed' AND b."archivedAt" IS NULL AND b.date<${p.today}
+   AND NOT EXISTS (SELECT 1 FROM public."HoursEntry" h WHERE h."bookingId"=b.id AND h.kind='redeem')
+ ), due AS (
+   SELECT count(*) FILTER(WHERE due>0)::int "pastDueCount",coalesce(sum(due),0)::float8/100 "pastDueAmount" FROM past_balances
+ ), booking_cash AS (
+   SELECT coalesce(sum("amountCents") FILTER(WHERE kind='payment'),0)::float8/100 "bookingReceived",
+          coalesce(sum("amountCents") FILTER(WHERE kind='refund'),0)::float8/100 "bookingRefunded"
+   FROM public."BookingPayment" WHERE "createdAt">=${p.cashStart} AND "createdAt"<=${p.now}
+ ), wallet_cash AS (
+   SELECT coalesce(sum("amountCents") FILTER(WHERE kind='payment'),0)::float8/100 "walletReceived",
+          coalesce(sum("amountCents") FILTER(WHERE kind='refund'),0)::float8/100 "walletRefunded"
+   FROM public."WalletPayment" WHERE "createdAt">=${p.cashStart} AND "createdAt"<=${p.now}
+ ) SELECT * FROM month_sessions CROSS JOIN due CROSS JOIN booking_cash CROSS JOIN wallet_cash`;
+ return r;
+}
+async function quotations(p:Periods):Promise<ManagerData["quotations"]>{
+ const [r]=await prisma.$queryRaw<ManagerData["quotations"][]>`
+ SELECT count(*) FILTER(WHERE status IN ('sent','viewed') AND "expiresAt">=${p.now})::int "validOpen",
+ count(*) FILTER(WHERE status IN ('sent','viewed') AND "expiresAt">=${p.now} AND "expiresAt"<${p.quoteExpiry})::int "expiring",
+ count(*) FILTER(WHERE status IN ('sent','viewed') AND "expiresAt"<${p.now})::int "expiredOpen",
+ count(*) FILTER(WHERE status='accepted' AND "acceptedAt">=${p.cashStart} AND "acceptedAt"<=${p.now})::int "acceptedThisMonth"
+ FROM public."Quotation" WHERE "archivedAt" IS NULL`;
+ return r;
+}
+async function editing(p:Periods):Promise<ManagerData["editing"]>{
+ const [r]=await prisma.$queryRaw<ManagerData["editing"][]>`
+ WITH leads AS (
+ SELECT count(*) FILTER(WHERE follow=${p.day})::int "leadToday",
+ count(*) FILTER(WHERE follow<${p.day})::int "leadLate",
+ count(*) FILTER(WHERE follow<=${p.day} AND trim(owner)='')::int "leadUnassigned"
+ FROM public."StudioLead" WHERE follow ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND follow<=${p.day}
+ ), edits AS (
+ SELECT count(*) FILTER(WHERE e.due=${p.day})::int "editToday",
+ count(*) FILTER(WHERE e.due ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND e.due<${p.day})::int "editLate",
+ count(*) FILTER(WHERE trim(e.editor)='')::int "editUnassigned"
+ FROM public."StudioEdit" e JOIN public."Booking" b ON b.id=e.booking WHERE b.status='confirmed' AND b."archivedAt" IS NULL AND e.stage<>'delivered'
+ ) SELECT * FROM leads CROSS JOIN edits`;
+ return r;
+}
+async function marketing(p:Periods):Promise<ManagerData["marketing"]>{
+ const [r]=await prisma.$queryRaw<ManagerData["marketing"][]>`
+ WITH cohort AS (
+ SELECT v."createdAt",v."openedBooking",EXISTS(SELECT 1 FROM public."ConversionBooking" c JOIN public."Booking" b ON b.id=c."bookingId" WHERE c."visitId"=v.id AND b.status='confirmed' AND b."archivedAt" IS NULL) converted
+ FROM public."ConversionVisit" v WHERE v."createdAt">=${p.last60} AND v."createdAt"<=${p.now}
+ )
+ SELECT count(*) FILTER(WHERE "createdAt">=${p.last30})::int visits,
+ count(*) FILTER(WHERE "createdAt">=${p.last30} AND "openedBooking")::int opened,
+ count(*) FILTER(WHERE "createdAt">=${p.last30} AND converted)::int converted,
+ count(*) FILTER(WHERE "createdAt"<${p.last30})::int "priorVisits",
+ count(*) FILTER(WHERE "createdAt"<${p.last30} AND converted)::int "priorConverted"
+ FROM cohort`;
+ return r;
+}
+async function health(p:Periods):Promise<ManagerData["health"]>{
+ const [r]=await prisma.$queryRaw<ManagerData["health"][]>`
+ SELECT coalesce(sum(hits),0)::int hits,count(DISTINCT operation)::int operations
+ FROM public."StudioIncident" WHERE "lastSeen">=${p.last24} AND "lastSeen"<=${p.now}`;
+ return r;
+}
+const queries:{[K in ManagerModule]:(p:Periods)=>Promise<ManagerData[K]>}={bookings,finance,quotations,editing,marketing,health};
+export async function buildStudioManagerReport(control:Control,topic:ManagerTopic,l:Language,now=new Date()){
+ const scopes=reportScopes(control,topic),p=managerPeriods(now);
+ return makeManagerReport(topic,l,scopes,await loadScopedManagerData(scopes,p,queries),now,p.day);
+}

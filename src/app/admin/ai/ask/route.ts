@@ -1,11 +1,10 @@
 import {getCurrentUser} from "@/lib/session";
-import {managerSnapshot,managerAnswer} from "@/lib/ai-assistant-data";
-import {getModelAdvice} from "@/lib/ai-assistant-gateway";
+import {buildStudioManagerReport} from "@/lib/studio-manager-data";
 import {assistantJson,readAssistantInput} from "@/lib/ai-assistant-http";
 import {managerAllowed,parseAssistantInput,type ManagerTopic} from "@/lib/ai-assistant-policy";
 import {takePublicLimit} from "@/lib/public-limits";
 import {getAiControl,recordAiUsage} from "@/lib/ai-foundation-store";
-import {allowedTopic,permittedModelCalls} from "@/lib/ai-foundation-policy";
+import {allowedTopic} from "@/lib/ai-foundation-policy";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export async function POST(request:Request){
@@ -16,10 +15,12 @@ export async function POST(request:Request){
   if(!await takePublicLimit("assistant-owner",user.id,15))return assistantJson({error:"rate_limit"},429);
   const topic=input.topic as ManagerTopic,control=await getAiControl();
   if(!allowedTopic(control,"owner",topic)){await recordAiUsage("owner",topic,"disabled");return assistantJson({error:"disabled"},403)}
-  const snapshot=await managerSnapshot();
-  const answer=managerAnswer(topic,input.locale,snapshot);
-  const advice=await getModelAdvice({audience:"owner",topic,locale:input.locale,facts:snapshot},request.headers.get("x-vercel-oidc-token"),permittedModelCalls(control,process.env));
-  await recordAiUsage("owner",topic,advice.mode);
-  return assistantJson({...answer,...advice});
+  // Phase 12.2 is deterministic and local: no paid model, external transport or business writes.
+  const report=await buildStudioManagerReport(control,topic,input.locale);
+  // If permissions were edited while the report ran, never send a stale privileged report.
+  const latest=await getAiControl();
+  if(latest.version!==control.version||!allowedTopic(latest,"owner",topic))return assistantJson({error:"permissions_changed"},409);
+  await recordAiUsage("owner",topic,report.unavailable.length&&report.sections.length===0?"unavailable":"local");
+  return assistantJson(report);
  }catch{return assistantJson({error:"unavailable"},503)}
 }
