@@ -5,6 +5,7 @@ import { HomepageWork } from "@/components/PortfolioWorks";
 import {publicMetadata} from "@/lib/seo";
 import { getHomepagePortfolio } from "@/lib/portfolio";
 import { publicCatalogUrl } from "@/lib/catalog-blob-policy";
+import { isLegacyHeroMediaPath } from "@/lib/legacy-hero-media";
 import Link from "next/link";
 import Image from "next/image";
 import { getPublicCatalog } from "@/lib/public-catalog";
@@ -49,7 +50,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<{sea
   const ar=locale==="ar";
   const config={...(savedMotion??DEFAULT_HERO_MOTION),mode:"depth" as const};
   const labPhotos=selectHeroMedia(config,heroLabCatalogPhotos(sets),settings.heroImages.length?settings.heroImages:frames);
-  const heroFrames=(items:string[])=>items.map(src=>({src,unoptimized:publicCatalogUrl(src)||src.startsWith("data:")}));
+  const heroFrames=(items:string[])=>items.map(src=>({src,unoptimized:publicCatalogUrl(src)||isLegacyHeroMediaPath(src)||src.startsWith("data:")}));
   const s = t(locale);
   const studioPhoto=sets.find(set=>set.slug==="classic-library")?.images[1]??sets.find(set=>set.images.length>1)?.images[1]??sets.find(set=>set.images.length)?.images[0];
   const serviceDetails=ar?["حلقات وحوارات","محتوى سوشيال ميديا","بورتريه ومحتوى براند","سيتات جاهزة بالساعة"]:["Episodes & interviews","Short-form social content","Portraits & brand imagery","Ready-to-shoot sets by the hour"];
@@ -60,7 +61,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<{sea
     <>
       {labPhotos.length>=2?<HeroMotionLab campaign={seasonal} seasonPreviewMotion={seasonPreviewMotion} config={config} allowPreviewMotion={process.env.VERCEL_ENV==="preview"} frames={heroFrames(labPhotos)} ar={ar} title1={s.hero_title_1} title2={s.hero_title_2} eyebrow={s.hero_eyebrow} description={s.hero_sub} cta={s.hero_cta}/>:<section className="vock-hero vock-cinematic-hero" {...seasonHeroAttributes(seasonal,seasonPreviewMotion)} style={seasonal?{"--season-accent":seasonal.accent} as CSSProperties:undefined} aria-labelledby="hero-title">
         {seasonal&&<NewYearAtmosphere campaign={seasonal} previewMotion={seasonPreviewMotion}/>} 
-        <CinematicHeroMedia frames={frames.map(src=>({src,unoptimized:publicCatalogUrl(src)||src.startsWith("data:")}))} videoSrc={heroVideo} ar={ar} staticOnly/>
+        <CinematicHeroMedia frames={frames.map(src=>({src,unoptimized:publicCatalogUrl(src)||isLegacyHeroMediaPath(src)||src.startsWith("data:")}))} videoSrc={heroVideo} ar={ar} staticOnly/>
         <div className="vock-intro vock-cinematic-intro">
           <NewYearEyebrow ar={ar} eyebrow={s.hero_eyebrow} campaign={seasonal}/>
           <h1 id="hero-title">{s.hero_title_1} <span>{s.hero_title_2}</span></h1>

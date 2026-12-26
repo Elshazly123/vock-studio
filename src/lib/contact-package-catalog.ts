@@ -6,8 +6,8 @@ export type ContactPackage={
 };
 export async function readContactPackages(db:Pick<Prisma.TransactionClient,"internalHoursOffer"|"reelCountOffer"|"pricingTier">):Promise<ContactPackage[]>{
  const [hourOffers,reelOffers,legacy]=await Promise.all([
-  db.internalHoursOffer.findMany({where:{active:true,serviceKey:{in:["location","reels","podcast"]}},select:{id:true,serviceKey:true,name:true,hours:true,price:true,validityDays:true},orderBy:[{hours:"asc"},{id:"asc"}]}),
-  db.reelCountOffer.findMany({where:{active:true},select:{id:true,name:true,reelCount:true,price:true,sessionHours:true},orderBy:[{reelCount:"asc"},{id:"asc"}]}),
+  db.internalHoursOffer.findMany({where:{active:true,archivedAt:null,serviceKey:{in:["location","reels","podcast"]}},select:{id:true,serviceKey:true,name:true,hours:true,price:true,validityDays:true},orderBy:[{hours:"asc"},{id:"asc"}]}),
+  db.reelCountOffer.findMany({where:{active:true,archivedAt:null},select:{id:true,name:true,reelCount:true,price:true,sessionHours:true},orderBy:[{reelCount:"asc"},{id:"asc"}]}),
   db.pricingTier.findMany({where:{category:{key:"location",isActive:true},hours:{gte:20}},select:{id:true,hours:true,price:true},orderBy:{hours:"asc"}})
  ]);
  return [

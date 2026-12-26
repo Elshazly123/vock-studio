@@ -29,17 +29,18 @@ export const portfolioCopy = {
 
 export function projectText(project: Project, locale: Locale) {
   return {
-    title: locale === "ar" ? project.titleAr : project.titleEn,
-    description: locale === "ar" ? project.descriptionAr : project.descriptionEn,
-    service: locale === "ar" ? project.serviceAr : project.serviceEn,
-    category: locale === "ar" ? project.category.nameAr : project.category.nameEn,
+    title: (locale === "ar" ? project.titleAr : project.titleEn) || (locale === "ar" ? project.titleEn : project.titleAr),
+    description: (locale === "ar" ? project.descriptionAr : project.descriptionEn) || (locale === "ar" ? project.descriptionEn : project.descriptionAr),
+    service: (locale === "ar" ? project.serviceAr : project.serviceEn) || (locale === "ar" ? project.serviceEn : project.serviceAr),
+    category: (locale === "ar" ? project.category.nameAr : project.category.nameEn) || (locale === "ar" ? project.category.nameEn : project.category.nameAr),
   };
 }
 
 export function ProjectCover({ project, className = "" }: { project: Project; className?: string }) {
-  return project.coverVersion > 0
-    ? <PortfolioViewImage src={coverPath(project)} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} />
-    : <div className="h-full w-full bg-neutral-900" aria-hidden="true" />;
+  const photo=project.assets.find(a=>a.kind==="image");
+  const source=project.coverVersion>0?coverPath(project):photo?mediaPath(photo.id):null;
+  const placeholder=<div className="vock-home-cover-fallback h-full w-full" aria-hidden="true"><strong>VOCK<span>©</span></strong></div>;
+  return source?<PortfolioViewImage key={source} src={source} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} fallback={placeholder}/>:placeholder;
 }
 
 export function ProjectPlay({ project, locale, overlay = true, compact=false }: { project: Project; locale: Locale; overlay?: boolean; compact?:boolean }) {
@@ -65,9 +66,9 @@ export function WorkGrid({ projects, locale, layout="mixed", collection=false, p
             <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="group absolute inset-0">
               <ProjectCover project={project} className={`${!video?"!object-contain":""} motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]`} />
             </Link>
-            {(!collection||!video)&&<div className={`pointer-events-none absolute rounded-full border border-white/15 bg-black/75 font-medium text-white ${collection?"start-2 top-2 px-2 py-0.5 text-[10px]":"start-3 top-3 px-3 py-1 text-xs"}`}>{video?(portrait?"9:16":"16:9"):(locale==="ar"?photos+" صور":photos+" photos")}</div>}
+            {(!collection||!video)&& (video||photos>0)&&<div className={`pointer-events-none absolute rounded-full border border-white/15 bg-black/75 font-medium text-white ${collection?"start-2 top-2 px-2 py-0.5 text-[10px]":"start-3 top-3 px-3 py-1 text-xs"}`}>{video?(portrait?"9:16":"16:9"):(locale==="ar"?photos+" صور":photos+" photos")}</div>}
             <ProjectPlay project={project} locale={locale} compact={collection} />
-            {!video&&(collection&&photos>0?<PortfolioPhotoGallery photos={project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id))} title={text.title} ar={locale==="ar"} overlay compact/>:<Link href={`/portfolio/${project.slug}`} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>)}
+            {!video&&photos>0&&(collection?<PortfolioPhotoGallery photos={project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id))} title={text.title} ar={locale==="ar"} overlay compact/>:<Link href={`/portfolio/${project.slug}`} className="portfolio-play absolute bottom-4 end-4">{locale==="ar"?"عرض الصور":"View photos"}</Link>)}
           </HoverWorkThumb>
           <div className={collection?"portfolio-compact-caption":"pt-4"}>
             {(!collection||text.service&&text.service!==text.category)&&<p className={`font-medium text-orange-400 ${collection?"truncate text-[11px]":"text-xs"}`}>{collection?text.service:text.category+(text.service&&text.service!==text.category?` · ${text.service}`:"")}</p>}
@@ -96,7 +97,7 @@ export function PortfolioCollections({projects,locale,selected=false,homepage=fa
  return <div className="space-y-7 sm:space-y-9">{categories.map((category)=>{
   const group=groups.find(g=>g.category.id===category.id)!;
   const {wide,vertical}=collectionPreview(group.projects,category.slug,selected);
-  const title=ar?category.nameAr:category.nameEn;
+  const title=ar?category.nameAr||category.nameEn:category.nameEn||category.nameAr;
   const copy=collectionCopy[category.slug];
   const remaining=group.projects.length-wide.length-vertical.length;
   const photoGrid=category.slug==="photography";
@@ -142,7 +143,7 @@ export function HomepageWork({ featured, showreel, locale }: { featured: Project
             return <li key={project.id} className={(portrait?"vock-home-work-portrait":"vock-home-work-landscape")+(reel?" vock-work-showreel":"")}>
               <HoverWorkThumb previewUrl={previewUrl}>
                 <Link href={`/portfolio/${project.slug}`} aria-label={text.title} className="absolute inset-0 group">
-                  {project.coverVersion>0?<ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />:<div className="vock-home-cover-fallback" aria-hidden="true"><strong>VOCK<span>©</span></strong><span>{text.category}</span></div>}
+                  {project.coverVersion>0||project.assets.some(a=>a.kind==="image")?<ProjectCover project={project} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />:<div className="vock-home-cover-fallback" aria-hidden="true"><strong>VOCK<span>©</span></strong><span>{text.category}</span></div>}
                 </Link>
                 {video&&<ProjectPlay project={project} locale={locale} compact />}
               </HoverWorkThumb>

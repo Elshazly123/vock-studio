@@ -8,7 +8,7 @@ import { getLocale } from "@/lib/locale";
 import { portfolioCategorySelect, projectOrder, projectSelect, publicPortfolioWhere } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
 import { getContactSettings } from "@/lib/settings";
-import { toWhatsappLink } from "@/lib/types";
+import { toWhatsappLink,hasStudioWhatsApp } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale=await getLocale(),strings=portfolioCopy[locale];
@@ -29,7 +29,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   });
   const strings = portfolioCopy[locale];
   const tabs = [{ slug: "", label: strings.all }, ...orderedCollections(categories).map((category) => ({
-    slug: category.slug, label: locale === "ar" ? category.nameAr : category.nameEn,
+    slug: category.slug, label: locale === "ar" ? category.nameAr||category.nameEn : category.nameEn||category.nameAr,
   }))];
   return (
     <div className="portfolio-shell portfolio-compact-page" id="portfolio-page">
@@ -44,11 +44,12 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
             aria-current={active ? "page" : undefined} className={`portfolio-filter ${active ? "portfolio-filter-active" : ""}`}>{label}</Link>;
         })}
       </nav>
+      {query.category!==undefined&&!current&&<p role="status" className="mb-4 text-sm text-neutral-400">{locale==="ar"?"القسم المطلوب غير متاح حاليًا، بنعرض كل الأعمال المنشورة.":"That collection is not currently available; showing all published work."}</p>}
       {projects.length ? <PortfolioCollections projects={projects} locale={locale} selected={Boolean(current)} />
         : <div className="portfolio-empty"><p>{strings.empty}</p></div>}
       <div className="mt-8 flex flex-wrap gap-3 border-y border-neutral-800 py-5 sm:mt-10">
         <Link className="btn-primary" href="/sets">{strings.booking}</Link>
-        <a className="btn-secondary" href={toWhatsappLink(settings.whatsappNumber)} rel="noreferrer" target="_blank">{strings.contact}</a>
+        {hasStudioWhatsApp(settings.whatsappNumber)&&<a className="btn-secondary" href={toWhatsappLink(settings.whatsappNumber)} rel="noreferrer" target="_blank">{strings.contact}</a>}
       </div>
       <nav aria-label={locale==="ar"?"خدمات التصوير":"Studio services"} className="flex flex-wrap gap-x-5 gap-y-2 py-6 text-sm text-neutral-400">
         {servicePages.map(service=><Link className="hover:text-orange-300 hover:underline" key={service.slug} href={servicePath(service.slug,locale)}>{service[locale].name}</Link>)}

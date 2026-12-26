@@ -15,8 +15,11 @@ export default function PortfolioPlayer({ media, title, portrait, label, closeLa
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [failed,setFailed]=useState(false);
+  const [attempt,setAttempt]=useState(0);
 
   function show() {
+    setFailed(false);
     dialog.current?.showModal();
     setOpen(true);
   }
@@ -45,11 +48,12 @@ export default function PortfolioPlayer({ media, title, portrait, label, closeLa
         </div>
         {open && <div className={portrait ? "portfolio-playback-portrait mx-auto" : "portfolio-playback-wide mx-auto"}>
           {media.provider === "hosted"
-            ? <video src={media.url} controls controlsList="nodownload noremoteplayback" disablePictureInPicture playsInline preload="metadata" onContextMenu={e=>e.preventDefault()} onDragStart={e=>e.preventDefault()} draggable={false} className="h-full w-full bg-black object-contain" aria-label={title} />
+            ? <video key={attempt} src={media.url} onError={()=>setFailed(true)} controls controlsList="nodownload noremoteplayback" disablePictureInPicture playsInline preload="metadata" onContextMenu={e=>e.preventDefault()} onDragStart={e=>e.preventDefault()} draggable={false} className="h-full w-full bg-black object-contain" aria-label={title} />
             : <iframe src={media.url} title={title} className="h-full w-full bg-black" loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />}
         </div>}
+        {open&&failed&&<div role="status" className="mt-3 flex flex-wrap items-center gap-3 text-sm text-neutral-300">{closeLabel==="إغلاق"?"تعذر تشغيل الفيديو.":"The video could not be played."}<button type="button" className="btn-secondary" onClick={()=>{setFailed(false);setAttempt(a=>a+1)}}>{closeLabel==="إغلاق"?"حاول مرة أخرى":"Try again"}</button></div>}
       </dialog>
     </>
   );

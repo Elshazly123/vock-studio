@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { publicSingleFlight } from "./public-single-flight";
 import { PUBLIC_CACHE_SECONDS, canCachePublicPayload } from "./public-cache-policy";
 
 export function boundedPublicCache<T>(read: () => Promise<T>, tag: string): () => Promise<T> {
@@ -9,8 +10,8 @@ export function boundedPublicCache<T>(read: () => Promise<T>, tag: string): () =
     // Never persist oversized/inline legacy media. Cache only a small bypass marker.
     return canCachePublicPayload(value) ? { cacheable: true, value } : { cacheable: false };
   }, [tag, environment, branch], { tags: [tag], revalidate: PUBLIC_CACHE_SECONDS });
-  return async () => {
+  return publicSingleFlight(async () => {
     const result = await cached();
     return result.cacheable ? result.value : read();
-  };
+  });
 }
