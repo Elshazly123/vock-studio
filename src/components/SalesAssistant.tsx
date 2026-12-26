@@ -26,7 +26,7 @@ export default function SalesAssistant({locale,enabled,topics}:{locale:Language;
   const topic=input.kind==="recommend"?input.service:input.topic;
   if(!topics.includes(topic)){setError(t("الموضوع متوقف مؤقتًا.","This topic is temporarily disabled."));return}
   active.current=true;setBusy(true);setError("");
-  if(input.kind==="recommend")setRecommendation(null);else setFaq(null);
+  if(input.kind==="recommend"){setRecommendation(null);setFaq(null)}else setFaq(null);
   try{
    const response=await fetch("/api/assistant",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(input)});
    if(!response.ok){setError(response.status===429?t("وصلت للحد المؤقت للاستفسارات؛ حاول بعد قليل.","Temporary request limit. Try again later."):response.status===403||response.status===409?t("الإعدادات تغيّرت أو الخدمة متوقفة. أعد تحميل الصفحة للمحاولة.","Settings changed or service disabled. Reload the page to retry."):t("تعذر قراءة البيانات. حاول مرة أخرى.","Could not read current data. Try again."));return}
@@ -50,10 +50,10 @@ export default function SalesAssistant({locale,enabled,topics}:{locale:Language;
     <h2 className="text-xl font-semibold">{t("اختار الباقة المناسبة","Find your package")}</h2>
     <form onSubmit={submit} className="mt-4 space-y-4">
      <div className="grid gap-4 sm:grid-cols-2">
-      <label className="text-sm">{t("الخدمة","Service")}<select className={field} value={service} disabled={busy} onChange={e=>{const s=e.target.value as SalesService;setService(s);setIntent(intentsFor(s)[0]);setQuantity("1");reset()}}>{services.map(s=><option key={s} value={s}>{serviceLabel(s,locale)}</option>)}</select></label>
-      <label className="text-sm">{t("نوع الباقة","Package type")}<select className={field} value={intent} disabled={busy} onChange={e=>{setIntent(e.target.value as SalesIntent);setQuantity("1");reset()}}>{intentsFor(service).map(i=><option key={i} value={i}>{intentLabel(i,locale)}</option>)}</select></label>
-      <label className="text-sm">{quantityLabel}<input className={field} type="number" inputMode="numeric" min={1} max={intent==="session"?24:999} step={1} required value={quantity} disabled={busy} onChange={e=>{setQuantity(e.target.value);reset()}}/></label>
-      <label className="text-sm">{t("الميزانية بالجنيه (اختياري)","Budget in EGP (optional)")}<input className={field} type="number" inputMode="numeric" min={1} max={1000000} step={1} placeholder={t("بدون حد","No limit")} value={budget} disabled={busy} onChange={e=>{setBudget(e.target.value);reset()}}/></label>
+      <label className="text-sm">{t("الخدمة","Service")}<select id="sales-service" aria-label={t("الخدمة","Service")} className={field} value={service} disabled={busy} onChange={e=>{const s=e.target.value as SalesService;setService(s);setIntent(intentsFor(s)[0]);setQuantity("1");reset()}}>{services.map(s=><option key={s} value={s}>{serviceLabel(s,locale)}</option>)}</select></label>
+      <label className="text-sm">{t("نوع الباقة","Package type")}<select id="sales-intent" aria-label={t("نوع الباقة","Package type")} className={field} value={intent} disabled={busy} onChange={e=>{setIntent(e.target.value as SalesIntent);setQuantity("1");reset()}}>{intentsFor(service).map(i=><option key={i} value={i}>{intentLabel(i,locale)}</option>)}</select></label>
+      <label className="text-sm">{quantityLabel}<input id="sales-quantity" aria-label={quantityLabel} className={field} type="number" inputMode="numeric" min={1} max={intent==="session"?24:999} step={1} required value={quantity} disabled={busy} onChange={e=>{setQuantity(e.target.value);reset()}}/></label>
+      <label className="text-sm">{t("الميزانية بالجنيه (اختياري)","Budget in EGP (optional)")}<input id="sales-budget" aria-label={t("الميزانية بالجنيه (اختياري)","Budget in EGP (optional)")} className={field} type="number" inputMode="numeric" min={1} max={1000000} step={1} placeholder={t("بدون حد","No limit")} value={budget} disabled={busy} onChange={e=>{setBudget(e.target.value);reset()}}/></label>
      </div>
      <button type="submit" disabled={busy} className="min-h-11 w-full rounded-lg bg-orange-400 px-5 py-3 font-bold text-black hover:bg-orange-300 disabled:opacity-50 sm:w-auto">{t("اعرض الباقات المناسبة","Find matching packages")}</button>
     </form>

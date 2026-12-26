@@ -1,7 +1,7 @@
 import {prisma} from "@/lib/prisma";
 import {currentCancellationHours} from "@/lib/cancellation-policy";
 import { cancellationPolicy } from "@/lib/types";
-import { getSettings } from "@/lib/settings";
+import { getContactSettings } from "@/lib/settings";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import {publicMetadata} from "@/lib/seo";
@@ -13,7 +13,7 @@ export async function generateMetadata() {
 }
 
 export default async function PolicyPage() {
-  const [settings,hours] = await Promise.all([getSettings(),currentCancellationHours(prisma)]);
+  const [settings,hours] = await Promise.all([getContactSettings(),currentCancellationHours(prisma)]);
   const locale = await getLocale();
   const s = t(locale);
   const isAr = locale === "ar";
