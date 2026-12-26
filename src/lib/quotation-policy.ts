@@ -32,3 +32,7 @@ export function effectiveQuoteStatus(status:QuoteStatus,expiresAt:Date,now:Date)
   if (status!=="draft" && expiresAt.getTime()<=now.getTime()) return "expired";
   return status;
 }
+
+export function walletQuoteName(w:{serviceKey:"reels"|"podcast";hours:number;validityDays:number}){
+ return (w.serviceKey==="reels"?"Reels":"Podcast")+" – "+w.hours+" shooting hours · "+w.validityDays+" days validity from full payment";
+}

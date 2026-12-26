@@ -577,6 +577,167 @@ GRANT SELECT,INSERT,UPDATE ON public."Quotation" TO vock_rehearsal_runtime;
 
 DO $final$ BEGIN IF (SELECT count(*) FROM pg_tables WHERE schemaname='public')<>27 OR (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped)<>230 THEN RAISE EXCEPTION 'Release schema incomplete'; END IF; END $final$;
 
+
+-- Isolated local parity with the reviewed V3/V4 production schema and confirmation-only capacity.
+
+SET LOCAL lock_timeout = '4s';
+LOCK TABLE public."Booking" IN SHARE ROW EXCLUSIVE MODE;
+CREATE OR REPLACE FUNCTION public.vock_sync_booking_capacity()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+ checked_at timestamp := clock_timestamp() AT TIME ZONE 'UTC';
+ slot_start timestamp;
+BEGIN
+ IF NEW.status NOT IN ('pending_deposit','pending_verification','confirmed','cancelled') OR
+    NEW."tierHours" < 1 OR NEW."startTime" !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' THEN
+   RAISE EXCEPTION 'Invalid booking capacity fields' USING ERRCODE = '23514';
+ END IF;
+ IF NEW.status <> 'confirmed' THEN
+   DELETE FROM public."BookingCapacityGuard" WHERE "bookingId" = NEW.id;
+   RETURN NEW;
+ END IF;
+ slot_start := NEW.date::date + NEW."startTime"::time;
+ INSERT INTO public."BookingCapacityGuard" ("bookingId","slot","activeWindow")
+ VALUES (NEW.id, tsrange(slot_start, slot_start + make_interval(hours => NEW."tierHours" + 1), '[)'),
+   tsrange(checked_at, NULL, '[)'))
+ ON CONFLICT ("bookingId") DO UPDATE SET "slot" = EXCLUDED."slot", "activeWindow" = EXCLUDED."activeWindow";
+ RETURN NEW;
+END
+$function$
+;
+DELETE FROM public."BookingCapacityGuard" g USING public."Booking" b WHERE b.id=g."bookingId" AND b.status <> 'confirmed';
+INSERT INTO public."BookingCapacityGuard" ("bookingId",slot,"activeWindow")
+SELECT id,tsrange(date::date+"startTime"::time,date::date+"startTime"::time+make_interval(hours=>"tierHours"+1),'[)'),tsrange(clock_timestamp() AT TIME ZONE 'UTC',NULL,'[)')
+FROM public."Booking" WHERE status='confirmed' AND date::date>=current_date-2
+ON CONFLICT ("bookingId") DO UPDATE SET slot=EXCLUDED.slot,"activeWindow"=EXCLUDED."activeWindow";
+
+CREATE TABLE public."StudioLead" ("phone" text NOT NULL PRIMARY KEY, "owner" text NOT NULL, "source" text NOT NULL, "follow" text NOT NULL, "note" text NOT NULL, "version" integer NOT NULL);
+CREATE TABLE public."StudioEdit" ("booking" text NOT NULL PRIMARY KEY, "editor" text NOT NULL, "reels" integer NOT NULL, "episodes" integer NOT NULL, "due" text NOT NULL, "stage" text NOT NULL, "version" integer NOT NULL,FOREIGN KEY (booking) REFERENCES public."Booking"(id) ON DELETE CASCADE);
+CREATE TABLE public."StudioLink" ("project" text NOT NULL PRIMARY KEY, "location" text NOT NULL,FOREIGN KEY (project) REFERENCES public."PortfolioProject"(id) ON DELETE CASCADE, FOREIGN KEY (location) REFERENCES public."Set"(id) ON DELETE CASCADE);
+CREATE TABLE public."StudioQuote" ("quote" text NOT NULL PRIMARY KEY, "booking" text NOT NULL UNIQUE,FOREIGN KEY (booking) REFERENCES public."Booking"(id),FOREIGN KEY (quote) REFERENCES public."Quotation"(id));
+CREATE TABLE public."StudioShowcase" ("key" text NOT NULL PRIMARY KEY, "title" text NOT NULL, "body" text NOT NULL, "kind" text NOT NULL, "published" boolean NOT NULL);
+CREATE TABLE public."StudioEvent" ("visit" text NOT NULL, "event" text NOT NULL, "created" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,PRIMARY KEY(visit,event), FOREIGN KEY (visit) REFERENCES public."ConversionVisit"(id) ON DELETE CASCADE);
+GRANT SELECT, INSERT, UPDATE ON public."StudioLead", public."StudioEdit", public."StudioLink", public."StudioQuote", public."StudioShowcase", public."StudioEvent" TO vock_rehearsal_runtime;
+GRANT DELETE ON public."StudioLink" TO vock_rehearsal_runtime;
+CREATE TABLE public."StudioIncident" (
+  "hour" timestamp NOT NULL, operation text NOT NULL, code text NOT NULL,
+  hits integer NOT NULL DEFAULT 1, "lastSeen" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("hour",operation,code),
+  CHECK (hits>0), CHECK (length(operation)<=40), CHECK (length(code)<=24)
+);
+CREATE INDEX "StudioIncident_lastSeen_idx" ON public."StudioIncident" ("lastSeen");
+GRANT SELECT, INSERT, UPDATE, DELETE ON public."StudioIncident" TO vock_rehearsal_runtime;
+GRANT SELECT ("bookingId", slot) ON public."BookingCapacityGuard" TO vock_rehearsal_runtime;
+GRANT SELECT ("actorId", "memberId", event, "createdAt") ON public."AccountAudit" TO vock_rehearsal_runtime;
+
+
+SET LOCAL lock_timeout = '5s';
+
+SET LOCAL statement_timeout = '30s';
+
+CREATE TABLE public."InternalHoursOffer" (
+ id text PRIMARY KEY, name text NOT NULL, hours integer NOT NULL CHECK(hours BETWEEN 1 AND 1000),
+ price double precision NOT NULL CHECK(price>0 AND price<=1000000), active boolean NOT NULL DEFAULT true,
+ "createdAt" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" timestamp NOT NULL
+);
+
+CREATE TABLE public."HoursWalletInfo" (
+ "walletId" text PRIMARY KEY REFERENCES public."HoursWallet"(id) ON DELETE RESTRICT,
+ label text NOT NULL, "renewedFromId" text, "codeHash" text UNIQUE,
+ version integer NOT NULL DEFAULT 0 CHECK(version>=0), "updatedAt" timestamp NOT NULL
+);
+
+GRANT SELECT,INSERT,UPDATE ON public."InternalHoursOffer",public."HoursWalletInfo" TO vock_rehearsal_runtime;
+
+ALTER TABLE public."HoursWallet" ADD COLUMN "serviceKey" text NOT NULL DEFAULT 'location' CHECK("serviceKey" IN ('location','reels','podcast'));
+
+ALTER TABLE public."InternalHoursOffer" ADD COLUMN "serviceKey" text NOT NULL DEFAULT 'location' CHECK("serviceKey" IN ('location','reels','podcast'));
+
+ALTER TABLE public."InternalHoursOffer" ADD COLUMN "validityDays" integer CHECK("validityDays" BETWEEN 1 AND 3650);
+
+ALTER TABLE public."InternalHoursOffer" ADD CONSTRAINT "ProductionPackage_valid" CHECK("serviceKey"='location' OR (hours IN (10,15,20) AND "validityDays" IS NOT NULL));
+
+CREATE UNIQUE INDEX "ProductionPackage_service_hours_unique" ON public."InternalHoursOffer" ("serviceKey",hours) WHERE "serviceKey" IN ('reels','podcast');
+
+ALTER TABLE public."Quotation" ADD COLUMN "walletServiceKey" text, ADD COLUMN "walletHours" integer, ADD COLUMN "walletValidityDays" integer;
+
+ALTER TABLE public."Quotation" ADD CONSTRAINT "Quotation_wallet_terms_check" CHECK (("walletServiceKey" IS NULL AND "walletHours" IS NULL AND "walletValidityDays" IS NULL) OR ("walletServiceKey" IS NOT NULL AND "walletServiceKey" IN ('reels','podcast') AND "walletHours" IS NOT NULL AND "walletHours" BETWEEN 21 AND 1000 AND "walletValidityDays" IS NOT NULL AND "walletValidityDays" BETWEEN 1 AND 3650));
+
+ALTER TABLE public."HoursWalletInfo" ADD COLUMN "quoteId" text UNIQUE REFERENCES public."Quotation"(id) ON DELETE RESTRICT, ADD COLUMN state text NOT NULL DEFAULT 'active' CHECK(state IN ('active','frozen','closed')), ADD COLUMN "frozenAt" timestamp(3);
+
+CREATE TABLE public."WalletPayment" (id text PRIMARY KEY, "walletId" text NOT NULL REFERENCES public."HoursWallet"(id) ON DELETE RESTRICT, kind text NOT NULL CHECK(kind IN ('payment','refund')), "amountCents" integer NOT NULL CHECK("amountCents">0), method text NOT NULL CHECK(method IN ('cash','instapay','bank_transfer','card','wallet','other','legacy')), reference text NOT NULL DEFAULT '', "actorId" text NOT NULL, reason text NOT NULL DEFAULT '', "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+
+CREATE INDEX "WalletPayment_walletId_createdAt_idx" ON public."WalletPayment" ("walletId","createdAt");
+
+CREATE INDEX "WalletPayment_createdAt_idx" ON public."WalletPayment" ("createdAt");
+
+CREATE UNIQUE INDEX "WalletPayment_one_initial_sale" ON public."WalletPayment" ("walletId") WHERE kind='payment';
+
+CREATE TABLE public."WalletEvent" (id text PRIMARY KEY, "walletId" text NOT NULL REFERENCES public."HoursWallet"(id) ON DELETE RESTRICT, event text NOT NULL, "actorId" text NOT NULL, details jsonb NOT NULL, "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+
+CREATE INDEX "WalletEvent_walletId_createdAt_idx" ON public."WalletEvent" ("walletId","createdAt");
+
+INSERT INTO public."HoursWalletInfo" ("walletId",label,version,"updatedAt") SELECT id,"totalHours"::text || ' ساعة',0,CURRENT_TIMESTAMP FROM public."HoursWallet" w WHERE NOT EXISTS (SELECT 1 FROM public."HoursWalletInfo" i WHERE i."walletId"=w.id);
+
+INSERT INTO public."WalletPayment" (id,"walletId",kind,"amountCents",method,"actorId",reason,"createdAt") SELECT 'legacy-'||id,id,'payment',round("paidAmount"::numeric*100)::int,'legacy',"createdBy",'Historical paid package', "createdAt" FROM public."HoursWallet";
+
+GRANT SELECT, INSERT ON public."WalletPayment",public."WalletEvent" TO vock_rehearsal_runtime;
+
+ALTER TABLE public."Booking" ADD COLUMN "archivedAt" timestamp(3);
+
+ALTER TABLE public."Booking" ADD CONSTRAINT "Booking_archive_cancelled_only" CHECK ("archivedAt" IS NULL OR status='cancelled');
+
+CREATE TABLE IF NOT EXISTS public."ReelCountOffer" (
+ "id" TEXT PRIMARY KEY,
+ "name" TEXT NOT NULL,
+ "reelCount" INTEGER NOT NULL CHECK ("reelCount" BETWEEN 1 AND 1000),
+ "sessionHours" INTEGER CHECK ("sessionHours" BETWEEN 1 AND 24),
+ "price" DOUBLE PRECISION NOT NULL CHECK ("price" > 0 AND "price" <= 1000000),
+ "active" BOOLEAN NOT NULL DEFAULT true,
+ "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ "updatedAt" TIMESTAMP(3) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS "ReelCountOffer_active_reelCount_idx" ON public."ReelCountOffer" ("active","reelCount");
+
+ALTER TABLE public."Booking" ADD COLUMN IF NOT EXISTS "reelCount" INTEGER CHECK ("reelCount" BETWEEN 1 AND 1000);
+
+ALTER TABLE public."Booking" ADD COLUMN IF NOT EXISTS "reelPackageName" TEXT;
+
+GRANT SELECT, INSERT, UPDATE ON public."ReelCountOffer" TO vock_rehearsal_runtime;
+
+DO $vock$ BEGIN
+ IF EXISTS(SELECT 1 FROM unnest(ARRAY['InternalHoursOffer','HoursWalletInfo','ReelCountOffer']) AS t(name) WHERE NOT (has_table_privilege('vock_rehearsal_runtime',format('public.%I',t.name),'SELECT') AND has_table_privilege('vock_rehearsal_runtime',format('public.%I',t.name),'INSERT') AND has_table_privilege('vock_rehearsal_runtime',format('public.%I',t.name),'UPDATE')) OR has_table_privilege('vock_rehearsal_runtime',format('public.%I',t.name),'DELETE,TRUNCATE,REFERENCES,TRIGGER')) THEN RAISE EXCEPTION 'Unsafe package grants'; END IF;
+ IF EXISTS(SELECT 1 FROM unnest(ARRAY['WalletPayment','WalletEvent']) AS t(name) WHERE NOT (has_table_privilege('vock_rehearsal_runtime',format('public.%I',t.name),'SELECT') AND has_table_privilege('vock_rehearsal_runtime',format('public.%I',t.name),'INSERT')) OR has_table_privilege('vock_rehearsal_runtime',format('public.%I',t.name),'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) THEN RAISE EXCEPTION 'Unsafe wallet ledger grants'; END IF;
+ IF EXISTS(SELECT 1 FROM public."HoursWallet" w LEFT JOIN public."HoursWalletInfo" i ON i."walletId"=w.id LEFT JOIN public."WalletPayment" p ON p."walletId"=w.id AND p.kind='payment' WHERE i."walletId" IS NULL OR p.id IS NULL OR p."amountCents"<>round(w."paidAmount"::numeric*100)::int) THEN RAISE EXCEPTION 'Wallet migration reconciliation failed'; END IF;
+ END $vock$;
+
+-- Additive migration. Run on the verified staging DB before preview, then separately on production before release.
+CREATE TABLE IF NOT EXISTS public."WhatsAppMessage" (
+ "id" TEXT NOT NULL PRIMARY KEY, "dedupeKey" TEXT NOT NULL UNIQUE, "actorId" TEXT NOT NULL,
+ "kind" TEXT NOT NULL, "sourceId" TEXT NOT NULL, "recipient" TEXT NOT NULL,
+ "templateName" TEXT NOT NULL, "status" TEXT NOT NULL, "metaId" TEXT UNIQUE,
+ "estimatedMicros" INT NOT NULL CHECK ("estimatedMicros">=3600 AND "estimatedMicros"<=2000000),
+ "month" TEXT NOT NULL, "consentSource" TEXT NOT NULL, "errorCode" TEXT,
+ "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS "WhatsAppMessage_month_idx" ON public."WhatsAppMessage" ("month");
+CREATE INDEX IF NOT EXISTS "WhatsAppMessage_actorId_createdAt_idx" ON public."WhatsAppMessage" ("actorId","createdAt");
+CREATE TABLE IF NOT EXISTS public."WhatsAppOptOut" ("phone" TEXT NOT NULL PRIMARY KEY,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+
+-- Additive, backwards compatible. Existing records have no inferred consent.
+ALTER TABLE public."Booking" ADD COLUMN IF NOT EXISTS "whatsappConsentAt" TIMESTAMP(3);
+ALTER TABLE public."Booking" ADD COLUMN IF NOT EXISTS "whatsappConsentSource" TEXT;
+ALTER TABLE public."InternalHoursOffer" ADD COLUMN IF NOT EXISTS "archivedAt" TIMESTAMP(3);
+ALTER TABLE public."ReelCountOffer" ADD COLUMN IF NOT EXISTS "archivedAt" TIMESTAMP(3);
+ALTER TABLE public."Quotation" ADD COLUMN IF NOT EXISTS "archivedAt" TIMESTAMP(3);
+
+REVOKE ALL ON public."WhatsAppMessage",public."WhatsAppOptOut" FROM PUBLIC,vock_rehearsal_runtime;
+GRANT SELECT,INSERT,UPDATE ON public."WhatsAppMessage",public."WhatsAppOptOut" TO vock_rehearsal_runtime;
 INSERT INTO public."Set"("id","slug","name","tag","address","description","amenities","images","nameEn","updatedAt") VALUES ('qa-set-a','qa-set-a','سيت تجريبي أ','QA','LOCAL QA','TEST ONLY','[]','[]','Test Set A',CURRENT_TIMESTAMP),('qa-set-b','qa-set-b','سيت تجريبي ب','QA','LOCAL QA','TEST ONLY','[]','[]','Test Set B',CURRENT_TIMESTAMP);
 INSERT INTO public."PricingCategory"("id","key","label","includes","labelEn") VALUES ('qa-location','location','لوكيشن تجريبي','[]','Test location');
 INSERT INTO public."PricingTier"("id","categoryId","hours","price","original") VALUES ('qa-hour','qa-location',1,400,400),('qa-two-hours','qa-location',2,750,750),('qa-package','qa-location',20,6000,8000);

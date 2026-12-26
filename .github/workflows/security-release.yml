@@ -1,0 +1,39 @@
+name: VOCK release safety
+on:
+  pull_request:
+    branches: [main, vock-portfolio-v2, 'security-phase-*']
+  push:
+    branches: [main, 'security-phase-*', 'network-phase-*']
+permissions:
+  contents: read
+concurrency:
+  group: vock-release-safety-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: security-release-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out reviewed change without persistent credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Fail closed on high or critical known dependency advisories
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high
+      - name: Reproducible dependency install
+        run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc --noEmit --incremental false
+      - name: Run tests and build apart from Production
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          DATABASE_URL: postgresql://qa:qa@127.0.0.1:1/qa?connect_timeout=1
+        run: npm run build
+      # This workflow never deploys, uses no production credentials, and
+      # does not authorize changes to database or external integrations.

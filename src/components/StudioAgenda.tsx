@@ -1,5 +1,6 @@
 "use client";
 import {useState,useEffect} from "react";
+import StudioDayTimeline from "./StudioDayTimeline";
 import {formatInTimeZone} from "date-fns-tz";
 import {sessionMetrics} from "@/lib/agenda-metrics";
 import {studioAgenda} from "@/lib/admin-actions";
@@ -22,6 +23,7 @@ export default function Agenda({ar}:{ar:boolean}){
  },[phone,first,span,refresh]);
  const rows=data?.rows??[], confirmed=rows.filter(b=>b.status==="confirmed");
  const stats=sessionMetrics(rows);
+ const activeRequest=(b:Data["rows"][number])=>b.requestState==="deposit"||b.requestState==="review";
  const money=(key:"price"|"net"|"due")=>formatEGP(confirmed.reduce((s,b)=>s+b[key],0),ar?"ar":"en");
  const days=phone?Array.from(new Set(rows.map(r=>r.date))):Array.from({length:span},(_,i)=>shift(first,i));
  return <section className="space-y-5 py-6">
@@ -52,12 +54,13 @@ export default function Agenda({ar}:{ar:boolean}){
   <p className="text-sm text-orange-200">{t("أكثر لوكيشن تأكيدًا","Most booked set")} · {stats.location}　{t("أكثر خدمة تأكيدًا","Most booked service")} · {stats.service}</p>
   <p className="text-sm text-neutral-400">{t("الأرقام تخص الحجوزات المؤكدة حسب تاريخ الجلسة. صافي المسجل هو الدفعات المسجلة بعد خصم المبالغ المستردة.","Confirmed sessions by session date. Net includes recorded payments less refunds.")}</p>
   {!days.length&&<p>{t("مفيش حجوزات بالرقم ده","No bookings for this number")}</p>}
-  {!phone&&<p>{t("مراجعة التحويل","Awaiting review")} · {rows.filter(b=>b.status==="pending_verification").length}　 {t("انتظار العربون","Pending deposit")} · {rows.filter(b=>b.status==="pending_deposit").length}</p>}
+  {!phone&&<p>{t("مراجعة التحويل","Awaiting review")} · {rows.filter(b=>b.requestState==="review").length}　 {t("انتظار العربون","Pending deposit")} · {rows.filter(b=>b.requestState==="deposit").length}　 {t("طلبات منتهية","Expired requests")} · {rows.filter(b=>b.requestState==="expired").length}　 {t("تحويلات تحتاج مراجعة متأخرة","Overdue transfer review")} · {rows.filter(b=>b.requestState==="overdue_review").length}</p>}
   {!phone&&period!=="day"&&<div className="va-panel"><div className="va-section-head"><h2>{t("اختر يومًا من التقويم","Select a calendar day")}</h2>{chosen&&<button type="button" className="va-link-button" onClick={()=>setChosen("")}>{t("عرض كل الأيام","Show all days")}</button>}</div>
   <div className="va-calendar-grid" data-mode={period}>{days.map(d=>{
    const sessions=rows.filter(b=>b.date===d),c=sessions.filter(b=>b.status==="confirmed").length;
-   return <button type="button" key={d} className="va-calendar-cell" data-selected={d===chosen} aria-pressed={d===chosen} onClick={()=>setChosen(v=>v===d?"":d)}><strong>{new Date(d+"T12:00:00Z").toLocaleDateString(ar?"ar-EG":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"})}</strong><span>{c} {t("مؤكد","confirmed")}</span><small>{sessions.length-c} {t("طلبات","requests")}</small>{d===today()&&<small>{t("اليوم","Today")}</small>}</button>
+   return <button type="button" key={d} className="va-calendar-cell" data-selected={d===chosen} aria-pressed={d===chosen} onClick={()=>setChosen(v=>v===d?"":d)}><strong>{new Date(d+"T12:00:00Z").toLocaleDateString(ar?"ar-EG":"en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"})}</strong><span>{c} {t("مؤكد","confirmed")}</span><small>{sessions.filter(activeRequest).length} {t("طلبات نشطة","active requests")}</small>{d===today()&&<small>{t("اليوم","Today")}</small>}</button>
   })}</div></div>}
+  {!phone&&(period==="day"||chosen)&&<StudioDayTimeline key={chosen||first} date={chosen||first} ar={ar} refresh={refresh}/>}
   {days.filter(d=>!chosen||chosen===d).map(d=><details key={d} open className="rounded border border-neutral-800 p-4">
    <summary className="cursor-pointer font-bold">{new Date(d).toLocaleDateString(ar?"ar-EG":"en-GB",{weekday:"long",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"})} · {rows.filter(b=>b.date===d).length}</summary>
    {!rows.some(b=>b.date===d)&&<p className="my-3 text-sm text-neutral-400">{t("لا توجد حجوزات أو طلبات","No bookings or requests")}</p>}
@@ -66,7 +69,7 @@ export default function Agenda({ar}:{ar:boolean}){
     {b.status==="confirmed"&&<p className="text-neutral-400">{t("تجهيز لحد ","Reset until ")}{clock(b.startTime,ar,b.tierHours+1)}</p>}</div>
     <button className="text-start underline" onClick={()=>{setSearch(b.customerPhone);setPhone(b.customerPhone)}}>{b.customerName} · {b.customerPhone}</button>
     <span>{b.set.name} · {b.category.label}</span>
-    <span className={b.status==="confirmed"?"text-green-300":"text-orange-300"}>{b.status==="confirmed"?t("مؤكد","Confirmed"):b.status==="cancelled"?t("ملغي","Cancelled"):b.status==="pending_verification"?t("مراجعة التحويل","Review transfer"):t("انتظار العربون","Awaiting deposit")}</span>
+    <span className={b.status==="confirmed"?"text-green-300":b.requestState==="expired"||b.status==="cancelled"?"text-neutral-400":"text-orange-300"}>{b.status==="confirmed"?t("مؤكد","Confirmed"):b.status==="cancelled"?t("ملغي","Cancelled"):b.requestState==="overdue_review"?t("تحويل يحتاج مراجعة متأخرة","Overdue transfer review"):b.requestState==="expired"?t("انتهت مهلة الطلب","Expired request"):b.status==="pending_verification"?t("مراجعة التحويل","Review transfer"):t("انتظار العربون","Awaiting deposit")}</span>
    </div>)}
   </details>)}</>}
  </section>;

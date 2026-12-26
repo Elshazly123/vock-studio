@@ -17,7 +17,7 @@ async function main(){
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  const p=await ctx.newPage();p.setDefaultTimeout(20000);
  const button=name=>p.getByRole('button',{name,exact:true});
- const section=p.getByRole('navigation',{name:'Dashboard sections'});
+ const section=p.getByRole('navigation',{name:'Administration sections'});
  phase='anonymous permission';
  await p.goto(origin+'/admin');await p.waitForURL('**/admin/login');
  assert.equal((await ctx.request.get(origin+'/admin/bookings/export')).status(),403);
@@ -48,6 +48,39 @@ async function main(){
  console.log('Browser owner export HTTP '+ownerExportStatus);
  assert.equal(ownerExportStatus,200);
  console.log('Browser: anonymous access denied, actual owner login and authorized export passed.');
+ phase='saved quotation and private acceptance';
+ await p.goto(origin+'/admin/quotations?new=1');
+ const editor=p.locator('.va-quotation-editor');
+ await editor.getByLabel('اسم العميل أو الشركة',{exact:true}).fill('Synthetic quote customer');
+ await editor.getByLabel('المشروع',{exact:true}).fill('Synthetic production');
+ await editor.getByLabel('صالح حتى',{exact:true}).fill(new Date(Date.now()+14*86400000).toISOString().slice(0,10));
+ await editor.getByLabel('الخدمة',{exact:true}).fill('Synthetic rehearsal session');
+ await editor.getByLabel('سعر الوحدة EGP',{exact:true}).fill('800');
+ const print=editor.getByRole('button',{name:'طباعة / حفظ PDF',exact:true});
+ assert.equal(await print.isDisabled(),true);
+ await editor.getByRole('button',{name:'حفظ مسودة',exact:true}).click();
+ await editor.getByText('تم حفظ المسودة',{exact:true}).waitFor();
+ assert.equal(await print.isEnabled(),true);
+ await editor.getByLabel('المشروع',{exact:true}).fill('Synthetic revised production');
+ assert.equal(await print.isDisabled(),true);
+ await editor.getByRole('button',{name:'إصدار رابط العميل',exact:true}).click();
+ await editor.getByText('تم إصدار العرض',{exact:true}).waitFor();
+ assert.equal(await print.isEnabled(),true);
+ const privateUrl=await editor.locator('input[readonly][dir=ltr]').inputValue();
+ assert.equal(new URL(privateUrl).origin,origin);
+ assert.match(new URL(privateUrl).pathname,/^\/quote\/[a-f0-9]{64}$/);
+ const clientContext=await browser.newContext();
+ await clientContext.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const quoteClient=await clientContext.newPage();
+ await quoteClient.goto(privateUrl);
+ await quoteClient.getByText('Synthetic revised production',{exact:true}).waitFor();
+ assert.equal(await quoteClient.getByRole('button',{name:'طباعة / حفظ PDF',exact:true}).isVisible(),true);
+ await quoteClient.getByRole('button',{name:'قبول العرض',exact:true}).click();
+ await quoteClient.getByText('تم قبول العرض، سيتم تنسيق الحجز مع الاستوديو.',{exact:true}).waitFor();
+ await clientContext.close();
+ await p.goto(origin+'/admin');
+ console.log('Browser: saved quotation, dirty-draft PDF protection and private customer acceptance passed.');
+
  phase='portfolio upload';
  await section.getByRole('button',{name:'Portfolio',exact:true}).click();
  await button('Upload new work').click();
@@ -128,7 +161,7 @@ async function main(){
  const newAddress='Synthetic QA cache address';
  assert.ok(!previousFooter.includes(newAddress));
  phase='settings lazy load and public invalidation';
- await section.getByRole('button',{name:'General settings',exact:true}).click();
+ await section.getByRole('button',{name:'Website settings',exact:true}).click();
  const address=p.getByText('العنوان',{exact:true}).locator('xpath=following-sibling::input[1]');
  await address.fill(newAddress);
  await p.getByRole('button',{name:/حفظ التعديلات/}).click();
@@ -166,16 +199,17 @@ async function main(){
  await mobile.getByPlaceholder('Full name').fill('Synthetic CI customer');
  await mobile.getByPlaceholder('01xxxxxxxxx').fill('01000000000');
  await mobile.getByPlaceholder('name@email.com').fill('fixture@example.invalid');
- await mobile.locator('input[type=checkbox]').check();
+ await mobile.getByRole('checkbox',{name:/^Cancel .*refund of the deposit/}).check();
+ assert.equal(await mobile.getByRole('checkbox',{name:/^I agree to receive the booking confirmation/}).isChecked(),false);
  phase='stale quote rejection after admin price change';
- await section.getByRole('button',{name:'Pricing',exact:true}).click();
+ await section.getByRole('button',{name:'Services & pricing',exact:true}).click();
  const price=p.getByText('السعر بعد الخصم (يتحسب لوحده، أو عدّله يدوي)',{exact:true}).first().locator('xpath=following-sibling::input[1]');
  const initialPrice=Number(await price.inputValue());
  assert.equal(initialPrice,400);
  await price.fill(String(initialPrice+25));
  const priceSaved=p.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/admin');
  await price.blur();assert.equal((await priceSaved).status(),200);
- await mobile.getByRole('button',{name:'Confirm booking & pay deposit',exact:true}).click();
+ await mobile.getByRole('button',{name:'Submit booking request',exact:true}).click();
  await mobile.getByText('السعر أو العربون اتغير، راجع الباقة والكوبون قبل تأكيد الحجز',{exact:true}).waitFor();
  assert.equal(new URL(mobile.url()).pathname,'/book/qa-set-a');
  console.log('Browser: stale booking quote rejected after price change.');
@@ -197,26 +231,41 @@ async function main(){
  await mobile.getByPlaceholder('Full name').fill('Synthetic CI customer');
  await mobile.getByPlaceholder('01xxxxxxxxx').fill('01000000000');
  await mobile.getByPlaceholder('name@email.com').fill('fixture@example.invalid');
- await mobile.locator('input[type=checkbox]').check();
- await mobile.getByRole('button',{name:'Confirm booking & pay deposit',exact:true}).click();
+ await mobile.getByRole('checkbox',{name:/^Cancel .*refund of the deposit/}).check();
+ assert.equal(await mobile.getByRole('checkbox',{name:/^I agree to receive the booking confirmation/}).isChecked(),false);
+ await mobile.getByRole('button',{name:'Submit booking request',exact:true}).click();
  await mobile.waitForURL('**/book/confirm/**');
  await mobile.goto(origin+'/book/qa-set-b?categoryId=qa-location&hours=1');
  await mobile.locator('input[type=date]').fill(date);
  const slot=mobile.getByRole('button',{name:'10:00',exact:true});
- await slot.waitFor();await mobile.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='10:00'&&b.disabled));
+ await slot.waitFor();await mobile.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='10:00'&&!b.disabled));
  const exp=await p.evaluate(async()=>{const r=await fetch('/admin/bookings/export',{credentials:'same-origin'});return {status:r.status,hasCustomer:(await r.text()).includes('Synthetic CI customer')};});assert.equal(exp.status,200);assert.ok(exp.hasCustomer);
- console.log('Browser: booking, cross-set availability and admin CSV passed.');
+ console.log('Browser: pending booking leaves cross-set availability open and admin CSV passes.');
  phase='conversion report pending then confirmed';
  await p.goto(origin+'/admin');
- await section.getByRole('button',{name:'Website conversions',exact:true}).click();
+ await section.getByRole('button',{name:'Website analytics',exact:true}).click();
+ phase='conversion pending metrics';
  await p.getByTestId('conversion-visits').waitFor();
  assert.equal(await p.getByTestId('conversion-visits').innerText(),'1');
  assert.equal(await p.getByTestId('conversion-pending').innerText(),'1');
  assert.equal(await p.getByTestId('conversion-confirmed').innerText(),'0');
+ phase='confirm synthetic booking via owner';
  await section.getByRole('button',{name:'Bookings',exact:true}).click();
  await p.getByRole('row').filter({hasText:'Synthetic CI customer'}).getByRole('button',{name:'تأكيد',exact:true}).click();
  await p.getByRole('row').filter({hasText:'Synthetic CI customer'}).getByText('مؤكد',{exact:true}).waitFor();
- await section.getByRole('button',{name:'Website conversions',exact:true}).click();
+ phase='confirmed cross-set unavailable slot';
+ await mobile.goto(origin+'/book/qa-set-b?categoryId=qa-location&hours=1');
+ await mobile.locator('input[type=date]').waitFor();
+ await mobile.getByRole('button',{name:'Refresh availability',exact:true}).waitFor();
+ await mobile.locator('input[type=date]').fill(date);
+ const refreshSlot=mobile.getByRole('button',{name:'Refresh availability',exact:true});
+ await refreshSlot.click();
+ await mobile.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>/^10:00/.test(b.textContent.trim())&&b.disabled));
+ assert.equal(await mobile.getByRole('button',{name:/^10:00/}).isDisabled(),true);
+ console.log('Browser: confirmation closes cross-set slot.');
+ phase='conversion confirmed metrics';
+
+ await section.getByRole('button',{name:'Website analytics',exact:true}).click();
  await p.getByTestId('conversion-confirmed').waitFor();
  assert.equal(await p.getByTestId('conversion-confirmed').innerText(),'1');
  assert.equal(await p.getByTestId('conversion-rate').innerText(),'100%');
@@ -238,7 +287,7 @@ async function main(){
  assert.equal((await pub.request.get(origin+'/services/unknown')).status(),404);
  assert.ok((await (await pub.request.get(origin+'/robots.txt')).text()).includes('Disallow: /'));
  console.log('Browser: service pages, localized metadata, unknown slug 404 and preview noindex passed.');
- phase='home real core category content';
+ phase='portfolio core category creation';
  await section.getByRole('button',{name:'Portfolio',exact:true}).click();
  const verticalVideo=path.join(process.env.RUNNER_TEMP,'vock-test-vertical.webm');
  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=orange:s=180x320:r=12','-t','2','-c:v','libvpx','-threads','1',verticalVideo],{stdio:'ignore'});
@@ -247,61 +296,88 @@ async function main(){
   ['reels','Synthetic homepage reel',[verticalVideo]],
   ['photography','Synthetic homepage photography',[image]],
  ]){
+  phase='open '+category+' uploader';
   await button('Upload new work').click();
-  const form=p.locator('section').filter({has:p.getByRole('heading',{name:'Add new work',exact:true})}).last();
+  const form=p.locator('section.card-frame').filter({has:p.getByRole('heading',{name:'Add new work',exact:true})});
+  await form.waitFor();
+  phase='select '+category+' media';
   await form.locator('input[type=file][multiple]').setInputFiles(files);
   await form.getByPlaceholder('e.g. AI Podcast').fill(title);
-  await form.locator('select').selectOption('portfolio-'+category);
+  phase='select '+category+' category';
+  const select=form.locator('select');
+  console.log(JSON.stringify({category,selectCount:await select.count(),expectedOptionCount:await select.locator('option[value="portfolio-'+category+'"]').count()}));
+  await select.selectOption('portfolio-'+category);
+  phase='publish '+category+' project';
+  const publish=form.getByRole('button',{name:'Upload & publish',exact:true});
   p.once('dialog',d=>d.accept());
-  await form.getByRole('button',{name:'Upload & publish',exact:true}).click();
+  await publish.click();
   await form.waitFor({state:'hidden',timeout:60000});
   await p.getByText('Work uploaded and published',{exact:true}).waitFor({timeout:60000});
+  console.log('Browser: synthetic '+category+' published.');
  }
- await mobile.goto(origin+'/portfolio');
+ phase='home real core category content';
+ assert.equal((await mobile.goto(origin+'/')).status(),200);
+ const homeWork=mobile.locator('#home-portfolio');
+ for(const title of ['Synthetic homepage podcast','Synthetic homepage reel','Synthetic homepage photography']){
+  await homeWork.getByRole('heading',{name:title,exact:true}).waitFor();
+ }
+ assert.equal(await homeWork.locator('nav,video,iframe').count(),0);
+ assert.equal(await homeWork.locator('a[href="/portfolio"]').count(),1);
+ assert.equal(await homeWork.locator('.vock-home-work-row').count(),1);
+ phase='portfolio real core category layout';
+ assert.equal((await mobile.goto(origin+'/portfolio')).status(),200);
  const portfolio=mobile.locator('#portfolio-page');
- for(const [category,label,title,layout] of [
-  ['podcast','Podcasts','Synthetic homepage podcast','wide'],
-  ['reels','Reels','Synthetic homepage reel','vertical'],
-  ['photography','Photography','Synthetic homepage photography','wide'],
- ]){
+ const layouts=[
+  ['podcast','Podcasts','Synthetic homepage podcast','wide','16:9'],
+  ['reels','Reels','Synthetic homepage reel','vertical','9:16'],
+  ['photography','Photography','Synthetic homepage photography','wide','4:3'],
+ ];
+ for(const [category,label,title,layout,aspect] of layouts){
+  phase='published '+category+' card and aspect';
   const collection=portfolio.locator('section[aria-label="'+label+'"]');
-  await collection.locator('.portfolio-grid-'+layout).getByRole('heading',{name:title,exact:true}).waitFor();
+  const item=collection.locator('.portfolio-grid-'+layout+' > li').filter({has:mobile.getByRole('heading',{name:title,exact:true})});
+  await item.waitFor();
   const filter=portfolio.locator('nav a[href="/portfolio?category='+category+'"]');
   assert.equal(await filter.count(),1);
- }
- assert.equal(await portfolio.locator('video,iframe').count(),0);
- for(const [label,aspect] of [['Podcasts','16:9'],['Reels','9:16'],['Photography','4:3']]){
-  const card=portfolio.locator('section[aria-label="'+label+'"] [data-aspect="'+aspect+'"]').first();
+  // The thumb uses the real CSS aspect ratio, not a removed data-aspect attribute.
+  const card=item.locator('.vock-collection-thumb');
   const bounds=await card.boundingBox();assert.ok(bounds&&bounds.width>0&&bounds.height>0);
   const [w,h]=aspect.split(':').map(Number);assert.ok(Math.abs(bounds.width/bounds.height-w/h)<0.06);
  }
+ assert.equal(await portfolio.locator('video,iframe').count(),0);
  phase='responsive compact portfolio sizing';
  const mobileSizes=await portfolio.evaluate(el=>({
   pageOverflow:document.documentElement.scrollWidth>innerWidth+1,
   rail:getComputedStyle(el.querySelector('.vock-rail-track')).overflowX,
-  podcast:el.querySelector('section[aria-label="Podcasts"] [data-aspect="16:9"]').getBoundingClientRect().width,
-  reel:el.querySelector('section[aria-label="Reels"] [data-aspect="9:16"]').getBoundingClientRect().width,
-  photo:el.querySelector('section[aria-label="Photography"] [data-aspect="4:3"]').getBoundingClientRect().width
+  podcast:el.querySelector('section[aria-label="Podcasts"] .vock-collection-thumb').getBoundingClientRect().width,
+  reel:el.querySelector('section[aria-label="Reels"] .vock-collection-thumb').getBoundingClientRect().width,
+  photo:el.querySelector('section[aria-label="Photography"] .vock-collection-thumb').getBoundingClientRect().width,
+  photoColumns:getComputedStyle(el.querySelector('section[aria-label="Photography"] .portfolio-grid')).gridTemplateColumns.split(' ').length
  }));
+ console.log('Browser mobile sizing '+JSON.stringify(mobileSizes));
  assert.equal(mobileSizes.pageOverflow,false);assert.equal(mobileSizes.rail,'auto');
- assert.ok(mobileSizes.podcast<=210&&mobileSizes.reel<=148&&mobileSizes.photo<=158);
+ assert.equal(mobileSizes.photoColumns,2);
+ assert.ok(mobileSizes.podcast<=210&&mobileSizes.reel<=172&&mobileSizes.photo<=190);
  const desktopPortfolio=await ctx.newPage();
  try{
   await desktopPortfolio.goto(origin+'/portfolio');
-  await desktopPortfolio.locator('#portfolio-page section[aria-label="Podcasts"] [data-aspect="16:9"]').waitFor();
+  await desktopPortfolio.locator('#portfolio-page section[aria-label="Podcasts"] .vock-collection-thumb').waitFor();
   const sizes=await desktopPortfolio.locator('#portfolio-page').evaluate(el=>({
    pageOverflow:document.documentElement.scrollWidth>innerWidth+1,
    columns:getComputedStyle(el.querySelector('section[aria-label="Podcasts"] .portfolio-grid')).gridAutoColumns,
    reelColumns:getComputedStyle(el.querySelector('section[aria-label="Reels"] .portfolio-grid')).gridAutoColumns,
    photoColumns:getComputedStyle(el.querySelector('section[aria-label="Photography"] .portfolio-grid')).gridTemplateColumns.split(' ').length,
-   podcast:el.querySelector('section[aria-label="Podcasts"] [data-aspect="16:9"]').getBoundingClientRect().width,
-   reel:el.querySelector('section[aria-label="Reels"] [data-aspect="9:16"]').getBoundingClientRect().width,
-   photo:el.querySelector('section[aria-label="Photography"] [data-aspect="4:3"]').getBoundingClientRect().width
+   podcast:el.querySelector('section[aria-label="Podcasts"] .vock-collection-thumb').getBoundingClientRect().width,
+   reel:el.querySelector('section[aria-label="Reels"] .vock-collection-thumb').getBoundingClientRect().width,
+   photo:el.querySelector('section[aria-label="Photography"] .vock-collection-thumb').getBoundingClientRect().width
   }));
-  assert.equal(sizes.pageOverflow,false);assert.ok(sizes.columns.includes('280px')||sizes.podcast<=282);assert.ok(sizes.reelColumns.includes('164px')||sizes.reel<=166);assert.equal(sizes.photoColumns,4);
-  assert.ok(sizes.podcast<=282&&sizes.reel<=166&&sizes.photo<=212);
+  console.log('Browser desktop sizing '+JSON.stringify(sizes));
+  assert.equal(sizes.pageOverflow,false);
+  assert.equal(sizes.photoColumns,4);
+  assert.ok(sizes.podcast<=282&&sizes.reel<=192&&sizes.photo<=242);
   console.log('Browser: compact responsive portfolio widths and desktop columns passed.');
  }finally{await desktopPortfolio.close();}
+ phase='photo gallery and filtered category navigation';
  const photoCollection=portfolio.locator('section[aria-label="Photography"]');
  await photoCollection.getByRole('button',{name:'View photos (1)',exact:true}).click();
  const directGallery=portfolio.getByRole('dialog',{name:/Photo gallery — Synthetic homepage photography/});

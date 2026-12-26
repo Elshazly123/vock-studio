@@ -1,4 +1,5 @@
 "use client";
+import BookingSlotPreview from "./BookingSlotPreview";
 import StudioHealth from "./StudioHealth";
 import {listReelCountOffers} from "@/lib/reel-count-admin";
 import AdminShell from "./AdminShell";
@@ -63,6 +64,7 @@ const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
 
 type BookingRow = {
   conflict?: string;
+  requestState?:"deposit"|"review"|"expired"|"overdue_review"|null;
   id: string;
   customerName: string;
   customerPhone: string;
@@ -249,6 +251,8 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
   }
 
   async function confirm(id:string){
+    const request=bookings.find(b=>b.id===id);
+    if((request?.requestState==="expired"||request?.requestState==="overdue_review")&&!window.confirm("الطلب تجاوز المهلة أو بدأ موعده. راجع الإيصال والموعد مع العميل قبل التأكيد. هل تريد المتابعة؟"))return;
     try{const result=await confirmBooking(id,waConsent[id]===true);if(result.error){window.alert(result.error);return;}if("whatsapp" in result&&result.whatsapp==="not_sent")window.alert("تم تأكيد الحجز، لكن لم يتم إرسال الواتساب. راجع مركز الرسائل.");refreshAfterChange();}
     catch{window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
   }
@@ -378,7 +382,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                       <span className="text-xs text-neutral-600">—</span>
                     )}
                   </td>
-                  <td className={"py-2 pr-2 " + st.cls}><span className="va-status" data-status={b.status}>{st.label}</span>{b.conflict&&<strong className="mt-1 block max-w-44 whitespace-normal text-xs text-amber-300">{b.conflict==="confirmed"?"تعارض مع حجز مؤكد أو ساعة التجهيز":b.conflict==="review"?"طلب متعارض قيد المراجعة. راجع التحويلات قبل التأكيد":"طلب تاني على نفس الفترة أو ساعة التجهيز"}</strong>}</td>
+                  <td className={"py-2 pr-2 " + st.cls}><span className="va-status" data-status={b.status}>{b.requestState==="expired"?"انتهت مهلة الطلب":b.requestState==="overdue_review"?"مراجعة تحويل متأخرة":st.label}</span>{b.conflict&&<strong className="mt-1 block max-w-44 whitespace-normal text-xs text-amber-300">{b.conflict==="confirmed"?"تعارض مع حجز مؤكد أو ساعة التجهيز":b.conflict==="review"?"طلب متعارض قيد المراجعة. راجع التحويلات قبل التأكيد":"طلب تاني على نفس الفترة أو ساعة التجهيز"}</strong>}</td>
                   <td className="py-2 pr-2">
                     <div className="flex gap-2">
                       {["pending_deposit","pending_verification"].includes(b.status) && (<>
@@ -1457,6 +1461,7 @@ function ManualBookingForm({
         <input dir="ltr" placeholder="الإيميل (اختياري)" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100" />
         <input placeholder="ملاحظات (اختياري)" value={notes} onChange={(e) => setNotes(e.target.value)} className="rounded-sm border border-neutral-800 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 sm:col-span-2" />
       </div>
+      <BookingSlotPreview setId={setId} date={date} startTime={startTime} hours={tierHours} disabled={saving}/>
       <label className="mt-3 flex items-center gap-2 text-xs text-neutral-300"><input type="checkbox" checked={manualConsent} onChange={e=>setManualConsent(e.target.checked)}/> العميل وافق على استقبال رسالة تأكيد الحجز فقط عبر واتساب</label>
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
       <button onClick={handleSubmit} disabled={saving} className="mt-3 rounded-sm bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">

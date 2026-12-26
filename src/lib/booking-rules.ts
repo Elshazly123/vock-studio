@@ -145,3 +145,17 @@ export async function availabilitySnapshot(setId:string,value:string){
  const blocks=rows.filter(row=>row.kind==="block"&&row.date!==null);
  return {active:rows.some(row=>row.kind==="set"),existing,blocked:{today:blocks.some(row=>row.date!<lt),tomorrow:blocks.some(row=>row.date!>=lt)}};
 }
+
+// Shared capacity reason for admin and public availability; historical occupancy
+// remains visible in the admin timeline, while past public starts are never offered.
+export function scheduleReason(startTime:string,hours:number,existing:Parameters<typeof overlaps>[2][],blocked:{today:boolean;tomorrow:boolean}){
+ if(overlapsBlockedDay(startTime,hours,blocked))return "closed" as const;
+ if(existing.some(other=>overlaps(startTime,hours,other)))return "booked" as const;
+ if(existing.some(other=>conflictsWithTurnover(startTime,hours,other)))return "turnover" as const;
+ return "" as const;
+}
+export function bookingRequestState(status:string,createdAt:Date,date:string,startTime:string,now=new Date()){
+ if(status==="pending_deposit")return now.getTime()-createdAt.getTime()>=7200000||!isFutureBookingSlot(date,startTime,now)?"expired" as const:"deposit" as const;
+ if(status==="pending_verification")return isFutureBookingSlot(date,startTime,now)?"review" as const:"overdue_review" as const;
+ return null;
+}

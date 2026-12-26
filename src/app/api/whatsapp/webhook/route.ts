@@ -1,3 +1,4 @@
+import {recordIncident} from "@/lib/incidents";
 import {prisma} from "@/lib/prisma";
 import {whatsappConfig} from "@/lib/whatsapp-config";
 import {validSignature,safeEqual,validPrevious,egyptPhone} from "@/lib/whatsapp-policy";
@@ -33,6 +34,6 @@ export async function POST(req:Request){
    }
   }
  }
- }catch{return new Response("Retry",{status:503});}
+ }catch(error){await recordIncident("whatsapp.webhook",error);return new Response("Retry",{status:503});}
  return new Response("OK");
 }

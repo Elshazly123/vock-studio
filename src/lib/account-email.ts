@@ -1,3 +1,4 @@
+import {providerFailureCode} from "./incident-policy";
 import { ADMIN_ORIGIN, PUBLIC_ORIGIN } from "./admin-host";
 
 type DeliveryEnv = Record<string, string | undefined>;
@@ -17,6 +18,11 @@ export function accountEmailConfig(recipient: string, env: DeliveryEnv = process
   } catch { return null; }
 }
 
+async function mailIncident(code:string){
+  // Logging cannot change the apparent outcome or expose an account address.
+  try {const {recordIncidentCode}=await import("./incidents"); await recordIncidentCode("email.send",code);}
+  catch {console.error(JSON.stringify({type:"vock.incident",operation:"email.send",code}));}
+}
 export async function sendAccountLink(config: NonNullable<ReturnType<typeof accountEmailConfig>>, recipient: string, purpose: "reset" | "verify_email", token: string) {
   const path = purpose === "reset" ? "/admin/reset-password" : "/admin/account/verify";
   const link = `${config.origin}${path}#token=${encodeURIComponent(token)}`;
@@ -31,6 +37,7 @@ export async function sendAccountLink(config: NonNullable<ReturnType<typeof acco
       }),
       cache: "no-store", signal: AbortSignal.timeout(5000), redirect: "error",
     });
+    if(!response.ok)await mailIncident(providerFailureCode(response.status));
     return response.ok;
-  } catch { return false; }
+  } catch { await mailIncident("provider_unavailable");return false; }
 }

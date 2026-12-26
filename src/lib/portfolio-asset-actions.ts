@@ -1,4 +1,5 @@
 "use server";
+import {recordIncident,recordIncidentCode} from "./incidents";
 import {randomUUID} from "node:crypto";
 import {getCurrentUser} from "./session";
 import {prisma} from "./prisma";
@@ -8,7 +9,7 @@ import {storageReady,makeUploadUrl,verifyAsset,removeAssetFile} from "./portfoli
 async function actor(){const u=await getCurrentUser();if(!u||!(u.isOwner||u.canPortfolio))throw Error("Forbidden");return u;}
 export async function portfolioStorageStatus(){await actor();return storageReady();}
 export async function preparePortfolioUpload(input:unknown){
- const u=await actor();const p=uploadInput.safeParse(input);if(!p.success)return {error:"Invalid format or file size."};if(!storageReady())return {error:"Portfolio storage is not connected to this environment."};
+ const u=await actor();const p=uploadInput.safeParse(input);if(!p.success)return {error:"Invalid format or file size."};if(!storageReady()){await recordIncidentCode("portfolio.upload","storage_config");return {error:"Portfolio storage is not connected to this environment."};}
  const {projectId,mime,bytes}=p.data,id=randomUUID(),pathname=assetPath(projectId,id,mime),uploadExpiresAt=new Date(Date.now()+30*60000);
  const r=await serializable(async tx=>{
   const project=await tx.portfolioProject.findUnique({where:{id:projectId},select:{publishedAt:true}});
@@ -21,7 +22,7 @@ export async function preparePortfolioUpload(input:unknown){
  });
  if("error" in r)return r;
  try{return {id,url:await makeUploadUrl(pathname,mime,bytes,uploadExpiresAt.getTime())};}
- catch{return {error:"Unable to authorize upload. Remove the pending item after its upload window expires."};}
+ catch(error){await recordIncident("portfolio.upload",error);return {error:"Unable to authorize upload. Remove the pending item after its upload window expires."};}
 }
 export async function finishPortfolioUpload(id:string){
  const u=await actor();if(!recordId.safeParse(id).success)return {error:"Invalid media."};
@@ -34,7 +35,7 @@ export async function finishPortfolioUpload(id:string){
    if(!row||row.deletingAt||row.project.publishedAt)return {error:"Unpublish the project first."};
    await tx.portfolioAsset.update({where:{id},data:{readyAt:new Date()}});return {ok:true};
   });
- }catch(e){console.warn("portfolio.verify.failed",{name:e instanceof Error?e.name:"unknown"});return {error:"Unable to verify the uploaded file. Try finishing again."};}
+ }catch(e){await recordIncident("portfolio.verify",e);return {error:"Unable to verify the uploaded file. Try finishing again."};}
 }
 export async function removePortfolioAsset(id:string){
  const u=await actor();if(!recordId.safeParse(id).success)return {error:"Invalid media."};
@@ -51,5 +52,5 @@ export async function removePortfolioAsset(id:string){
   });
   if(!hidden)return {error:"Project changed. Refresh first."};
   await removeAssetFile(a.pathname);await prisma.portfolioAsset.deleteMany({where:{id,readyAt:null,deletingAt:{not:null}}});return {ok:true};
- }catch{return {error:"Unable to remove the file. Retry from the media list."};}
+ }catch(error){await recordIncident("portfolio.remove",error);return {error:"Unable to remove the file. Retry from the media list."};}
 }

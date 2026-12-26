@@ -8,6 +8,7 @@ export async function confirmBookingInTransaction(tx:Prisma.TransactionClient,bo
       return { error: "الحجز غير موجود" };
     }
     if (booking.status === "confirmed") return { ok: true, newlyConfirmed:false };
+    if(!await tx.set.findFirst({where:{id:booking.setId,isActive:true},select:{id:true}}))return {error:"اللوكيشن غير متاح. راجع الطلب مع الإدارة"};
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
       booking.startTime, booking.tierHours, booking.id);
     if (conflict) return { error: conflict };
@@ -26,6 +27,7 @@ export async function submitProofInTransaction(tx:Prisma.TransactionClient,booki
     if (!booking) return { error: "الحجز غير موجود" };
     if (booking.status === "cancelled") return {error:"الحجز ملغي"};
     if (booking.status !== "pending_deposit") return { ok: true };
+    if(!await tx.set.findFirst({where:{id:booking.setId,isActive:true},select:{id:true}}))return {error:"اللوكيشن غير متاح. لو حوّلت العربون تواصل مع الإدارة بالإيصال"};
     if(!isFutureBookingSlot(booking.date.toISOString().slice(0,10),booking.startTime))return {error:"موعد الحجز بدأ أو انتهى. تواصل مع الإدارة لمراجعة التحويل."};
     const conflict = await bookingConflict(tx, booking.setId, booking.date.toISOString().slice(0, 10),
       booking.startTime, booking.tierHours, booking.id);

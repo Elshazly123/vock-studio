@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Locale } from "@/lib/i18n";
 import {
-  changeAccountPassword, generateBackupCodes, removeRecoveryEmail, requestRecoveryEmail, resetStaffPassword,
+  changeAccountPassword, generateBackupCodes, removeRecoveryEmail, requestRecoveryEmail, resetStaffPassword, revokeAllAdminSessions,
 } from "@/lib/account-actions";
 import { AccountField, AccountMessage, PasswordField, accountInput, adminText } from "./AdminAccountUI";
 
-type Section = "password" | "email" | "codes" | "staff";
+type Section = "password" | "email" | "codes" | "staff" | "sessions";
 
 export default function AccountSecuritySettings({ locale, forced, verifiedEmail, unusedCodes, staff }: {
   locale: Locale; forced: boolean; verifiedEmail?: string | null; unusedCodes?: number; staff: { id: string; name: string; username: string }[];
@@ -33,6 +33,9 @@ export default function AccountSecuritySettings({ locale, forced, verifiedEmail,
         !window.confirm(locale === "ar"
           ? "هيتم إلغاء كل الرموز الاحتياطية القديمة غير المستخدمة. هل تريد المتابعة؟"
           : "All unused backup codes will be invalidated. Continue?")) return;
+    if (section === "sessions" && !window.confirm(locale === "ar"
+      ? "سيتم تسجيل خروج حسابك من جميع الأجهزة بما فيها الجهاز الحالي. هل تريد المتابعة؟"
+      : "Sign this account out on all devices, including this one?")) return;
     if (section === "codes") setCodes([]);
     setBusy(section);
     setNotice(undefined);
@@ -44,6 +47,12 @@ export default function AccountSecuritySettings({ locale, forced, verifiedEmail,
           return;
         }
         const result = await changeAccountPassword(current, read("new"));
+        if ("error" in result) throw new Error();
+        form.reset();
+        router.replace("/admin/login");
+        router.refresh();
+      } else if (section === "sessions") {
+        const result = await revokeAllAdminSessions(current);
         if ("error" in result) throw new Error();
         form.reset();
         router.replace("/admin/login");
@@ -127,6 +136,11 @@ export default function AccountSecuritySettings({ locale, forced, verifiedEmail,
         {button(s.change)}
       </>)}
       {!forced && <>
+        {sectionForm("sessions", locale === "ar" ? "إدارة جلسات تسجيل الدخول" : "Login sessions", <>
+          <p className="text-sm text-neutral-400">{locale === "ar" ? "لو جهاز اتفقد أو شكيت في دخول غير مصرح به، سجّل خروج حسابك من كل الأجهزة. ستحتاج إلى تسجيل الدخول مرة أخرى." : "If a device is lost or you suspect unauthorized access, sign this account out on every device. You will need to sign in again."}</p>
+          {current()}
+          {button(locale === "ar" ? "تسجيل الخروج من جميع الأجهزة" : "Sign out on all devices")}
+        </>)}
         {sectionForm("email", s.verify, <>
           <p className="break-all text-sm text-neutral-400">{verifiedEmail || s.unset}</p>
           <AccountField label={s.email} name="email" type="email" autoComplete="email" maxLength={254} dir="ltr" required />
