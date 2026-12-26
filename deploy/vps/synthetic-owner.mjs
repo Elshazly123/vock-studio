@@ -10,6 +10,7 @@ const db=new PrismaClient();
 try{
  if(await db.teamMember.count()!==0)throw Error("Refusing to change existing accounts");
  await db.teamMember.create({data:{id:"qa-owner",name:"Rehearsal owner",username:"qa-owner",passwordHash:await bcrypt.hash(password,10),isOwner:true,canBookings:true,canSets:true,canPricing:true,canTeam:true,canSettings:true,canPortfolio:true}});
- console.log("Synthetic QA owner created.");
+ await db.teamMember.create({data:{id:"qa-staff",name:"Rehearsal staff",username:"qa-staff",passwordHash:await bcrypt.hash(password,10),isOwner:false,canBookings:true,canSettings:true}});
+ console.log("Synthetic QA owner and staff created.");
 }catch{console.error("Synthetic owner setup failed.");process.exitCode=1;}
 finally{await db.$disconnect();}
