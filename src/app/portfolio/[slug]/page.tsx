@@ -10,6 +10,8 @@ import { ProjectCover, ProjectPlay, portfolioCopy, projectText } from "@/compone
 import { getLocale } from "@/lib/locale";
 import { canManagePortfolio, coverPath, projectVideo, projectSelect, publicPortfolioWhere,mediaPath } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
+import ShareProject from "@/components/ShareProject";
+import {siteOrigin} from "@/lib/deployment";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> };
 
@@ -40,9 +42,11 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   const strings = portfolioCopy[locale];
   const text = projectText(project, locale);
   const source = projectVideo(project);
-  const link=await prisma.studioLink.findUnique({where:{project:project.id}});
+  const [link,contact,related]=await Promise.all([
+   prisma.studioLink.findUnique({where:{project:project.id}}),getContactSettings(),
+   preview?[]:prisma.portfolioProject.findMany({where:{...publicPortfolioWhere(),categoryId:project.categoryId,id:{not:project.id}},select:projectSelect,take:3,orderBy:[{position:"asc"},{id:"asc"}]})
+  ]);
   const location=link?await prisma.set.findFirst({where:{id:link.location,isActive:true},select:{slug:true,name:true,nameEn:true}}):null;
-  const contact=await getContactSettings();
   const photos=project.assets.filter(a=>a.kind==="image").map(a=>mediaPath(a.id));
   const ar=locale==="ar";
   // Protected click-to-play media is not promised as a Google-indexable video.
@@ -55,7 +59,7 @@ export default async function ProjectPage({ params, searchParams }: Props) {
   return (
     <article className="portfolio-shell py-10 sm:py-16">
       {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
-      <Link className="text-sm text-neutral-300 underline hover:text-orange-400" href="/portfolio">{strings.back}</Link>
+      <Link className="text-sm text-neutral-300 underline hover:text-orange-400" href={"/portfolio?category="+encodeURIComponent(project.category.slug)}>{strings.back}</Link>
       {preview && <p className="mt-5 w-fit rounded-sm border border-orange-500 px-3 py-1 text-sm text-orange-300">{strings.preview}</p>}
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.48fr)] lg:gap-14">
         <div className={`relative w-full overflow-hidden rounded-sm bg-neutral-900 ${project.orientation === "portrait" ? (source?"mx-auto max-w-[22rem] aspect-[9/16]":"mx-auto max-w-[26rem] aspect-[4/5]") : (source?"aspect-video":"aspect-[4/3]")}`}>
@@ -69,13 +73,15 @@ export default async function ProjectPage({ params, searchParams }: Props) {
           {project.client && <p className="break-words text-neutral-300">{project.client}</p>}
           {text.description && <p className="whitespace-pre-line break-words leading-relaxed text-neutral-300">{text.description}</p>}
           {location&&<Link className="btn-primary" href={"/sets/"+location.slug}>{ar?"احجز نفس اللوكيشن":"Book this set"} · {ar?location.name:location.nameEn||location.name}</Link>}
-          <a className={location?"btn-secondary":"btn-primary"} href={toWhatsappLink(contact.whatsappNumber,(ar?"حابب أصوّر حاجة زي ":"I'd like a shoot similar to ")+text.title+" · "+OFFICIAL_ORIGIN+"/portfolio/"+project.slug)}>{ar?"اطلب شغل مشابه":"Plan a similar shoot"}</a>
+          <a className={location?"btn-secondary":"btn-primary"} target="_blank" rel="noopener noreferrer" href={toWhatsappLink(contact.whatsappNumber,(ar?"حابب أصوّر حاجة زي ":"I'd like a shoot similar to ")+text.title+" · "+OFFICIAL_ORIGIN+"/portfolio/"+project.slug)}>{ar?"اطلب شغل مشابه":"Plan a similar shoot"}</a>
+          {!preview&&<div className="flex flex-wrap gap-3 pt-2"><Link className="btn-secondary" href={"/pricing?service="+encodeURIComponent(project.category.slug)+(["photography","commercial"].includes(project.category.slug)?"#custom":"#prices")}>{ar?"شاهد الباقات والأسعار":"Browse packages & pricing"}</Link><ShareProject ar={ar} url={(siteOrigin()??OFFICIAL_ORIGIN)+"/portfolio/"+project.slug}/></div>}
         </div>
       </div>
       {source&&photos.length>0&&<section className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-800 bg-neutral-900/40 p-6">
         <div><h2 className="portfolio-display text-2xl">{ar?"صور من المشروع":"Project gallery"}</h2><p className="mt-2 text-sm text-neutral-400">{photos.length} {ar?"صور":"photos"}</p></div>
         <PortfolioPhotoGallery photos={photos} title={text.title} ar={ar}/>
       </section>}
+    {!preview&&related.length>0&&<section className="mt-12 border-t border-neutral-800 pt-6" aria-label={ar?"أعمال مشابهة":"Related work"}><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="portfolio-display text-2xl">{ar?"أعمال مشابهة":"Related work"}</h2><Link className="text-sm text-orange-300 underline" href={"/portfolio?category="+encodeURIComponent(project.category.slug)}>{ar?"عرض القسم":"View collection"}</Link></div><ul className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{related.map(item=>{const label=projectText(item,locale);return <li key={item.id}><Link href={"/portfolio/"+item.slug} className="group block overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900/40 hover:border-orange-500"><div className="relative aspect-video overflow-hidden bg-black"><ProjectCover project={item} className="!object-contain"/></div><div className="p-3"><h3 className="break-words font-semibold text-neutral-100 group-hover:text-orange-300">{label.title}</h3>{label.service&&<p className="mt-1 text-xs text-neutral-400">{label.service}</p>}</div></Link></li>})}</ul></section>}
     </article>
   );
 }

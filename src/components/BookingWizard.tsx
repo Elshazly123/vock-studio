@@ -8,6 +8,7 @@ import PackagePicker, { type SelectedPackage } from "./PackagePicker";
 import { createBooking, getAvailableSlots, joinWaitlist, validateBookingCoupon, type SlotStatus } from "@/lib/booking-actions";
 import {nextDay} from "@/lib/agenda-metrics";
 import {clock} from "@/lib/package-choice";
+import {sessionDuration} from "@/lib/public-package-catalog";
 import { localizeCategory, cancellationPolicy, hoursLabel, formatEGP, depositFor, isHoursPackage, type PricingCategoryData, type DepositPolicyData } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -50,7 +51,7 @@ export default function BookingWizard({
       price: tier.price,
       original: tier.original,
       deposit: depositFor(tier.price,cat.key,depositPolicy),
-      name: localizeCategory(cat,locale).label + " · " + tier.hours + " " + hoursLabel(tier.hours, locale),
+      name: localizeCategory(cat,locale).label + " · " + sessionDuration(tier.hours,locale),
     };
   })();
 

@@ -19,7 +19,7 @@ export default function PortfolioPhotoGallery({photos,title,ar,overlay=false,com
  onKeyDown={e=>{if(count>1&&["ArrowRight","ArrowLeft"].includes(e.key)){e.preventDefault();move(e.key==="ArrowRight"?(ar?-1:1):(ar?1:-1));}}}>
  <div className="mb-4 flex items-center justify-between gap-3"><strong className="min-w-0 break-words">{title}</strong><form method="dialog"><button className="btn-secondary">{ar?"إغلاق":"Close"}</button></form></div>
  {open&&<><div className="flex min-h-40 items-center justify-center bg-black">
- <PortfolioViewImage key={photos[index]} src={photos[index]} alt={title+" — "+(index+1)} className="max-h-[68dvh] w-full object-contain" decoding="async" />
+ <PortfolioViewImage key={photos[index]} src={photos[index]} alt={title+" — "+(index+1)} className="max-h-[68dvh] w-full object-contain" decoding="async" fallback={<p role="status" className="p-8 text-sm text-neutral-300">{ar?"تعذر تحميل الصورة.":"This photo could not be loaded."}</p>} />
  </div><div className="mt-4 flex items-center justify-between gap-3">
  <button type="button" className="btn-secondary" disabled={count<2} onClick={()=>move(-1)}>{ar?"السابق":"Previous"}</button>
  <span aria-live="polite" className="font-mono text-sm">{index+1} / {count}</span>
