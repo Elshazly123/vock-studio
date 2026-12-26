@@ -296,14 +296,21 @@ async function main(){
   ['reels','Synthetic homepage reel',[verticalVideo]],
   ['photography','Synthetic homepage photography',[image]],
  ]){
-  phase='upload '+category+' project';
+  phase='open '+category+' uploader';
   await button('Upload new work').click();
-  const form=p.locator('section').filter({has:p.getByRole('heading',{name:'Add new work',exact:true})}).last();
+  const form=p.locator('section.card-frame').filter({has:p.getByRole('heading',{name:'Add new work',exact:true})});
+  await form.waitFor();
+  phase='select '+category+' media';
   await form.locator('input[type=file][multiple]').setInputFiles(files);
   await form.getByPlaceholder('e.g. AI Podcast').fill(title);
-  await form.getByLabel('Category',{exact:true}).selectOption('portfolio-'+category);
+  phase='select '+category+' category';
+  const select=form.locator('select');
+  console.log(JSON.stringify({category,selectCount:await select.count(),expectedOptionCount:await select.locator('option[value="portfolio-'+category+'"]').count()}));
+  await select.selectOption('portfolio-'+category);
+  phase='publish '+category+' project';
+  const publish=form.getByRole('button',{name:'Upload & publish',exact:true});
   p.once('dialog',d=>d.accept());
-  await form.getByRole('button',{name:'Upload & publish',exact:true}).click();
+  await publish.click();
   await form.waitFor({state:'hidden',timeout:60000});
   await p.getByText('Work uploaded and published',{exact:true}).waitFor({timeout:60000});
   console.log('Browser: synthetic '+category+' published.');
