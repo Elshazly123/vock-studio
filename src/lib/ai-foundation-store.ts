@@ -25,14 +25,20 @@ export async function recordAiUsage(audience:Audience,topic:Topic,outcome:UsageO
 async function owner(){const user=await getCurrentUser();if(!user||!managerAllowed(user))throw Error("forbidden");return user}
 export async function getAiControlView(){
  await owner();
- const [control,usage,pending,decided,events]=await Promise.all([
+ const [control,usage,pending,decided,lastSettings]=await Promise.all([
   getAiControl(),
   prisma.aiUsageHour.groupBy({by:["audience","outcome"],where:{hour:{gte:new Date(Date.now()-30*86400000)}},_sum:{hits:true}}),
   prisma.aiApproval.findMany({where:{status:"pending"},orderBy:[{requestedAt:"desc"},{id:"desc"}],take:25,select:{id:true,kind:true,status:true,requestedAt:true,decidedAt:true}}),
   prisma.aiApproval.findMany({where:{status:{not:"pending"}},orderBy:[{requestedAt:"desc"},{id:"desc"}],take:25,select:{id:true,kind:true,status:true,requestedAt:true,decidedAt:true}}),
-  prisma.accountAudit.findMany({where:{event:{startsWith:"ai."}},orderBy:{createdAt:"desc"},take:20,select:{event:true,createdAt:true}})
+  prisma.aiControl.findUnique({where:{id:"main"},select:{updatedAt:true,updatedBy:true}})
  ]);
- return {control,modelCallsAllowed:permittedModelCalls(control,process.env),usage:usage.map(x=>({audience:x.audience,outcome:x.outcome,hits:x._sum.hits??0})),approvals:[...pending,...decided].map(x=>({...x,requestedAt:x.requestedAt.toISOString(),decidedAt:x.decidedAt?.toISOString()??null})),events:events.map(x=>({...x,createdAt:x.createdAt.toISOString()}))};
+ const reviews=[...pending,...decided];
+ // Do not widen the existing append-only AccountAudit table privileges. The UI
+ // derives recent review events from AI-specific records and the latest setting.
+ const events=reviews.flatMap(x=>[{event:"ai.review.requested",createdAt:x.requestedAt},...(x.decidedAt?[{event:x.status==="approved"?"ai.review.approved":"ai.review.rejected",createdAt:x.decidedAt}]:[])]);
+ if(lastSettings?.updatedBy)events.push({event:"ai.settings.updated",createdAt:lastSettings.updatedAt});
+ events.sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime());
+ return {control,modelCallsAllowed:permittedModelCalls(control,process.env),usage:usage.map(x=>({audience:x.audience,outcome:x.outcome,hits:x._sum.hits??0})),approvals:reviews.map(x=>({...x,requestedAt:x.requestedAt.toISOString(),decidedAt:x.decidedAt?.toISOString()??null})),events:events.slice(0,20).map(x=>({...x,createdAt:x.createdAt.toISOString()}))};
 }
 export async function applyAiControl(value:unknown){
  const user=await owner();const cmd=parseControlCommand(value);
