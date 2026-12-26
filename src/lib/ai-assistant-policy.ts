@@ -27,7 +27,7 @@ export function parseAssistantInput(value:unknown,mode:"customer"|"manager"){
  const v=value as Record<string,unknown>;
  if(Object.keys(v).some(k=>!["locale","question","topic"].includes(k)))return null;
  if(v.locale!=="ar"&&v.locale!=="en")return null;
- const locale=v.locale;
+ const locale:Language=v.locale;
  if(mode==="manager"){
   if(v.question!==undefined||typeof v.topic!=="string"||!managerTopics.includes(v.topic as ManagerTopic))return null;
   return {locale,topic:v.topic as ManagerTopic};
