@@ -550,3 +550,35 @@ model WhatsAppOptOut {
  phone String @id
  createdAt DateTime @default(now())
 }
+
+
+// AI foundation: private controls, anonymous aggregated telemetry, manual review only.
+model AiControl {
+  id String @id
+  managerEnabled Boolean @default(true)
+  customerEnabled Boolean @default(true)
+  managerTopics String[]
+  customerTopics String[]
+  modelMonthlyLimit Int @default(0)
+  version Int @default(0)
+  updatedAt DateTime @default(now())
+  updatedBy String?
+}
+model AiUsageHour {
+  hour DateTime
+  audience String
+  topic String
+  outcome String
+  hits Int @default(1)
+  @@id([hour,audience,topic,outcome])
+}
+model AiApproval {
+  id String @id
+  kind String
+  status String @default("pending")
+  requestedBy String
+  requestedAt DateTime @default(now())
+  decidedBy String?
+  decidedAt DateTime?
+  @@index([status,requestedAt])
+}

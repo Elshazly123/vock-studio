@@ -32,7 +32,7 @@ export async function recordConversionVisit(input:unknown):Promise<boolean>{
       AND ((${event==="portfolio"} AND NOT "sawPortfolio") OR (${event==="booking"} AND NOT "openedBooking"))
     `;
    }
-   if(["service","video","whatsapp","package","quote"].includes(event)){
+   if(["service","video","whatsapp","package","quote","assistant","assistant_result","assistant_booking","assistant_quote"].includes(event)){
     await tx.$executeRaw`
      INSERT INTO public."StudioEvent"(visit,event)
      SELECT id,${event} FROM public."ConversionVisit" WHERE id=${id} AND "createdAt">CURRENT_TIMESTAMP-interval '1 day'
@@ -57,9 +57,11 @@ export async function loadConversionReport(days:unknown):Promise<ConversionRow[]
   ), events AS (
    SELECT e.visit,
     max(substring(e.event from 9)) FILTER (WHERE e.event IN ('channel:paid','channel:organic','channel:social','channel:messaging','channel:referral','channel:direct','channel:unclassified')) AS channel,
-    max(substring(e.event from 7)) FILTER (WHERE e.event IN ('entry:home','entry:services','entry:pricing','entry:sets','entry:portfolio','entry:booking','entry:unknown')) AS entry,
+    max(substring(e.event from 7)) FILTER (WHERE e.event IN ('entry:home','entry:services','entry:pricing','entry:sets','entry:portfolio','entry:booking','entry:assistant','entry:unknown')) AS entry,
     bool_or(e.event='service') AS service,bool_or(e.event='package') AS package,
-    bool_or(e.event='video') AS video,bool_or(e.event='whatsapp') AS whatsapp,bool_or(e.event='quote') AS quote
+    bool_or(e.event='video') AS video,bool_or(e.event='whatsapp') AS whatsapp,bool_or(e.event='quote') AS quote,
+    bool_or(e.event='assistant') AS assistant,bool_or(e.event='assistant_result') AS assistant_result,
+    bool_or(e.event='assistant_booking') AS assistant_booking,bool_or(e.event='assistant_quote') AS assistant_quote
    FROM public."StudioEvent" e JOIN cohort v ON v.id=e.visit GROUP BY e.visit
   ), per_visit AS (
    SELECT v.id,v.source,v."sawPortfolio",v."openedBooking",
@@ -80,6 +82,9 @@ export async function loadConversionReport(days:unknown):Promise<ConversionRow[]
    count(*) FILTER (WHERE e.video)::int AS videos,count(*) FILTER (WHERE e.whatsapp)::int AS whatsapp,
    count(*) FILTER (WHERE e.quote)::int AS quotes,count(*) FILTER (WHERE v.receipts>0)::int AS receipts,
    count(*) FILTER (WHERE v.bookings>0)::int AS "submittedVisits",
+   count(*) FILTER (WHERE e.assistant)::int AS "assistantVisits",count(*) FILTER (WHERE e.assistant_result)::int AS "assistantResults",
+   count(*) FILTER (WHERE e.assistant_booking)::int AS "assistantBookingClicks",count(*) FILTER (WHERE e.assistant_quote)::int AS "assistantQuoteClicks",
+   count(*) FILTER (WHERE e.assistant AND v.confirmed>0)::int AS "assistantConfirmedVisits",
    count(*) FILTER (WHERE v.confirmed>0)::int AS "confirmedVisits",
    sum(v.bookings)::int AS bookings,sum(v.pending)::int AS pending,
    sum(v.confirmed)::int AS confirmed,sum(v.cancelled)::int AS cancelled,

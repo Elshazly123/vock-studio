@@ -38,3 +38,6 @@ test("Arabic paths share coarse entry and event classification without identifyi
  assert.equal(conversionEvent("/services/podcast-studio-cairo"),"service");
  for(const path of ["/portfolio/upload","/portfolio/cover","/portfolio/media","/quote/secret","/book/confirm/secret","/admin","/ar/policy"]){assert.equal(conversionEvent(path),null);}
 });
+
+import {CONVERSION_EVENTS} from "../src/lib/conversion-policy";
+test("assistant path and fixed events are measured without including arbitrary request details",()=>{assert.equal(conversionEntry("/assistant"),"assistant");assert.equal(conversionEvent("/assistant"),"assistant");assert.equal(conversionEvent("/api/assistant"),null);for(const event of ["assistant_result","assistant_booking","assistant_quote"] as const)assert.ok(CONVERSION_EVENTS.includes(event));});

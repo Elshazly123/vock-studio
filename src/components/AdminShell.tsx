@@ -7,6 +7,7 @@ import type {Locale} from "@/lib/i18n";
 import {adminNavigation,type AdminSection} from "@/lib/admin-navigation";
 import {logout} from "@/lib/admin-actions";
 import AdminTools from "./AdminTools";
+import ChatWidget from "./ChatWidget";
 import LanguageSwitcher from "./LanguageSwitcher";
 import "./admin-v3.css";
 
@@ -44,5 +45,6 @@ export default function AdminShell({user,locale,active,onNavigate,children}:{use
    <header className="va-topbar"><div className="va-heading"><button type="button" className="va-menu" aria-expanded={menu} aria-controls="va-navigation" onClick={()=>setMenu(x=>!x)}>{menu?t("إغلاق القائمة","Close menu"):t("القائمة","Menu")}</button><div><span>{t("لوحة الإدارة","Control Center")}</span><strong>{current?(ar?current.ar:current.en):t("نظرة عامة","Overview")}</strong></div></div><div className="va-top-actions"><AdminTools user={user} locale={locale}/>{current&&<button type="button" className="va-top-tool va-pin-btn" aria-pressed={pins.includes(current.id)} onClick={togglePin}>{pins.includes(current.id)?t("إزالة الاختصار","Unpin"):t("تثبيت القسم","Pin section")}</button>}<LanguageSwitcher locale={locale}/><Link className="va-link-button" href="/admin/account">{t("حسابي","My account")}</Link></div></header>
    <div className="va-main" onKeyDown={e=>{if(e.key==="Escape")setMenu(false)}}>{children}</div>
   </div>
+  {user.isOwner&&<ChatWidget ar={ar} owner key={user.id}/>}
  </div>
 }

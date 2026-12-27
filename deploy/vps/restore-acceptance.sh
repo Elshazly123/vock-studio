@@ -48,7 +48,7 @@ fingerprint vock_vps_rehearsal > "$tmp/source.rows"
 fingerprint vock_vps_restore_check > "$tmp/restored.rows"
 # The isolated release schema contains 40 Prisma models plus the SQL-only capacity guard.
 # Check the full inventory and compare every row fingerprint; do not silently accept fewer tables.
-expected_tables=41
-[[ "$(wc -l < "$tmp/source.rows")" -eq "$expected_tables" ]] || { echo 'Expected 41 public table fingerprints, including accounting, incident and WhatsApp tables'; exit 1; }
+expected_tables=44
+[[ "$(wc -l < "$tmp/source.rows")" -eq "$expected_tables" ]] || { echo 'Expected 44 public table fingerprints, including AI control and review tables'; exit 1; }
 cmp -s "$tmp/source.rows" "$tmp/restored.rows" || { echo 'Restored data fingerprint mismatch'; exit 1; }
 echo "Actual pg_restore: $expected_tables table fingerprints, schema/ACLs and media hashes match."

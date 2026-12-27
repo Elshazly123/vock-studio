@@ -3,9 +3,9 @@ export const CONVERSION_SOURCES=["facebook","instagram","google","tiktok","whats
 export type ConversionSource=typeof CONVERSION_SOURCES[number];
 export const CONVERSION_CHANNELS=["paid","organic","social","messaging","referral","direct","unclassified"] as const;
 export type ConversionChannel=typeof CONVERSION_CHANNELS[number];
-export const CONVERSION_ENTRIES=["home","services","pricing","sets","portfolio","booking","unknown"] as const;
+export const CONVERSION_ENTRIES=["home","services","pricing","sets","portfolio","booking","assistant","unknown"] as const;
 export type ConversionEntry=typeof CONVERSION_ENTRIES[number];
-export const CONVERSION_EVENTS=["visit","portfolio","booking","service","video","whatsapp","package","quote"] as const;
+export const CONVERSION_EVENTS=["visit","portfolio","booking","service","video","whatsapp","package","quote","assistant","assistant_result","assistant_booking","assistant_quote"] as const;
 export type ConversionEvent=typeof CONVERSION_EVENTS[number];
 export const CONVERSION_SESSION_MS=30*60*1000;
 export const CONVERSION_RETENTION_DAYS=90;
@@ -15,6 +15,7 @@ export function conversionEntry(rawPath:string):ConversionEntry {
  if(path==="/")return "home";
  if(path==="/portfolio"||/^\/portfolio\/[a-z0-9-]+$/.test(path)&&!["/portfolio/upload","/portfolio/media","/portfolio/cover"].includes(path))return "portfolio";
  if(/^\/book\/[a-z0-9-]+$/.test(path)&&path!=="/book/access"&&path!=="/book/confirm")return "booking";
+ if(path==="/assistant")return "assistant";
  if(path==="/pricing")return "pricing";
  if(path==="/sets"||/^\/sets\/[a-z0-9-]+$/.test(path))return "sets";
  if(/^(\/en)?\/services\/[a-z0-9-]+$/.test(path))return "services";
@@ -22,7 +23,7 @@ export function conversionEntry(rawPath:string):ConversionEntry {
 }
 export function conversionEvent(path:string):ConversionEvent|null {
  const entry=conversionEntry(path);
- return entry==="unknown"?null:entry==="portfolio"?"portfolio":entry==="booking"?"booking":entry==="services"?"service":"visit";
+ return entry==="unknown"?null:entry==="portfolio"?"portfolio":entry==="booking"?"booking":entry==="services"?"service":entry==="assistant"?"assistant":"visit";
 }
 export function conversionSource(utm:string|null,referrer:string,origin:string):ConversionSource {
  const value=(utm??"").trim().toLowerCase();
@@ -60,4 +61,4 @@ export function conversionChannel(source:ConversionSource,medium:string|null,exp
  return "referral";
 }
 export function conversionRate(convertedVisits:number,visits:number){return visits>0?Math.round(1000*convertedVisits/visits)/10:0;}
-export type ConversionRow={source:string;channel:string;entry:string;visits:number;portfolio:number;opened:number;services:number;packages:number;videos:number;whatsapp:number;quotes:number;receipts:number;submittedVisits:number;confirmedVisits:number;bookings:number;pending:number;confirmed:number;cancelled:number;confirmedValue:number};
+export type ConversionRow={source:string;channel:string;entry:string;visits:number;portfolio:number;opened:number;services:number;packages:number;videos:number;whatsapp:number;quotes:number;receipts:number;submittedVisits:number;confirmedVisits:number;bookings:number;pending:number;confirmed:number;cancelled:number;confirmedValue:number;assistantVisits:number;assistantResults:number;assistantBookingClicks:number;assistantQuoteClicks:number;assistantConfirmedVisits:number};
