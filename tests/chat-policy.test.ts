@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {chatPayload,parseChat,chatEnabled,chatTopic,chatAllowed,privateText,projectChatToken,requestChat,CHAT_PAYLOAD_BYTES} from "../src/lib/chat-policy";
+import {chatPayload,parseChat,chatEnabled,chatTopic,chatTopics,scopedHistory,chatAllowed,privateText,projectChatToken,requestChat,CHAT_PAYLOAD_BYTES} from "../src/lib/chat-policy";
+import {chatRecommendationInput} from "../src/lib/bulbul-intent";
 import {customerTopics,managerTopics} from "../src/lib/ai-assistant-policy";
 const raw={locale:"ar",messages:[{role:"user",content:"عايز أصور ريلز"}]};
 const input=parseChat(raw)!;
@@ -51,4 +52,41 @@ test("model accepts only completed text; never uses alternate host, retry, tool 
  assert.equal(calls,1);
  for(const res of [response("partial","length"),response("tool","stop",[{}]),response("test@example.invalid"),new Response("unavailable",{status:402})])
   assert.equal(await requestChat("customer",input,[],"mock",async()=>res),null);
+});
+
+const q=(content:string)=>parseChat({locale:"ar",messages:[{role:"user",content}]})!;
+test("Bulbul distinguishes package availability, calendar availability and multi-topic questions",()=>{
+ assert.deepEqual(chatTopics("customer",q("عايز أصور ريلز، إيه الباقات المتاحة؟")),["reels"]);
+ assert.deepEqual(chatTopics("customer",q("أسعار البودكاست والريلز")),["podcast","reels"]);
+ assert.deepEqual(chatTopics("customer",q("مواعيد الريلز المتاحة")),["reels","booking"]);
+ assert.deepEqual(chatTopics("owner",q("الحجوزات والتحصيل")),["finance","bookings"]);
+ assert.equal(chatAllowed({...control,customerTopics:["reels"]},"customer",q("أسعار البودكاست والريلز")),false);
+ assert.equal(chatAllowed({...control,managerTopics:["finance"]},"owner",q("الحجوزات والتحصيل")),false);
+});
+test("regular references to catalog reset previous scope; permission revocation strips stale context",()=>{
+ const follow=parseChat({locale:"ar",messages:[{role:"user",content:"التحصيل"},{role:"assistant",content:"cash summary"},{role:"user",content:"الحجوزات"}]})!;
+ assert.equal(scopedHistory({...control,managerTopics:["bookings"]},"owner",follow).messages.length,1);
+ const reset=parseChat({locale:"ar",messages:[...raw.messages,{role:"assistant",content:"تمام"},{role:"user",content:"كل الخدمات"}]})!;
+ assert.deepEqual(chatTopics("customer",reset),["catalog"]);
+});
+test("Bulbul recommends only an explicit quantity and budget from user messages",()=>{
+ assert.deepEqual(chatRecommendationInput(q("عايز ١٠ ريلز معايا ٦٬٠٠٠ جنيه")),{kind:"recommend",locale:"ar",service:"reels",intent:"reels_count",quantity:10,budget:6000});
+ assert.deepEqual(chatRecommendationInput(q("عايز ساعتين إيجار لوكيشن معايا 750 جنيه")),{kind:"recommend",locale:"ar",service:"location",intent:"session",quantity:2,budget:750});
+ assert.equal(chatRecommendationInput(q("عايز ريلز")),null);
+ assert.equal(chatRecommendationInput(q("عايز 10 ريلز وميزانيتي مش محددة")),null);
+ assert.equal(chatRecommendationInput(q("عايز 10 ريلز وبودكاست")),null);
+ assert.equal(chatRecommendationInput(q("عايز 10 ريلز ومواعيد الحجز")),null);
+ const follow=parseChat({locale:"ar",messages:[...raw.messages,{role:"assistant",content:"ميزانيتك 5000؟"},{role:"user",content:"عايز 5 ريلز"}]})!;
+ assert.equal(chatRecommendationInput(follow)?.budget,null);
+ assert.equal(chatRecommendationInput(q("باقة بودكاست 10 ساعات"))?.intent,"hours_package");
+});
+test("nine alternating turns accepted; fresh data survives oversized history, name and limits remain fixed",()=>{
+ const messages=Array.from({length:9},(_,i)=>({role:i%2?"assistant":"user",content:(i%2?"x".repeat(1500):"س".repeat(580))}));
+ const parsed=parseChat({locale:"ar",messages})!;
+ assert.ok(parsed);
+ assert.equal(parseChat({locale:"ar",messages:[...messages,{role:"assistant",content:"ok"},{role:"user",content:"yes"}]}),null);
+ const p=chatPayload("customer",parsed,[{label:"Current price",value:"750 EGP"}]);
+ assert.ok(p.messages[0].content.includes("Bulbul (بلبل)"));
+ assert.ok(p.messages[1].content.includes("750 EGP"));
+ assert.ok(Buffer.byteLength(JSON.stringify(p))<=CHAT_PAYLOAD_BYTES);
 });

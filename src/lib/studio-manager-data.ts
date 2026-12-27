@@ -109,3 +109,8 @@ export async function buildStudioManagerReport(control:Control,topic:ManagerTopi
  const scopes=reportScopes(control,topic),p=managerPeriods(now);
  return makeManagerReport(topic,l,scopes,await loadScopedManagerData(scopes,p,queries),now,p.day);
 }
+
+export async function buildStudioManagerChatReport(control:Control,topics:ManagerTopic[],l:Language,now=new Date()){
+ const scopes=[...new Set(topics.flatMap(topic=>reportScopes(control,topic)))],p=managerPeriods(now);
+ return makeManagerReport(topics[0],l,scopes,await loadScopedManagerData(scopes,p,queries),now,p.day);
+}
