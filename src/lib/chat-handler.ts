@@ -22,6 +22,9 @@ export async function handleChat(request:Request,audience:Audience){
   if(!chatAllowed(control,audience,input))return assistantJson({error:"disabled"},403);
   const t=(a:string,b:string)=>input.locale==="ar"?a:b;
   let facts:ChatFact[]=[],actions:Action[]=[],verified:ChatFact[]=[],local:string;
+  // Exact catalogue matching and calendar questions must never be paraphrased by the model:
+  // catalogue matches do not prove live availability. Return deterministic verified results.
+  let deterministic=!owner&&topics.includes("booking");
   // Only English/Arabic public catalogue text or aggregate report metrics. No raw client/booking/payment rows.
   if(owner){
    const report=await buildStudioManagerChatReport(control,topics as ManagerTopic[],input.locale);
@@ -33,12 +36,13 @@ export async function handleChat(request:Request,audience:Audience){
   }else{
    const rec=chatRecommendationInput(input);
    if(rec){
+    deterministic=true;
     const result=await customerRecommendation(rec,control);
     const money=(n:number)=>new Intl.NumberFormat(input.locale==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+t(" جنيه"," EGP");
     verified=result.options.map(o=>({label:o.title,value:money(o.price)+(o.deposit!==null?" · "+t("عربون","Deposit")+": "+money(o.deposit)+" · "+t("متبقي","Balance")+": "+money(o.balance!):"")+" · "+o.description}));
     facts=[{label:"Verified recommendation status",value:result.status},{label:"Requested quantity and budget",value:rec.quantity+" · "+rec.intent+" · "+(rec.budget===null?"No budget specified":money(rec.budget))},{label:"Verified recommendation",value:result.summary},...verified];
     actions=[...result.options.map(o=>o.action),{...result.quote,kind:"quote"}];
-    local=result.summary;
+    local=(result.status==="matched"?t("تمام، لقيت اختيار مناسب لطلبك من الكتالوج الحالي. ","I found a current catalogue match for your request. "):"")+result.summary;
    }else{
     const answers=await Promise.all(topics.map(topic=>customerAnswer(topic as CustomerTopic,input.locale,control)));
     // Alternate across selected topics so a long catalogue can't crowd out the others.
@@ -62,7 +66,7 @@ export async function handleChat(request:Request,audience:Audience){
   // tokens at the selected model's listed rates leaves headroom under the $2 Gateway cap.
   // No private API key, retries, secondary model, BYOK or paid calls in production.
   const limit=Math.min(control.modelMonthlyLimit,MONTHLY_MODEL_CALLS);
-  if(chatEnabled(process.env)&&Number.isSafeInteger(limit)&&limit>0){
+  if(!deterministic&&chatEnabled(process.env)&&Number.isSafeInteger(limit)&&limit>0){
    mode="unavailable";
    const token=projectChatToken(request.headers.get("x-vercel-oidc-token")||process.env.VERCEL_OIDC_TOKEN);
    if(token&&await reserveModelCall(limit)){
