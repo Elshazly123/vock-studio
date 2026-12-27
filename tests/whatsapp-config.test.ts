@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {whatsappConfig} from "../src/lib/whatsapp-config";
+const prod: NodeJS.ProcessEnv={
+ VERCEL_ENV:"production", WHATSAPP_SEND_MODE:"off", WHATSAPP_CONFIRMATIONS_AUTO:"no",
+ WHATSAPP_COEXISTENCE_VERIFIED:"yes", WHATSAPP_WEBHOOK_ENABLED:"yes",
+ WHATSAPP_PHONE_NUMBER_ID:"111111", WHATSAPP_WABA_ID:"222222",
+ WHATSAPP_VERIFY_TOKEN:"test-verification-token-012345", WHATSAPP_APP_SECRET:"test-app-secret-012345"
+};
+test("verified production webhook can receive while sending remains off and no rate or token is configured",()=>{
+ const c=whatsappConfig(prod);assert.equal(c.webhookEnabled,true);assert.equal(c.mode,"off");assert.equal(c.automatic,false);
+});
+test("receive-only webhook fails closed without explicit enablement, coexistence, credentials or production",()=>{
+ for(const override of [{WHATSAPP_WEBHOOK_ENABLED:"no"},{WHATSAPP_COEXISTENCE_VERIFIED:"no"},{VERCEL_ENV:"preview"},{WHATSAPP_VERIFY_TOKEN:"short"},{WHATSAPP_APP_SECRET:""},{WHATSAPP_WABA_ID:""},{WHATSAPP_PHONE_NUMBER_ID:"invalid"}]){
+ const c=whatsappConfig({...prod,...override});assert.equal(c.webhookEnabled,false,JSON.stringify(override));assert.equal(c.mode,"off");
+ }
+});
+const full={...prod,WHATSAPP_ACCESS_TOKEN:"test-access-token-0123456789",WHATSAPP_GRAPH_VERSION:"v27.0",WHATSAPP_UTILITY_RATE_MICROS:"3600"};
+test("receiving does not bypass send gates or price floor",()=>{
+ for(const override of [{WHATSAPP_SEND_MODE:"off"},{WHATSAPP_SEND_MODE:"live",WHATSAPP_UTILITY_RATE_MICROS:""},{WHATSAPP_SEND_MODE:"live",WHATSAPP_ACCESS_TOKEN:""},{WHATSAPP_SEND_MODE:"live",WHATSAPP_COEXISTENCE_VERIFIED:"no"},{WHATSAPP_SEND_MODE:"live",VERCEL_ENV:"preview"}]){
+ assert.equal(whatsappConfig({...full,...override}).mode,"off");
+ }
+ const c=whatsappConfig({...full,WHATSAPP_SEND_MODE:"live",WHATSAPP_WEBHOOK_ENABLED:"no"});assert.equal(c.mode,"live");assert.equal(c.webhookEnabled,true);
+});
+test("existing preview test mode still requires its own valid credentials and test recipient",()=>{
+ const preview={...full,VERCEL_ENV:"preview",WHATSAPP_SEND_MODE:"test",WHATSAPP_COEXISTENCE_VERIFIED:"no",WHATSAPP_WEBHOOK_ENABLED:"no"};
+ assert.equal(whatsappConfig(preview).mode,"off");assert.equal(whatsappConfig(preview).webhookEnabled,false);
+ const c=whatsappConfig({...preview,WHATSAPP_TEST_RECIPIENT:"01012345678"});assert.equal(c.mode,"test");assert.equal(c.webhookEnabled,true);
+});
