@@ -5,7 +5,7 @@ import {requestModel,type ModelInput,type Advice} from "./ai-model-transport";
 import {recordAiUsage} from "./ai-foundation-store";
 // Atomic global reservation using the existing rate-limit table.
 // The DB control's zero allowance cannot be changed by the runtime role.
-async function reserveModelCall(limit:number,now=new Date()){
+export async function reserveModelCall(limit:number,now=new Date()){
  if(!Number.isSafeInteger(limit)||limit<=0||limit>MONTHLY_MODEL_CALLS||!await takePublicLimit("ai-model-burst","global",8,now))return false;
  const id=rateKey("ai-model-month","global",monthlyBucket(now));
  const rows=await prisma.$queryRaw<{id:string}[]>`

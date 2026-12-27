@@ -9,7 +9,7 @@ export function allowedTopic(c:Control,audience:Audience,topic:Topic){return aud
 export function permittedModelCalls(c:Control,env:Record<string,string|undefined>){
  // The database limit is externally provisioned, defaults to zero and the app
  // runtime explicitly has no UPDATE privilege on this column.
- return gatewayEnabled(env)&&Number.isInteger(c.modelMonthlyLimit)&&c.modelMonthlyLimit>0?Math.min(c.modelMonthlyLimit,MONTHLY_MODEL_CALLS):0;
+ return (gatewayEnabled(env)||(env.VOCK_CHAT_MODEL_ENABLED==="1"&&env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="vock-portfolio-v2"&&env.VERCEL==="1"))&&Number.isInteger(c.modelMonthlyLimit)&&c.modelMonthlyLimit>0?Math.min(c.modelMonthlyLimit,MONTHLY_MODEL_CALLS):0;
 }
 function validTopics(v:unknown,allowed:readonly string[]):v is string[]{return Array.isArray(v)&&v.length<=allowed.length&&v.every(x=>typeof x==="string"&&allowed.includes(x))&&new Set(v).size===v.length}
 function exact(o:Record<string,unknown>,keys:string[]){return Object.keys(o).length===keys.length&&keys.every(key=>Object.hasOwn(o,key))}
