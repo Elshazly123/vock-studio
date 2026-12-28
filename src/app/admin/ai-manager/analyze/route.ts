@@ -10,8 +10,9 @@ const json=(data:object,status=200)=>NextResponse.json(data,{status,headers:{"Ca
 export async function POST(req:Request){
  const user=await getAccountSession();
  if(!user||user.mustChangePassword||!canUseAiManager(user))return json({error:"forbidden"},403);
- const origin=process.env.VERCEL_ENV==="production"?ADMIN_ORIGIN:new URL(req.url).origin;
- if(req.headers.get("origin")!==origin||!req.headers.get("content-type")?.startsWith("application/json"))return json({error:"forbidden"},403);
+ const host=req.headers.get("host");
+ const origin=process.env.VERCEL_ENV==="production"?ADMIN_ORIGIN:host?(process.env.VERCEL_ENV==="preview"?"https://":"http://")+host:null;
+ if(!origin||req.headers.get("origin")!==origin||!req.headers.get("content-type")?.startsWith("application/json"))return json({error:"forbidden"},403);
  if(!managerModelReady())return json({error:"disabled"},503);
  let body:unknown;
  try{const raw=await req.text();if(raw.length>200)return json({error:"invalid"},400);body=JSON.parse(raw)}catch{return json({error:"invalid"},400)}
