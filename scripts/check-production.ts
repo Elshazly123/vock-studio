@@ -63,8 +63,14 @@ export async function checkProductionReadiness(){
           NOT has_table_privilege(current_user,'public."AccountAudit"','UPDATE,DELETE,TRUNCATE') immutable
   `;
   if(!audit?.can_read||!audit.immutable)throw Error("Production account activity read/write protection failed");
+  const [waGrants]=await db.$queryRaw<{safe:boolean}[]>`
+   SELECT bool_and(has_table_privilege(current_user,format('public.%I',t),'SELECT') AND has_table_privilege(current_user,format('public.%I',t),'INSERT') AND has_table_privilege(current_user,format('public.%I',t),'UPDATE') AND NOT has_table_privilege(current_user,format('public.%I',t),'DELETE,TRUNCATE,REFERENCES,TRIGGER')) AS safe FROM unnest(ARRAY['WhatsAppControl','WhatsAppJob']) AS t
+  `;
+  const waControl=await db.whatsAppControl.findUnique({where:{id:"main"}});
+  if(!waGrants?.safe||!waControl||waControl.monthlyLimitMicros<0||waControl.monthlyLimitMicros>2000000)throw Error("Production WhatsApp manager readiness failed");
   const [policy,portfolio]=await Promise.all([db.depositPolicy.findUnique({where:{id:"main"},select:{id:true}}),db.portfolioProject.count({where:{publishedAt:{not:null}}})]);
   if(!policy||portfolio===0)throw Error("Production policy or published portfolio is not initialized");
   console.log("Production read-only readiness checks passed.");
  } finally{await db.$disconnect();}
 }
+

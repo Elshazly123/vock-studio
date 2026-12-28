@@ -1,4 +1,5 @@
 "use server";
+import {consentFields} from "./whatsapp-manager-policy";
 import {withBookingAdmission} from "./booking-admission";
 import {submitProofInTransaction} from "./booking-transitions";
 import {recordIncident} from "./incidents";
@@ -122,7 +123,7 @@ export async function createBooking(input: BookingInput,conversionVisitId?:strin
     }
     const booking = await tx.booking.create({
       data: {
-        ...data, ...(whatsappConsent===true?{whatsappConsentAt:new Date(),whatsappConsentSource:"customer_booking"}:{}), requestKey, date: dateRange(date).gte, price: quote.finalPrice,
+        ...data, ...consentFields(whatsappConsent===true,data.customerPhone,"customer_booking"), requestKey, date: dateRange(date).gte, price: quote.finalPrice,
         depositAmount: deposit,cancellationHours,
         status: quote.finalPrice === 0 ? "pending_verification" : "pending_deposit",
         discountAmount: quote.discount, couponCode: code,
@@ -177,3 +178,4 @@ export async function joinWaitlist(input: z.input<typeof waitlistInput>): Promis
     await tx.waitlistEntry.create({data:{...details,date:dayStart}});return {ok:true};
   });
 }
+

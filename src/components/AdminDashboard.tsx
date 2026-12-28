@@ -64,6 +64,8 @@ const HoursWalletPanel=dynamic(()=>import("./HoursWalletPanel"));
 
 type BookingRow = {
   conflict?: string;
+  whatsappState?:string;
+  whatsappLabel?:string;
   requestState?:"deposit"|"review"|"expired"|"overdue_review"|null;
   id: string;
   customerName: string;
@@ -225,7 +227,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
   const [showManualForm, setShowManualForm] = useState(!!options.manual);
   const [manageId,setManageId]=useState<string|null>(options.bookingId??null);
   const [archiving,setArchiving]=useState<string|null>(null);
-  const [waConsent,setWaConsent]=useState<Record<string,boolean>>({});
+  const [waConsent,setWaConsent]=useState<Record<string,string>>({});
   const [statsRevision,setStatsRevision]=useState(0);
   const requestSequence=useRef(0);
   const [bookings,setBookings]=useState(initialBookings),[total,setTotal]=useState(initialTotal),[page,setPage]=useState(1),[search,setSearch]=useState(""),[status,setStatus]=useState(""),[loading,setLoading]=useState(false),[query,setQuery]=useState("");
@@ -253,7 +255,7 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
   async function confirm(id:string){
     const request=bookings.find(b=>b.id===id);
     if((request?.requestState==="expired"||request?.requestState==="overdue_review")&&!window.confirm("الطلب تجاوز المهلة أو بدأ موعده. راجع الإيصال والموعد مع العميل قبل التأكيد. هل تريد المتابعة؟"))return;
-    try{const result=await confirmBooking(id,waConsent[id]===true);if(result.error){window.alert(result.error);return;}if("whatsapp" in result&&result.whatsapp==="not_sent")window.alert("تم تأكيد الحجز، لكن لم يتم إرسال الواتساب. راجع مركز الرسائل.");refreshAfterChange();}
+    try{const result=await confirmBooking(id,!!waConsent[id],waConsent[id]);if(result.error){window.alert(result.error);return;}if("whatsapp" in result&&result.whatsapp==="not_sent")window.alert("تم تأكيد الحجز، لكن لم يتم إرسال الواتساب. راجع مركز الرسائل.");refreshAfterChange();}
     catch{window.alert("تعذر تأكيد الحجز. راجع المواعيد وحالة الحجز.");}
   }
 
@@ -354,12 +356,13 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
               <th className="py-2 pr-2">الديبوزيت</th>
               <th className="py-2 pr-2">الإثبات</th>
               <th className="py-2 pr-2">الحالة</th>
+              <th className="py-2 pr-2">واتساب</th>
               <th className="py-2 pr-2"></th>
             </tr>
           </thead>
           <tbody>
             {bookings.length === 0 && (
-              <tr><td colSpan={8} className="py-8 text-center text-neutral-500">مفيش حجوزات لسه.</td></tr>
+              <tr><td colSpan={9} className="py-8 text-center text-neutral-500">مفيش حجوزات لسه.</td></tr>
             )}
             {bookings.map((b) => {
               const st = STATUS_MAP[b.status] ?? STATUS_MAP.pending_deposit;
@@ -383,10 +386,13 @@ function BookingsTab({ initialBookings,initialTotal, sets, categories,options,is
                     )}
                   </td>
                   <td className={"py-2 pr-2 " + st.cls}><span className="va-status" data-status={b.status}>{b.requestState==="expired"?"انتهت مهلة الطلب":b.requestState==="overdue_review"?"مراجعة تحويل متأخرة":st.label}</span>{b.conflict&&<strong className="mt-1 block max-w-44 whitespace-normal text-xs text-amber-300">{b.conflict==="confirmed"?"تعارض مع حجز مؤكد أو ساعة التجهيز":b.conflict==="review"?"طلب متعارض قيد المراجعة. راجع التحويلات قبل التأكيد":"طلب تاني على نفس الفترة أو ساعة التجهيز"}</strong>}</td>
+                  <td className="py-2 pr-2 min-w-[112px]">
+                    {b.whatsappState&&b.whatsappState!=="not_confirmed"?<Link href={"/admin/whatsapp?booking="+encodeURIComponent(b.id)} className={"text-xs block "+(["delivered","read"].includes(b.whatsappState)?"text-green-300": ["failed","rejected","review","unknown"].includes(b.whatsappState)?"text-amber-300":"text-neutral-400")}>{b.whatsappLabel}</Link>:<span className="text-neutral-600">—</span>}
+                  </td>
                   <td className="py-2 pr-2">
                     <div className="flex gap-2">
                       {["pending_deposit","pending_verification"].includes(b.status) && (<>
-                        <label className="flex items-center gap-1 text-[11px] text-neutral-400"><input type="checkbox" checked={!!waConsent[b.id]} onChange={e=>setWaConsent(v=>({...v,[b.id]:e.target.checked}))}/> العميل وافق على تأكيد واتساب (لو لم يوافق أونلاين)</label>
+                        <label className="flex items-center gap-1 text-[11px] text-neutral-400"><input type="checkbox" checked={waConsent[b.id]===b.customerPhone} onChange={e=>setWaConsent(v=>({...v,[b.id]:e.target.checked?b.customerPhone:""}))}/> العميل وافق على تأكيد واتساب (لو لم يوافق أونلاين)</label>
                         <button onClick={() => confirm(b.id)} className="rounded-sm border border-orange-500 px-2.5 py-1 text-xs text-orange-400 hover:bg-orange-600 hover:text-white">
                           تأكيد
                         </button></>
@@ -1470,6 +1476,7 @@ function ManualBookingForm({
     </div>
   );
 }
+
 
 
 
