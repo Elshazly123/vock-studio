@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {egyptPhone,cairoMonth,canReserve,monthlyCap,utilityRateFloor,dedupeKey,validSignature,validPrevious,messageBody,isKind,confirmationAmounts,messageKey,confirmationCanAutoSend,productionTestAllowed,productionTestParams,templates,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode} from "../src/lib/whatsapp-policy";
+import {egyptPhone,cairoMonth,canReserve,monthlyCap,utilityRateFloor,dedupeKey,validSignature,validPrevious,messageBody,isKind,confirmationAmounts,messageKey,confirmationCanAutoSend,productionTestAllowed,productionTestParams,templates,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode,deliveryErrorCode} from "../src/lib/whatsapp-policy";
 test("accept only Egyptian mobile destinations",()=>{assert.equal(egyptPhone("01012345678"),"201012345678");assert.equal(egyptPhone("+20 1012345678"),"201012345678");assert.equal(egyptPhone("00201012345678"),"201012345678");assert.equal(egyptPhone("+1 5551234567"),null);assert.equal(egyptPhone("02012345678"),null)});
 test("budget refuses rates below floor and overspend",()=>{assert.equal(monthlyCap,2000000);assert.ok(canReserve(554*utilityRateFloor,utilityRateFloor));assert.equal(canReserve(555*utilityRateFloor,utilityRateFloor),false);assert.equal(canReserve(0,0),false);assert.equal(canReserve(NaN,3600),false)});
 test("month is Cairo not UTC",()=>assert.equal(cairoMonth(new Date("2026-12-31T22:15:00Z")),"2027-01"));
@@ -39,4 +39,12 @@ test("permission retry is explicit, isolated, restricted to definite code 10, an
  assert.equal(productionPermissionRetryKey(),productionPermissionRetryKey());
  assert.equal(safeProviderSubcode(2018336),"2018336");
  for(const v of ["secret",NaN,0,-10,1.2,10**12])assert.equal(safeProviderSubcode(v),undefined);
+});
+
+test("delivery failure code retains numeric metadata only",()=>{
+ assert.equal(deliveryErrorCode([{code:131026,title:"do not store",error_data:{details:"private"}}]),"131026");
+ assert.equal(deliveryErrorCode([{code:131042,error_subcode:2494010,message:"do not store"}]),"131042/2494010");
+ assert.equal(deliveryErrorCode([{code:"token"},null,{code:131000,error_subcode:"private"}]),"131000");
+ for(const errors of [undefined,null,[],{},[{code:"131026"}],[{code:-1}],[{code:NaN}],[{code:1.5}],[{code:1e12}]])assert.equal(deliveryErrorCode(errors),undefined);
+ assert.equal(deliveryErrorCode([{code:131000},{code:131026}]),"131000");
 });

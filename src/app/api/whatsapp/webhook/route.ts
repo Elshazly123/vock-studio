@@ -1,7 +1,7 @@
 import {recordIncident} from "@/lib/incidents";
 import {prisma} from "@/lib/prisma";
 import {whatsappConfig} from "@/lib/whatsapp-config";
-import {validSignature,safeEqual,validPrevious,egyptPhone} from "@/lib/whatsapp-policy";
+import {validSignature,safeEqual,validPrevious,egyptPhone,deliveryErrorCode} from "@/lib/whatsapp-policy";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export async function GET(req:Request){
@@ -9,7 +9,7 @@ export async function GET(req:Request){
  if(!c.webhookEnabled||p.get("hub.mode")!=="subscribe"||!safeEqual(p.get("hub.verify_token")??"",c.verifyToken)||!ch||!/^\d{1,100}$/.test(ch))return new Response("Forbidden",{status:403});
  return new Response(ch,{headers:{"Content-Type":"text/plain"}});
 }
-type Event={entry?:{id?:string;changes?:{field?:string;value?:{metadata?:{phone_number_id?:string};statuses?:{id?:string;status?:string;recipient_id?:string;biz_opaque_callback_data?:string}[];messages?:{from?:string;text?:{body?:string}}[]}}[]}[]};
+type Event={entry?:{id?:string;changes?:{field?:string;value?:{metadata?:{phone_number_id?:string};statuses?:{id?:string;status?:string;recipient_id?:string;biz_opaque_callback_data?:string;errors?:unknown}[];messages?:{from?:string;text?:{body?:string}}[]}}[]}[]};
 export async function POST(req:Request){
  const c=whatsappConfig();if(!c.webhookEnabled)return new Response("Disabled",{status:403});
  const size=Number(req.headers.get("content-length")??0);if(size>512000)return new Response("Too large",{status:413});
@@ -30,7 +30,11 @@ export async function POST(req:Request){
     if(!phone||!id||!status||!Object.prototype.hasOwnProperty.call(validPrevious,status)||!/^wamid\.[A-Za-z0-9_+=/-]{1,500}$/.test(id))continue;
     const opaque=s.biz_opaque_callback_data;
     const where=opaque&&/^[a-f0-9-]{36}$/.test(opaque)?{OR:[{metaId:id},{id:opaque,metaId:null}]}:{metaId:id};
-    await prisma.whatsAppMessage.updateMany({where:{...where,recipient:phone,status:{in:validPrevious[status]}},data:{status,metaId:id}});
+    const errorCode=status==="failed"?deliveryErrorCode(s.errors):null;
+    const updated=await prisma.whatsAppMessage.updateMany({where:{...where,recipient:phone,status:{in:validPrevious[status]}},data:{status,metaId:id,errorCode}});
+    // A repeated, authenticated failure may supply a previously absent code.
+    // Never replace an existing code or downgrade a delivered/read message.
+    if(status==="failed"&&errorCode&&updated.count===0)await prisma.whatsAppMessage.updateMany({where:{metaId:id,recipient:phone,status:"failed",errorCode:null},data:{errorCode}});
    }
   }
  }

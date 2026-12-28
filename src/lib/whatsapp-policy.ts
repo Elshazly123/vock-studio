@@ -61,3 +61,16 @@ export function productionPermissionRetryAllowed(mode:string,enabled:boolean,pre
 }
 export function productionPermissionRetryKey(){return dedupeKey("production_test","one-time-permission-retry","",[],"");}
 export function safeProviderSubcode(value:unknown){return typeof value==="number"&&Number.isSafeInteger(value)&&value>0&&value<=999999999?String(value):undefined;}
+
+// Status webhooks may include free-text provider details. Retain only validated numeric codes.
+export function deliveryErrorCode(errors:unknown):string|undefined{
+ if(!Array.isArray(errors))return undefined;
+ for(const entry of errors.slice(0,20)){
+  if(!entry||typeof entry!=="object"||Array.isArray(entry))continue;
+  const code=safeProviderSubcode(entry.code);
+  if(!code)continue;
+  const subcode=safeProviderSubcode(entry.error_subcode);
+  return subcode?code+"/"+subcode:code;
+ }
+ return undefined;
+}
