@@ -1,4 +1,5 @@
 import {prisma} from "./prisma";
+import {whatsappConfig} from "./whatsapp-config";
 import {formatInTimeZone,fromZonedTime} from "date-fns-tz";
 import type {Language,ManagerTopic} from "./ai-assistant-policy";
 import type {Control} from "./ai-foundation-policy";
@@ -9,7 +10,7 @@ export function managerPeriods(now:Date){
  const today=new Date(day+"T00:00:00.000Z");
  const month=new Date(day.slice(0,7)+"-01T00:00:00.000Z");
  const monthEnd=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,1));
- return {day,today,month,monthEnd,cashStart:fromZonedTime(day.slice(0,7)+"-01T00:00:00",zone),nextSeven:new Date(today.getTime()+7*dayMs),recentWeek:new Date(today.getTime()-7*dayMs),priorWeek:new Date(today.getTime()-14*dayMs),last30:new Date(now.getTime()-30*dayMs),last60:new Date(now.getTime()-60*dayMs),last24:new Date(now.getTime()-dayMs),quoteExpiry:new Date(now.getTime()+3*dayMs),now};
+ return {day,today,month,monthEnd,cashStart:fromZonedTime(day.slice(0,7)+"-01T00:00:00",zone),nextSeven:new Date(today.getTime()+7*dayMs),past90:new Date(today.getTime()-90*dayMs),recentWeek:new Date(today.getTime()-7*dayMs),priorWeek:new Date(today.getTime()-14*dayMs),last30:new Date(now.getTime()-30*dayMs),last60:new Date(now.getTime()-60*dayMs),last24:new Date(now.getTime()-dayMs),quoteExpiry:new Date(now.getTime()+3*dayMs),now};
 }
 type Periods=ReturnType<typeof managerPeriods>;
 async function bookings(p:Periods):Promise<ManagerData["bookings"]>{
@@ -72,7 +73,12 @@ async function editing(p:Periods):Promise<ManagerData["editing"]>{
  count(*) FILTER(WHERE e.due ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND e.due<${p.day})::int "editLate",
  count(*) FILTER(WHERE trim(e.editor)='')::int "editUnassigned"
  FROM public."StudioEdit" e JOIN public."Booking" b ON b.id=e.booking WHERE b.status='confirmed' AND b."archivedAt" IS NULL AND e.stage<>'delivered'
- ) SELECT * FROM leads CROSS JOIN edits`;
+ ), repeat_candidates AS (
+ SELECT count(DISTINCT b."customerPhone")::int "rebookCandidates"
+ FROM public."Booking" b
+ WHERE b.status='confirmed' AND b."archivedAt" IS NULL AND b.date>=${p.past90} AND b.date<${p.today} AND b."customerPhone"<>''
+ AND NOT EXISTS (SELECT 1 FROM public."Booking" f WHERE f."customerPhone"=b."customerPhone" AND f.status='confirmed' AND f."archivedAt" IS NULL AND f.date>=${p.today})
+ ) SELECT * FROM leads CROSS JOIN edits CROSS JOIN repeat_candidates`;
  return r;
 }
 async function marketing(p:Periods):Promise<ManagerData["marketing"]>{
@@ -99,10 +105,20 @@ async function marketing(p:Periods):Promise<ManagerData["marketing"]>{
  return r;
 }
 async function health(p:Periods):Promise<ManagerData["health"]>{
- const [r]=await prisma.$queryRaw<ManagerData["health"][]>`
- SELECT coalesce(sum(hits),0)::int hits,count(DISTINCT operation)::int operations
- FROM public."StudioIncident" WHERE "lastSeen">=${p.last24} AND "lastSeen"<=${p.now}`;
- return r;
+ const [r]=await prisma.$queryRaw<Omit<ManagerData["health"],"waAutomatic">[]>`
+ WITH incidents AS (SELECT coalesce(sum(hits),0)::int hits,count(DISTINCT operation)::int operations
+ FROM public."StudioIncident" WHERE "lastSeen">=${p.last24} AND "lastSeen"<=${p.now}),
+ ledger AS (SELECT count(*) FILTER(WHERE kind='booking_confirmed' AND status IN ('delivered','read'))::int "waDelivered",
+ count(*) FILTER(WHERE kind='booking_confirmed' AND status IN ('failed','rejected'))::int "waFailed",
+ count(*) FILTER(WHERE kind='booking_confirmed' AND status IN ('reserved','unknown'))::int "waUncertain",
+ coalesce(sum("estimatedMicros"),0)::float8 "waEstimatedMicros"
+ FROM public."WhatsAppMessage" WHERE month=${p.day.slice(0,7)}),
+ queue AS (SELECT count(*) FILTER(WHERE state='review')::int "waReview" FROM public."WhatsAppJob"),
+ quota AS (SELECT coalesce((SELECT "monthlyLimitMicros" FROM public."WhatsAppControl" WHERE id='main'),0)::int "waLimitMicros")
+ SELECT * FROM incidents CROSS JOIN ledger CROSS JOIN queue CROSS JOIN quota`;
+ const c=await prisma.whatsAppControl.findUnique({where:{id:"main"},select:{paused:true,automatic:true}});
+ const config=whatsappConfig();
+ return {...r,waAutomatic:Number(!!c&&!c.paused&&c.automatic&&config.mode==="live"&&config.automatic)};
 }
 const queries:{[K in ManagerModule]:(p:Periods)=>Promise<ManagerData[K]>}={bookings,finance,quotations,editing,marketing,health};
 export async function buildStudioManagerReport(control:Control,topic:ManagerTopic,l:Language,now=new Date()){

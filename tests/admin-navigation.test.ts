@@ -44,4 +44,4 @@ test("WhatsApp page follows booking and quotation permissions",()=>{
  }
 });
 
-test("AI manager is owner only and separate from the dashboard section router",()=>{assert.ok(!ids({...staff,canBookings:true,canSettings:true,canTeam:true}).includes("ai"));const owner={...staff,isOwner:true};assert.equal(adminNavigation(owner).flatMap(g=>g.items).find(i=>i.id==="ai")?.href,"/admin/ai");assert.equal(dashboardSection(owner,"ai"),"overview")});
+test("AI reports are available only to the owner or team+booking managers and use a separate route",()=>{for(const u of [staff,{...staff,canBookings:true},{...staff,canTeam:true}])assert.ok(!ids(u).includes("ai"));for(const u of [{...staff,isOwner:true},{...staff,canBookings:true,canTeam:true}]){assert.equal(adminNavigation(u).flatMap(g=>g.items).find(i=>i.id==="ai")?.href,"/admin/ai");assert.equal(dashboardSection(u,"ai"),"overview")}});

@@ -90,3 +90,10 @@ test("nine alternating turns accepted; fresh data survives oversized history, na
  assert.ok(p.messages[1].content.includes("750 EGP"));
  assert.ok(Buffer.byteLength(JSON.stringify(p))<=CHAT_PAYLOAD_BYTES);
 });
+
+test("owner conversation routes WhatsApp and returning-client analysis to established scoped modules",()=>{
+ const q=(content:string)=>parseChat({locale:"ar",messages:[{role:"user",content}]})!;
+ assert.equal(chatTopic("owner",q("حالة واتساب إيه؟")),"health");
+ assert.ok(chatTopics("owner",q("فرص إعادة الحجز إيه؟")).includes("editing"));
+ assert.equal(chatAllowed({...control,managerTopics:["overview","bookings"]},"owner",q("حالة واتساب إيه؟")),false);
+});
