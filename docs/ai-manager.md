@@ -1,0 +1,9 @@
+# VOCK AI Manager · V1
+
+The manager is read-only with respect to business records. Owner and team members with both team-management and booking permissions can see operational aggregates; quotation aggregates require quotation permission. Private finance, system, WhatsApp and conversion metrics are owner-only. All data reads are direct aggregate queries; no customer names, contact details, notes, IDs, or private quote links are provided to the model.
+
+Metrics use Cairo calendar dates for session scheduling, confirmed non-archived bookings, non-cancelled/non-archived demand comparisons for two equal 30-day windows, and expiry/current states for pending requests. Financial results are **recorded amounts for confirmed cash sessions scheduled this month**, not profit or all monthly cash flow. Redemptions are excluded; there are no new pricing, booking, payment, WhatsApp, or database-schema changes.
+
+The model runs only on an explicit Analyze button, production + AI_MANAGER_MODE=live + project OIDC token. It calls the verified AI Gateway model openai/gpt-4.1-mini via a fixed HTTPS endpoint, sends a preset topic and aggregate metrics, limits output to 600 tokens, and enforces a project-wide atomic 10 attempts per UTC day via the existing rate-limit table. No automatic retries, actions, charges to customers, or messages. Keep AI Gateway project spend budget active ($2/month at time of implementation). The provider budget is soft; the application quota is a separate guard. No provider key in source. Preview and CI have model calls disabled. Failure preserves the direct metrics and never fabricates an AI result.
+
+No autonomous forecast or employee scoring is included; recorded booked hours are shown without inventing occupancy percentages. The next stages require verified data definitions and explicit permission for any new actions.

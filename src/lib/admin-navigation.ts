@@ -1,6 +1,7 @@
 import type {SessionPayload} from "./auth";
+import {canUseAiManager} from "./ai-manager-policy";
 import {canManageSeasons} from "./seasonal-campaign";
-export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"whatsapp"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity";
+export type AdminSection = "overview"|"ai-manager"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"whatsapp"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity";
 export type AdminDestination = {id:AdminSection;ar:string;en:string;show:boolean;href?:string};
 export function adminNavigation(u:SessionPayload) {
  const ops=u.canBookings,owner=u.isOwner;
@@ -8,6 +9,7 @@ export function adminNavigation(u:SessionPayload) {
  return [
  group("مساحة العمل","Workspace",[
  {id:"overview",ar:"نظرة عامة",en:"Overview",show:true},
+ {id:"ai-manager",ar:"المدير الذكي",en:"AI Manager",show:canUseAiManager(u),href:"/admin/ai-manager"},
  {id:"bookings",ar:"الحجوزات",en:"Bookings",show:ops},
  {id:"agenda",ar:"التقويم",en:"Calendar",show:ops},
  {id:"availability",ar:"إدارة الإتاحة",en:"Availability",show:ops},
