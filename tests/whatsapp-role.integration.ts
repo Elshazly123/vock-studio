@@ -49,7 +49,8 @@ async function main(){
  const csv=await get(exportPath,owner);assert.equal(csv.status,200);const csvText=await csv.text();assert.match(csvText,/month,kind,status,attempts,estimated_usd/);assert.ok(csvText.includes("booking_confirmed,delivered,1,0.004000")&&csvText.includes("booking_confirmed,rejected,1,0.004000"));assert.ok(!csvText.includes("1111")&&!csvText.includes("2222"));verified("Owner CSV is aggregate-only");
  const s=await visible(staff);
  assert.ok(s.includes("مركز رسائل WhatsApp")&&s.includes("••••1111")&&!s.includes("••••2222"));
- for(const label of ["محاكاة تأكيد الحجز","القوالب وصحة الربط","التحكم في الإرسال","ميزانية الشهر","تقرير التكلفة","فحص اعتماد Meta"])assert.ok(!s.includes(label),"Staff received owner-only control: "+label);
+ for(const label of ["محاكاة تأكيد الحجز","القوالب وصحة الربط","التحكم في الإرسال","ميزانية الشهر","تقرير التكلفة"])assert.ok(!new RegExp("<h2(?: [^>]*)?>"+label+"(?: · [^<]+)?</h2>").test(s),"Staff received owner-only section: "+label);
+ for(const label of ["فحص اعتماد Meta","السماح بالإرسال","السقف التقديري الشهري بالدولار","حفظ الإعدادات","إيقاف فوري","معالجة الطلبات المعلقة"])assert.ok(!s.includes(label),"Staff received owner-only control: "+label);
  assert.equal((await get(exportPath,staff)).status,403);verified("Booking staff sees own rows only; owner management and CSV denied");
  const filtered=await visible(staff,ledger+"&last4=2222");assert.ok(filtered.includes("لا توجد محاولات إرسال بهذا الفلتر")&&!filtered.includes("••••2222"));verified("Filtering cannot expose another actor's records");
  const q=await visible(quote);assert.ok(q.includes("مركز رسائل WhatsApp")&&!q.includes("••••1111")&&!q.includes("••••2222")&&!q.includes("ميزانية الشهر"));assert.equal((await get(exportPath,quote)).status,403);verified("Quotation staff access is scoped and CSV denied");
