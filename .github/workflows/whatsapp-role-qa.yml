@@ -1,0 +1,61 @@
+name: VOCK WhatsApp role acceptance
+on:
+  pull_request:
+    branches: [main, vock-portfolio-v2]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: vock-whatsapp-role-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: whatsapp-isolated-role-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres-role-qa:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+          POSTGRES_DB: vock_role_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qa -d vock_role_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out reviewed change without persistent credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Reproducible dependency install
+        run: npm ci --no-audit --no-fund
+      - name: Verify real WhatsApp routes with isolated synthetic role fixtures
+        env:
+          DATABASE_URL: postgresql://qa:qa@127.0.0.1:5432/vock_role_qa?schema=public
+          WHATSAPP_SEND_MODE: 'off'
+          ACCOUNT_EMAIL_MODE: 'off'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          export SESSION_SECRET="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')"
+          npx prisma db push --skip-generate
+          npx next build
+          npm run start -- --hostname 127.0.0.1 --port 3080 > "${RUNNER_TEMP}/vock-role-app.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3080/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:3080/api/health >/dev/null
+          npx tsx tests/whatsapp-role.integration.ts

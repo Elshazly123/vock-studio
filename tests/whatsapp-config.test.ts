@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {whatsappConfig} from "../src/lib/whatsapp-config";
 const prod: NodeJS.ProcessEnv={
+ NODE_ENV:"test",
  VERCEL_ENV:"production", WHATSAPP_SEND_MODE:"off", WHATSAPP_CONFIRMATIONS_AUTO:"no",
  WHATSAPP_COEXISTENCE_VERIFIED:"yes", WHATSAPP_WEBHOOK_ENABLED:"yes",
  WHATSAPP_PHONE_NUMBER_ID:"111111", WHATSAPP_WABA_ID:"222222",
