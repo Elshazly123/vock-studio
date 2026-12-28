@@ -1,0 +1,59 @@
+// Disposable CI-only database. No external messages, model calls or real customers.
+import assert from "node:assert/strict";
+import {randomBytes} from "node:crypto";
+import {PrismaClient} from "@prisma/client";
+import {formatInTimeZone} from "date-fns-tz";
+import {hashPassword,signAccess} from "../src/lib/auth";
+import {managerTopics} from "../src/lib/ai-assistant-policy";
+assert.equal(process.env.GITHUB_ACTIONS,"true");
+assert.equal(process.env.GITHUB_REPOSITORY,"Elshazly123/vock-studio");
+assert.equal(process.env.DATABASE_URL,"postgresql://qa:qa@127.0.0.1:5432/vock_role_qa?schema=public");
+assert.equal(process.env.WHATSAPP_SEND_MODE,"off");
+assert.ok(!process.env.VERCEL_ENV&&!process.env.VERCEL_OIDC_TOKEN&&!process.env.AI_GATEWAY_API_KEY&&!process.env.VOCK_PRODUCTION_DATABASE_URL);
+assert.match(process.env.SESSION_SECRET??"",/^[a-f0-9]{64}$/);
+const db=new PrismaClient(),origin="http://127.0.0.1:3080",owner="qa-ai-owner",manager="qa-ai-manager",quoting="qa-ai-quoting",staff="qa-ai-staff",locked="qa-ai-locked";
+const day=formatInTimeZone(new Date(),"Africa/Cairo","yyyy-MM-dd"),today=new Date(day+"T00:00:00.000Z"),past=new Date(today.getTime()-10*86400000);
+const fakeName="QA_PRIVATE_CUSTOMER",fakePhone="01012345678",fakeEmail="qa-private@example.invalid";
+const cookie=(id?:string)=>id?"vock_session="+signAccess("admin",id,600,0):"";
+async function request(path:string,id?:string,body?:unknown,requestOrigin=origin){
+ return fetch(origin+path,{method:body===undefined?"GET":"POST",headers:{cookie:cookie(id),...(body===undefined?{}:{"Content-Type":"application/json",origin:requestOrigin})},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:"manual",signal:AbortSignal.timeout(30000)});
+}
+const report=(id:string|undefined,topic:string,requestOrigin=origin)=>request("/admin/ai/ask",id,{locale:"en",topic},requestOrigin);
+const modules=(r:any)=>r.sections.map((s:any)=>s.module);
+const metric=(r:any,module:string,label:string)=>r.sections.find((s:any)=>s.module===module)?.metrics.find((m:any)=>m.label===label)?.value;
+let passed=0;function pass(label:string){console.log("PASS studio manager: "+label);passed++}
+async function main(){
+ assert.equal(await db.booking.count(),0);
+ const passwordHash=await hashPassword(randomBytes(32).toString("hex"));
+ await db.teamMember.createMany({data:[{id:owner,isOwner:true,canTeam:true,canBookings:true,canQuotations:true},{id:manager,canTeam:true,canBookings:true},{id:quoting,canTeam:true,canBookings:true,canQuotations:true},{id:staff,canBookings:true},{id:locked,canTeam:true,canBookings:true,mustChangePassword:true}].map(u=>({...u,name:u.id,username:u.id,passwordHash}))});
+ await db.aiControl.create({data:{id:"main",managerEnabled:true,customerEnabled:false,managerTopics,customerTopics:[],modelMonthlyLimit:0}});
+ await db.set.create({data:{id:"qa-ai-set",slug:"qa-ai-set",name:"Test",tag:"synthetic",description:"Synthetic",amenities:"[]",images:"[]"}});
+ await db.pricingCategory.create({data:{id:"qa-ai-category",key:"qa-ai-category",label:"Synthetic",includes:"[]"}});
+ const b={setId:"qa-ai-set",categoryId:"qa-ai-category",tierHours:2,customerName:fakeName,customerPhone:fakePhone,customerEmail:fakeEmail,date:past,startTime:"10:00",price:1000,depositAmount:200};
+ await db.booking.createMany({data:[{...b,id:"qa-past",status:"confirmed"},{...b,id:"qa-cancelled",customerPhone:"01012345679",status:"cancelled",archivedAt:today},{...b,id:"qa-returning-past",customerPhone:"01012345670",status:"confirmed"},{...b,id:"qa-returning-today",customerPhone:"01012345670",date:today,status:"confirmed"},{...b,id:"qa-new-today",customerPhone:"01012345671",date:today,startTime:"15:00",status:"confirmed"}]});
+ await db.whatsAppControl.create({data:{id:"main",paused:true,automatic:false,manual:false}});
+ await db.whatsAppMessage.createMany({data:[
+ {id:"qa-confirmed-delivery",dedupeKey:"qa-confirmed-delivery",actorId:owner,kind:"booking_confirmed",sourceId:"qa-past",recipient:"201000001111",templateName:"synthetic",status:"delivered",estimatedMicros:4000,month:day.slice(0,7),consentSource:"synthetic"},
+ {id:"qa-confirmed-unknown",dedupeKey:"qa-confirmed-unknown",actorId:owner,kind:"booking_confirmed",sourceId:"qa-returning-past",recipient:"201000002222",templateName:"synthetic",status:"unknown",estimatedMicros:4000,month:day.slice(0,7),consentSource:"synthetic"},
+ {id:"qa-test-failed",dedupeKey:"qa-test-failed",actorId:owner,kind:"production_test",sourceId:"qa-test",recipient:"201000003333",templateName:"synthetic",status:"failed",estimatedMicros:4000,month:day.slice(0,7),consentSource:"synthetic"}]});
+ const controlBefore=await db.whatsAppControl.findUnique({where:{id:"main"}}),bookingBefore=await db.booking.count(),messagesBefore=await db.whatsAppMessage.count();
+ for(const id of [undefined,staff,locked])assert.equal((await report(id,"overview")).status,403);pass("anonymous, ordinary staff and reset-required user forbidden");
+ const a=await report(owner,"overview");assert.equal(a.status,200);const o=await a.json();
+ assert.deepEqual(modules(o),["bookings","finance","quotations","editing","marketing","health"]);
+ assert.equal(o.modelCalls,0);assert.equal(metric(o,"editing","Repeat-booking candidates"),"1");assert.equal(metric(o,"bookings","Confirmed today"),"2");
+ assert.equal(metric(o,"health","Confirmations delivered/read this month"),"1");assert.equal(metric(o,"health","Failed/rejected confirmations this month"),"0");assert.equal(metric(o,"health","Uncertain confirmations"),"1");
+ assert.equal(metric(o,"health","Estimated WhatsApp cost · includes tests"),"USD 0.0120");
+ assert.ok(o.alerts.some((x:any)=>x.id==="crm-repeat")&&o.alerts.some((x:any)=>x.id==="whatsapp-review"));pass("real repeat-candidate and WhatsApp aggregate measures");
+ const m=await report(manager,"overview");assert.equal(m.status,200);const scoped=await m.json();assert.deepEqual(modules(scoped),["bookings","editing"]);
+ for(const t of ["finance","health","marketing","quotations"])assert.equal((await report(manager,t)).status,403);
+ assert.equal((await report(quoting,"quotations")).status,200);pass("manager scope and independent quotation permission");
+ for(const data of [o,scoped])for(const privateValue of [fakeName,fakePhone,fakeEmail,"201000001111","qa-past"])assert.ok(!JSON.stringify(data).includes(privateValue));
+ const page=await request("/admin/ai",manager);assert.equal(page.status,200);const html=(await page.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");assert.ok(html.includes("Delegated manager")&&!html.includes("AI controls & audit"));
+ assert.equal((await request("/admin/ai/chat",manager,{locale:"en",messages:[{role:"user",content:"Overview"}]})).status,403);assert.equal((await request("/admin/ai/control",manager,{action:"request",kind:"booking_review"})).status,403);pass("no customer data, owner settings or model chat exposed");
+ assert.equal((await report(owner,"overview","https://untrusted.example.invalid")).status,400);
+ await db.aiControl.update({where:{id:"main"},data:{managerTopics:["overview","bookings"],version:{increment:1}}});
+ const narrowed=await report(manager,"overview");assert.equal(narrowed.status,200);assert.deepEqual(modules(await narrowed.json()),["bookings"]);assert.equal((await report(manager,"editing")).status,403);pass("origin and owner module switch enforced");
+ assert.equal(await db.booking.count(),bookingBefore);assert.equal(await db.whatsAppMessage.count(),messagesBefore);assert.deepEqual(await db.whatsAppControl.findUnique({where:{id:"main"}}),controlBefore);assert.equal(await db.whatsAppJob.count(),0);assert.equal(await db.aiUsageHour.count({where:{outcome:"model_reserved"}}),0);pass("no business/WhatsApp or model reservation side effects");
+ console.log("Studio Manager role acceptance: "+passed+"/6 checks passed.");
+}
+main().catch(e=>{console.error(e instanceof Error?e.stack:"Manager integration failed");process.exitCode=1}).finally(()=>db.$disconnect());

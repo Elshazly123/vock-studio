@@ -1,10 +1,14 @@
-import {customerTopics,managerTopics,MONTHLY_MODEL_CALLS,gatewayEnabled,type CustomerTopic,type ManagerTopic} from "./ai-assistant-policy";
+import {customerTopics,managerTopics,MONTHLY_MODEL_CALLS,gatewayEnabled,managerReportTopics,type ReportActor,type CustomerTopic,type ManagerTopic} from "./ai-assistant-policy";
 export const approvalKinds=["booking_review","price_review","collection_review","customer_followup"] as const;
 export type ApprovalKind=typeof approvalKinds[number];
 export type ApprovalStatus="pending"|"approved"|"rejected";
 export type Audience="owner"|"customer";
 export type Topic=CustomerTopic|ManagerTopic;
 export type Control={managerEnabled:boolean;customerEnabled:boolean;managerTopics:string[];customerTopics:string[];modelMonthlyLimit:number;version:number};
+export function scopedManagerReportControl(c:Control,user:ReportActor):Control {
+ const allowed=new Set(managerReportTopics(user));
+ return {...c,managerTopics:c.managerTopics.filter(t=>allowed.has(t as ManagerTopic))};
+}
 export function allowedTopic(c:Control,audience:Audience,topic:Topic){return audience==="owner"?c.managerEnabled&&c.managerTopics.includes(topic)&&managerTopics.includes(topic as ManagerTopic):c.customerEnabled&&c.customerTopics.includes(topic)&&customerTopics.includes(topic as CustomerTopic)}
 export function permittedModelCalls(c:Control,env:Record<string,string|undefined>){
  // The database limit is externally provisioned, defaults to zero and the app

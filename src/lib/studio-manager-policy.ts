@@ -6,9 +6,9 @@ export type ManagerData={
  bookings:{todayCount:number;nextSevenCount:number;nextSevenHours:number;previousWeek:number;recentWeek:number;pendingReview:number;pendingDeposit:number;stalePending:number},
  finance:{monthSessions:number;monthValue:number;pastDueCount:number;pastDueAmount:number;bookingReceived:number;bookingRefunded:number;walletReceived:number;walletRefunded:number},
  quotations:{validOpen:number;expiring:number;expiredOpen:number;acceptedThisMonth:number},
- editing:{leadToday:number;leadLate:number;leadUnassigned:number;editToday:number;editLate:number;editUnassigned:number},
+ editing:{leadToday:number;leadLate:number;leadUnassigned:number;editToday:number;editLate:number;editUnassigned:number;rebookCandidates:number},
  marketing:{visits:number;opened:number;converted:number;priorVisits:number;priorConverted:number;assistantVisits:number;assistantResults:number;assistantBookingClicks:number;assistantQuoteClicks:number;assistantConfirmedVisits:number},
- health:{hits:number;operations:number}
+ health:{hits:number;operations:number;waAutomatic:number;waDelivered:number;waFailed:number;waUncertain:number;waReview:number;waEstimatedMicros:number;waLimitMicros:number}
 };
 export type ManagerMetric={label:string;value:string};
 export type ManagerSection={module:ManagerModule;title:string;description:string;metrics:ManagerMetric[];href:string};
@@ -65,11 +65,12 @@ export function makeManagerReport(topic:ManagerTopic,l:Language,scopes:readonly 
   }else if(m==="editing"){
    const e=data.editing!;
    section(m,t("متابعات CRM بتاريخ محدد وتسليمات للحجوزات المؤكدة غير المؤرشفة فقط. العبء المسجل ليس تقييمًا لأداء موظف بعينه.","Dated CRM follow-ups and confirmed non-archived booking deliveries only. Recorded workload is not an individual employee performance rating."),[
-    metric("متابعات اليوم","CRM follow-ups today",e.leadToday),metric("متابعات متأخرة","Overdue CRM follow-ups",e.leadLate),metric("متابعات مستحقة بدون مسؤول مسجل","Due follow-ups without recorded owner",e.leadUnassigned),metric("تسليمات اليوم","Editing due today",e.editToday),metric("تسليمات متأخرة","Overdue editing deliveries",e.editLate),metric("تسليمات مفتوحة بدون مونتير مسجل","Open editing without recorded editor",e.editUnassigned)
+    metric("متابعات اليوم","CRM follow-ups today",e.leadToday),metric("متابعات متأخرة","Overdue CRM follow-ups",e.leadLate),metric("متابعات مستحقة بدون مسؤول مسجل","Due follow-ups without recorded owner",e.leadUnassigned),metric("تسليمات اليوم","Editing due today",e.editToday),metric("تسليمات متأخرة","Overdue editing deliveries",e.editLate),metric("تسليمات مفتوحة بدون مونتير مسجل","Open editing without recorded editor",e.editUnassigned),metric("فرص إعادة الحجز","Repeat-booking candidates",e.rebookCandidates)
    ]);
    if(e.editLate>0)add(m,"editing-late","urgent",t("تسليمات مونتاج متأخرة","Overdue editing deliveries"),t(n(e.editLate)+" تسليم تجاوز تاريخ الاستحقاق المسجل ولم يصل لمرحلة التسليم.",n(e.editLate)+" deliveries are past their recorded due date and not marked delivered."),t("راجع الأولوية مع فريق المونتاج","Review priority with the editing team"),"/admin?section=jobs&task=due");
    else if(e.editToday>0)add(m,"editing-today","today",t("تسليمات مستحقة اليوم","Editing deliveries due today"),t(n(e.editToday)+" تسليم مستحق اليوم.",n(e.editToday)+" deliveries are due today."),t("راجع خطة التسليم","Review delivery plan"),"/admin?section=jobs&task=due");
    if(e.leadLate+e.leadToday>0)add(m,"crm-follow","today",t("تابع العملاء المستحقين","Review due client follow-ups"),t(n(e.leadLate)+" متأخر و"+n(e.leadToday)+" مستحق اليوم.",n(e.leadLate)+" overdue and "+n(e.leadToday)+" due today."),t("فتح قائمة المتابعة","Open the follow-up queue"),"/admin?section=crm&task=follow");
+   if(e.rebookCandidates>0)add(m,"crm-repeat","watch",t("فرص إعادة الحجز","Repeat-booking opportunities"),t(n(e.rebookCandidates)+" عميل لديه جلسة مؤكدة خلال 90 يومًا الماضية ولا يوجد حجز مؤكد له من اليوم فصاعدًا. الرقم فرصة مراجعة لا موافقة على التواصل.",n(e.rebookCandidates)+" clients had a confirmed session in the past 90 days and no confirmed booking from today. This is a review opportunity, not contact consent."),t("راجع CRM وموافقة العميل","Review CRM and customer consent"),"/admin?section=crm");
    if(e.leadUnassigned+e.editUnassigned>0)add(m,"work-assignment","watch",t("مهام بلا مسؤول مسجل","Tasks without recorded assignee"),t(n(e.leadUnassigned)+" متابعة مستحقة و"+n(e.editUnassigned)+" مهمة مونتاج مفتوحة دون مسؤول مسجل.",n(e.leadUnassigned)+" due follow-ups and "+n(e.editUnassigned)+" open editing tasks without a recorded assignee."),t("راجع توزيع المهام","Review work assignment"));
   }else if(m==="marketing"){
    const v=data.marketing!,conversion=rate(v.converted,v.visits),prior=rate(v.priorConverted,v.priorVisits),enough=comparisonEligible(v.visits,v.priorVisits);
@@ -82,8 +83,17 @@ export function makeManagerReport(topic:ManagerTopic,l:Language,scopes:readonly 
   }else if(m==="health"){
    const h=data.health!;
    section(m,t("عدد الأحداث في سجلات الحوادث المحدثة آخر 24 ساعة؛ الصفر لا يثبت غياب الأعطال.","Hits in incident buckets updated in the last 24 hours; zero does not prove there were no failures."),[
-    metric("أحداث مرصودة","Recorded incident hits",h.hits),metric("عمليات تأثرت في السجل","Operations represented in logs",h.operations)
+    metric("أحداث مرصودة","Recorded incident hits",h.hits),metric("عمليات تأثرت في السجل","Operations represented in logs",h.operations),
+    metric("تأكيد واتساب حسب الإعدادات","WhatsApp confirmation configured",h.waAutomatic?t("مفعّل","Enabled"):t("متوقف في هذه البيئة","Off in this environment")),
+    metric("تأكيدات تم تسليمها/قراءتها هذا الشهر","Confirmations delivered/read this month",h.waDelivered),
+    metric("تأكيدات فاشلة/مرفوضة هذا الشهر","Failed/rejected confirmations this month",h.waFailed),
+    metric("نتائج تأكيد غير محسومة","Uncertain confirmations",h.waUncertain),
+    metric("طلبات واتساب تحتاج مراجعة","WhatsApp jobs for review",h.waReview),
+    metric("تكلفة واتساب المقدرة · تشمل الاختبارات","Estimated WhatsApp cost · includes tests","USD "+(h.waEstimatedMicros/1000000).toFixed(4)),
+    metric("السقف التقديري لواتساب","Estimated WhatsApp limit",h.waLimitMicros?"USD "+(h.waLimitMicros/1000000).toFixed(2):t("غير مهيأ","Not configured"))
    ]);
+   if(h.waFailed+h.waUncertain+h.waReview>0)add(m,"whatsapp-review","urgent",t("تأكيدات واتساب تحتاج مراجعة","WhatsApp confirmations need review"),t(n(h.waFailed)+" فشل/رفض و"+n(h.waUncertain)+" نتيجة غير محسومة هذا الشهر و"+n(h.waReview)+" طلب مراجعة. لا تعِد إرسال نتيجة غير محسومة.",n(h.waFailed)+" failed/rejected and "+n(h.waUncertain)+" uncertain confirmations this month; "+n(h.waReview)+" jobs for review. Do not resend uncertain results."),t("راجع سجل واتساب","Review WhatsApp ledger"),"/admin/whatsapp");
+   if(h.waLimitMicros>0&&h.waEstimatedMicros>=h.waLimitMicros*.8)add(m,"whatsapp-budget","watch",t("ميزانية واتساب قريبة من السقف","WhatsApp estimate near limit"),t("وصل الاستخدام التقديري إلى 80% من السقف أو أكثر؛ ليس فاتورة Meta الفعلية.","Estimated usage reached at least 80% of the limit; this is not Meta's actual invoice."),t("مراجعة التكلفة","Review cost"),"/admin/whatsapp");
    if(h.hits>0)add(m,"health-review","urgent",t("راجع الأعطال المرصودة","Review recorded incidents"),t(n(h.hits)+" حدث مسجل في "+n(h.operations)+" عملية. لا يمكن استنتاج السبب من العدد وحده.",n(h.hits)+" logged hits across "+n(h.operations)+" operations. Counts alone cannot establish the cause."),t("فتح سجل الأعطال","Open system health"));
   }
  }

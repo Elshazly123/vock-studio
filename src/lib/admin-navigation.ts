@@ -1,4 +1,5 @@
 import type {SessionPayload} from "./auth";
+import {managerReportAllowed} from "./ai-assistant-policy";
 import {canManageSeasons} from "./seasonal-campaign";
 export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"whatsapp"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity"|"ai";
 export type AdminDestination = {id:AdminSection;ar:string;en:string;show:boolean;href?:string};
@@ -36,7 +37,7 @@ export function adminNavigation(u:SessionPayload) {
  {id:"settings",ar:"إعدادات الموقع",en:"Website settings",show:u.canSettings},
  ]),
  group("الإدارة والتقارير","Administration & reports",[
- {id:"ai",ar:"مدير VOCK AI",en:"VOCK AI Manager",show:owner,href:"/admin/ai"},
+ {id:"ai",ar:"مدير VOCK AI",en:"VOCK AI Manager",show:managerReportAllowed(u),href:"/admin/ai"},
  {id:"reports",ar:"التقارير التنفيذية",en:"Executive reports",show:owner&&ops},
  {id:"activity",ar:"سجل نشاط الإدارة",en:"Activity log",show:owner},
  {id:"conversions",ar:"تحليلات الموقع",en:"Website analytics",show:owner},

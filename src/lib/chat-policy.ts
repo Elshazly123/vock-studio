@@ -36,10 +36,10 @@ const customerPatterns:[CustomerTopic,RegExp][]=[
  ["booking",/موعد|مواعيد|امتى|إمتى|النهارده|بكره|بكرة|تاريخ|availability|slots?|calendar|book(?:ing)?|حجز|احجز/i]
 ];
 const ownerPatterns:[ManagerTopic,RegExp][]=[
- ["health",/عطل|اعطال|أعطال|مشكلة|incident|health|error|bug/i],
+ ["health",/عطل|اعطال|أعطال|مشكلة|واتساب|واتس اب|whatsapp|incident|health|error|bug/i],
  ["marketing",/تسويق|تحويل|زيارة|زيارات|marketing|conversion|seo|traffic/i],
  ["quotations",/كوتيشن|عرض سعر|عروض الأسعار|عروض الاسعار|quotations?|quotes?/i],
- ["editing",/مونتاج|crm|متابع|تسليم|editing|delivery|follow.up/i],
+ ["editing",/مونتاج|crm|متابع|تسليم|إعادة الحجز|اعادة الحجز|عملاء|rebook|repeat.booking|client.follow|editing|delivery|follow.up/i],
  ["finance",/مالي|فلوس|تحصيل|إيراد|ايراد|مبيعات|رصيد|حسابات|متبقي|متبقى|ربح|finance|revenue|cash|balance|payment|profit/i],
  ["bookings",/حجز|حجوز|جلسات|موعد|مواعيد|booking|calendar|schedule/i]
 ];

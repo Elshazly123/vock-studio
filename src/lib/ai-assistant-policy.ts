@@ -21,6 +21,14 @@ export function customerTopic(q:string):CustomerTopic {
  return "catalog";
 }
 export function managerAllowed(user:{isOwner:boolean}|null|undefined){return user?.isOwner===true}
+// Chat and controls remain owner-only; only read-only reports may be delegated.
+export type ReportActor={isOwner:boolean;canTeam:boolean;canBookings:boolean;canQuotations:boolean};
+export function managerReportAllowed(user:ReportActor|null|undefined){return !!user&&(user.isOwner||(user.canTeam&&user.canBookings))}
+export function managerReportTopics(user:ReportActor|null|undefined):ManagerTopic[]{
+ if(!user||!managerReportAllowed(user))return [];
+ if(user.isOwner)return [...managerTopics];
+ return ["overview","bookings","editing",...(user.canQuotations?["quotations" as const]:[])]
+}
 export function sameOrigin(origin:string|null,host:string|null,protocol:string){try{if(!origin||!host)return false;const u=new URL(origin);return u.origin===origin&&u.host===host&&u.protocol===protocol&&["https:","http:"].includes(protocol)}catch{return false}}
 export function parseAssistantInput(value:unknown,mode:"customer"|"manager"){
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
