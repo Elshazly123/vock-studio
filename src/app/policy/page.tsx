@@ -45,6 +45,27 @@ export default async function PolicyPage() {
           </p>
         </div>
         <div>
+          <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "التواصل عبر واتساب" : "WhatsApp communication"}</h2>
+          <p>
+            {isAr
+              ? "عند تفعيل الإرسال التلقائي، نستخدم منصة واتساب للأعمال (WhatsApp Cloud API) التابعة لشركة Meta لإرسال تأكيد الحجز وملخص الفاتورة فقط لمن وافق على استلامه. لإتمام الإرسال تُعالج عبر المنصة بيانات رقم الهاتف والاسم ورقم الحجز وتفاصيل الخدمة والمكان والموعد والمدة ومبالغ الفاتورة والعربون والمدفوع والمتبقي. نحتفظ بسجل الموافقة ومعرّف الرسالة وحالة إرسالها وتسليمها أو قراءتها لإدارة الحجز ومتابعة الإرسال. لا تستخدم هذه الموافقة لإرسال إعلانات."
+              : "When automated messaging is enabled, we use Meta's WhatsApp Business Platform (WhatsApp Cloud API) to send booking confirmations and invoice summaries only to customers who agree to receive them. To deliver the message, the platform processes the phone number, name, booking reference, service, location, appointment, duration, and invoice, deposit, paid and remaining amounts. We keep a record of consent, the message identifier and sending, delivery or read status to manage the booking and track delivery. This consent is not used for advertising."}
+          </p>
+          <p className="mt-3">
+            {isAr
+              ? "الموافقة اختيارية ولا تؤثر على تأكيد الحجز. لإيقاف رسائل الموقع عبر واتساب، أرسل رسالة نصية تحتوي فقط على إيقاف الرسائل أو STOP إلى رقمنا أدناه، أو اطلب ذلك من فريقنا. نحتفظ برقمك في سجل عدم الإرسال حتى نحترم طلبك. لا نستورد سجل محادثات واتساب السابق إلى الموقع، ولا نخزن نصوص المحادثات العادية الواردة عبر هذا الربط."
+              : "Consent is optional and does not affect booking confirmation. To stop WhatsApp messages from the website, send a text containing only STOP or إيقاف الرسائل to our number below, or ask our team. We retain your number on a suppression list to respect your request. This integration does not import prior WhatsApp chat history or store the text of ordinary incoming chats on the website."}
+          </p>
+        </div>
+        <div>
+          <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "طلبات الوصول إلى البيانات أو تصحيحها أو حذفها" : "Data access, correction and deletion requests"}</h2>
+          <p>
+            {isAr
+              ? "يمكنك التواصل مع فريق VOCK عبر رقم واتساب الموضح أدناه لطلب الوصول إلى بياناتك أو تصحيحها أو حذفها. يرجى توضيح الطلب ورقم الحجز إن وجد؛ وقد نحتاج للتحقق من هويتك قبل اتخاذ إجراء. نراجع كل طلب مع مراعاة البيانات اللازمة لاستكمال الحجز أو معالجة المدفوعات والالتزامات القانونية والأمنية وحفظ طلبات إيقاف الرسائل. هذا الطلب لا يحذف تلقائيًا البيانات التي يحتفظ بها واتساب أو Meta بصورة مستقلة."
+              : "You can contact the VOCK team at the WhatsApp number below to request access to, correction of, or deletion of your personal data. Describe your request and include your booking reference if applicable; we may need to verify your identity before acting. We review requests while taking into account data needed for booking completion, payment processing, legal and security obligations, and suppression of future messages. A request does not automatically delete data held independently by WhatsApp or Meta."}
+          </p>
+        </div>
+        <div>
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "الديبوزيت والدفع" : "Deposit & payment"}</h2>
           <p>
             {isAr
