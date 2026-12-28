@@ -40,8 +40,8 @@ export default async function PolicyPage() {
           <h2 className="mb-2 font-semibold text-neutral-50">{isAr ? "إزاي بنحافظ على بياناتك" : "How we protect your data"}</h2>
           <p>
             {isAr
-              ? "بياناتك متخزنة في قاعدة بيانات خاصة بينا، ومش بنبيعها ولا بنشاركها مع أي جهة تالتة لأغراض تسويقية. بيوصلها بس فريق VOCK المسؤول عن الحجوزات."
-              : "Your data is stored in our private database. We don't sell or share it with third parties for marketing. Only the VOCK team responsible for bookings can access it."}
+              ? "بيانات الحجز متخزنة في قاعدة بيانات خاصة، ولا نبيعها ولا نشاركها مع أي جهة تالتة لأغراض تسويقية. نقيّد الوصول داخل VOCK بالفريق المخوّل، وقد يعالج مقدمو الخدمات البيانات اللازمة لتشغيل الموقع وإتمام الحجز والتواصل، بما في ذلك منصة واتساب الموضحة أدناه."
+              : "Booking data is stored in a private database. We do not sell it or share it with third parties for marketing. We restrict internal access to authorized VOCK staff, and service providers may process data needed to host the site, manage bookings and communicate with you, including the WhatsApp platform described below."}
           </p>
         </div>
         <div>
