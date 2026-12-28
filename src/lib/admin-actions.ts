@@ -1,5 +1,8 @@
 "use server";
-import {autoBookingConfirmation} from "./whatsapp-dispatch";
+import {enqueueConfirmation,processConfirmationJob} from "./whatsapp-queue";
+import {consentFields} from "./whatsapp-manager-policy";
+import {egyptPhone} from "./whatsapp-policy";
+import {after} from "next/server";
 import {confirmBookingInTransaction} from "./booking-transitions";
 import {recordIncident} from "./incidents";
 
@@ -36,6 +39,10 @@ import {editBookingInput,cancelBookingInput,editBookingInTransaction,cancelBooki
 import { hoursRedemptionInput,redeemHoursInTransaction,restoreHours } from "./hours-wallet";
 import { fromZonedTime } from "date-fns-tz";
 import { activeCouponUses, couponExpiryAt, couponHoldExpired, reserveCoupon } from "@/lib/coupon-usage";
+
+async function scheduleWhatsApp(bookingId:string){
+ try{after(()=>processConfirmationJob(bookingId).then(()=>undefined));}catch(error){await recordIncident("whatsapp.confirmation",error).catch(()=>undefined);}
+}
 
 const permission = z.enum(TEAM_PERMISSION_KEYS);
 type Permission = z.infer<typeof permission>;
@@ -106,11 +113,11 @@ export async function logout() {
 
 // ---------- الحجوزات ----------
 
-export async function confirmBooking(bookingId: string,whatsappConsent=false) {
+export async function confirmBooking(bookingId: string,whatsappConsent=false,expectedConsentPhone?:string) {
   const user=await requirePermission("canBookings");
   recordId.parse(bookingId);
-  const result=await serializable(tx => confirmBookingInTransaction(tx,bookingId,user.id,whatsappConsent===true)).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};await recordIncident("booking.confirm",error);return {error:"تعذر تأكيد الحجز، راجع قسم حالة النظام"};});
-  if("newlyConfirmed" in result&&result.newlyConfirmed)return {...result,whatsapp:await autoBookingConfirmation(user,bookingId)};
+  const result=await serializable(tx => confirmBookingInTransaction(tx,bookingId,user.id,whatsappConsent===true,expectedConsentPhone)).catch(async error=>{if(isCapacityConflict(error))return {error:"الميعاد محجوز بالفعل"};await recordIncident("booking.confirm",error);return {error:"تعذر تأكيد الحجز، راجع قسم حالة النظام"};});
+  if("whatsapp" in result&&result.whatsapp==="queued")await scheduleWhatsApp(bookingId);
   return result;
 }
 
@@ -151,17 +158,18 @@ export async function createBookingAdmin(input: z.input<typeof bookingFields>&{w
     if (conflict) return {error:conflict};
     const booking=await tx.booking.create({
       data: {
-        ...data,...(whatsappConsent===true?{whatsappConsentAt:new Date(),whatsappConsentSource:"staff_verified"}:{}),...(preset?.snapshot??{}), date: dateRange(date).gte, price: tier.price,
+        ...data,...consentFields(whatsappConsent===true,data.customerPhone,"staff_verified"),...(preset?.snapshot??{}), date: dateRange(date).gte, price: tier.price,
         depositAmount: depositFor(tier.price,tier.category.key,await getDepositPolicy(tx)), cancellationHours:await currentCancellationHours(tx),status: "confirmed",
       },select:{id:true},
     });
     await tx.bookingAudit.create({data:{bookingId:booking.id,actorId:user.id,event:"booking.created_manual",...(preset?{details:{reelPackageId:reelPackage!.id,reelCount:preset.snapshot.reelCount,packageName:preset.snapshot.reelPackageName,price:preset.price}}:{})}});
-    return {ok:true,bookingId:booking.id} as const;
+    const whatsapp=await enqueueConfirmation(tx,booking.id,user.id);
+    return {ok:true,bookingId:booking.id,whatsapp} as const;
   }).catch(async error=>{
     if(isCapacityConflict(error))return {error:"الموعد غير متاح، اختار موعد تاني"};
     await recordIncident("booking.manual",error);return {error:"تعذر حفظ الحجز، راجع حالة النظام"};
   });
-  if("bookingId" in result&&result.bookingId)return {ok:true,whatsapp:await autoBookingConfirmation(user,result.bookingId)};
+  if("bookingId" in result&&result.bookingId){const id=result.bookingId;if(result.whatsapp==="queued")await scheduleWhatsApp(id);return {ok:true,whatsapp:result.whatsapp};}
   return result as {error:string};
 }
 
@@ -628,14 +636,19 @@ export async function purchaseHoursWallet(input:{customerName:string;customerPho
  return {error:"استخدم قسم باقات ورصيد الساعات لتسجيل البيع وطريقة الدفع"};
 
 }
-export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number;whatsappConsent?:boolean}):Promise<{ok?:boolean;error?:string;bookingId?:string;whatsapp?:string}>{
+export async function redeemHoursWallet(input:{walletId:string;setId:string;date:string;startTime:string;hours:number;whatsappConsent?:boolean;expectedConsentPhone?:string}):Promise<{ok?:boolean;error?:string;bookingId?:string;whatsapp?:string}>{
  const user=await requirePermission("canBookings");
  const parsed=hoursRedemptionInput.safeParse(input);
  if(!parsed.success){
   const field=parsed.error.issues[0]?.path[0];
   return {error:field==="startTime"?"اختار وقتًا صحيحًا بصيغة الساعة والدقيقة":field==="date"?"اختار تاريخًا صحيحًا":field==="hours"?"مدة الجلسة لازم تكون من ساعة إلى 12 ساعة":"اختار رصيدًا ولوكيشن صالحين"};
  }
- try{const result=await serializable(async tx=>{const r=await redeemHoursInTransaction(tx,parsed.data,user.id);if(r.bookingId&&input.whatsappConsent===true)await tx.booking.update({where:{id:r.bookingId},data:{whatsappConsentAt:new Date(),whatsappConsentSource:"staff_verified"},select:{id:true}});return r;});return result.bookingId?{...result,whatsapp:await autoBookingConfirmation(user,result.bookingId)}:result;}
+ try{const result=await serializable(async tx=>{
+  const r=await redeemHoursInTransaction(tx,parsed.data,user.id);
+  if(!r.bookingId)return r;
+  if(input.whatsappConsent===true){const booking=await tx.booking.findUniqueOrThrow({where:{id:r.bookingId},select:{customerPhone:true}});if(egyptPhone(input.expectedConsentPhone)&&egyptPhone(input.expectedConsentPhone)===egyptPhone(booking.customerPhone))await tx.booking.update({where:{id:r.bookingId},data:consentFields(true,booking.customerPhone,"staff_verified"),select:{id:true}});}
+  return {...r,whatsapp:await enqueueConfirmation(tx,r.bookingId,user.id)};
+ });if(result.bookingId&&"whatsapp" in result&&result.whatsapp==="queued"){const id=result.bookingId;await scheduleWhatsApp(id);}return result;}
  catch(e){if(isCapacityConflict(e))return {error:"الميعاد محجوز"};await recordIncident("booking.wallet",e);return {error:"تعذر حفظ الحجز. لم يتم خصم أي ساعات؛ حاول مرة أخرى."};}
 }
 
@@ -750,3 +763,4 @@ export async function previewAdminAvailability(input:unknown){
   return {available:!conflict,reason:conflict??"",historical};
  },{isolationLevel:"RepeatableRead"});
 }
+

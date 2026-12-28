@@ -75,6 +75,7 @@ model Booking {
   status        String   @default("pending_deposit")
   whatsappConsentAt DateTime?
   whatsappConsentSource String?
+  whatsappConsentPhone String?
   archivedAt      DateTime? // visibility only; the booking remains cancelled
   // pending_deposit -> pending_verification -> confirmed | cancelled
   paymentProofUrl String?
@@ -541,12 +542,39 @@ model WhatsAppMessage {
  month String
  consentSource String
  errorCode String?
+ retryOf String? @unique
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@index([month])
+ @@index([kind,sourceId,createdAt])
  @@index([actorId,createdAt])
 }
 model WhatsAppOptOut {
  phone String @id
  createdAt DateTime @default(now())
+}
+
+
+
+model WhatsAppControl {
+ id String @id
+ paused Boolean @default(true)
+ automatic Boolean @default(false)
+ manual Boolean @default(false)
+ staffManual Boolean @default(false)
+ monthlyLimitMicros Int @default(2000000)
+ updatedBy String?
+ updatedAt DateTime @updatedAt
+}
+
+model WhatsAppJob {
+ bookingId String @id
+ actorId String
+ recipient String?
+ state String
+ reason String?
+ leaseId String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([state,createdAt])
 }
