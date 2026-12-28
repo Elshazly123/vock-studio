@@ -30,3 +30,36 @@ Only after the owner expressly approves one final diagnostic, configure Producti
 Apply `prisma/changes/20261228_whatsapp_manager_v3.sql` as a reviewed additive migration on an isolated test branch first. On each environment, grant SELECT, INSERT, UPDATE on the two new tables only to its dedicated runtime role; explicitly remove its inherited default DELETE, TRUNCATE, REFERENCES, TRIGGER grants on these two new tables. Verify owner and runtime are separate, confirm the singleton is paused, and keep production sending OFF, automation=no, diagnostic retries=no, webhook=yes. Do not reset or push the schema. Do not backfill historical consent to a phone number.
 
 Consent is optional, exact normalized phone-bound, and attested by customer or authorized employee; changing the number invalidates the old consent. Existing invoice template/body is unchanged. When explicitly activated later, a confirmed transition writes its one queue job within the booking transaction; after-commit processing reserves the budget and deduplication key before any provider POST. Active leases, any existing ledger attempt, stale data, opt-out, missing consent, paused control and revoked staff permissions block unsafe sends. After an ambiguous result, there is no automatic retry. Owner-only review permits at most one budgeted retry after a definite transient failure (130429/131016), five-minute cooldown, within 24 hours. A separate owner action can recover a fresh pre-reservation job with no ledger. Jobs expire after 24 hours; no old booking backfill. The queue endpoint is dormant unless the owner separately approves a schedule and configures WHATSAPP_QUEUE_WORKER_ENABLED=yes and a strong CRON_SECRET; after-commit processing and owner recovery work without a subscription or cron. An already-reserved request may complete during pause. The hard $2 app-local estimated monthly ceiling includes all attempts, not actual Meta billing. Staff manual permission is off by default, direct quotations remain blocked until a verified recipient is stored. No changes to mobile WhatsApp history or Meta settings.
+
+
+## Manager V4 — operations and pre-activation checks
+
+No production activation, database migration, pricing change, new automatic message type,
+or increase to the existing USD 2/month estimated reservation cap is required by this change.
+
+- Owner-only offline simulation uses fictional inputs; it does not call Meta, create a job,
+  reserve estimated cost, or contact a recipient. Its outcome describes policy checks, not
+  a real delivery test.
+- Owner-only on-demand Meta read-only probe checks the exact Arabic utility templates
+  (name, approval, category, language and body). No phone numbers, credentials, raw provider
+  text, or template payloads are returned. Preview cannot perform the actual provider probe.
+  Missing/unapproved optional manual templates do not imply the confirmation template failed.
+  The local webhook configuration status is not a proof of webhook delivery.
+- Stale processing jobs can be reconciled by the owner. Any ledger reservation is treated
+  conservatively. A fresh unreserved stale job is moved to review (not queued); an expired
+  one is skipped. Compare-and-set protects against an active worker. This operation does
+  not dispatch or reserve a message. The existing separately gated, owner-reviewed retry
+  flow remains unchanged.
+- Booking management shows queue creation, ledger creation and current recorded results
+  with their original timestamps, not invented intermediate states. Staff see only their
+  own ledger and queue details; owner can see all. Older intermediate delivery statuses
+  cannot be reconstructed from the existing snapshot schema.
+- The ledger supports month/type/status/booking/last-four search and pages of 50 rows.
+  The owner-only CSV contains aggregate estimated reserved costs by month, kind and status,
+  including tests; it contains no customer details and is not a Meta invoice.
+- Failed signed status callbacks also add sanitized incidents to the existing monitoring
+  system. No new outbound notification channel is enabled.
+
+Before merging: run full CI type check/tests/build with unrelated dummy DB credentials,
+review the preview and verify the owner/staff permission boundaries. Only the owner may
+approve production deployment or activation; leave customer automation paused.

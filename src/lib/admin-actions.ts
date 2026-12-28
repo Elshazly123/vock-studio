@@ -1,4 +1,5 @@
 "use server";
+import {bookingTimeline,bookingMessageKinds} from "./whatsapp-operations";
 import {enqueueConfirmation,processConfirmationJob} from "./whatsapp-queue";
 import {consentFields} from "./whatsapp-manager-policy";
 import {egyptPhone} from "./whatsapp-policy";
@@ -672,7 +673,12 @@ export async function getBookingManagement(id:string){
  if(!b)return null;
  const [entry,history]=await Promise.all([prisma.hoursEntry.findFirst({where:{bookingId:id,kind:"redeem"},select:{wallet:{select:{remainingHours:true,totalHours:true,expiresAt:true}}}}),prisma.bookingAudit.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,event:true,actorId:true,details:true,createdAt:true}})]);
  const [totals,tiers,payments]=await Promise.all([paymentTotals(prisma,id),prisma.pricingTier.findMany({where:{categoryId:b.categoryId,category:{isActive:true}},select:{hours:true,price:true,category:{select:{key:true}}},orderBy:{hours:"asc"}}),user.isOwner?prisma.bookingPayment.findMany({where:{bookingId:id},orderBy:{createdAt:"desc"},take:30,select:{id:true,kind:true,amountCents:true,method:true,reason:true,createdAt:true}}):[]]);
- return {...b,totals,tiers:tiers.filter(t=>!isHoursPackage(t.category.key,t.hours)).map(({hours,price})=>({hours,price})),payments:payments.map(p=>({...p,createdAt:p.createdAt.toISOString()})),date:b.date.toISOString().slice(0,10),updatedAt:b.updatedAt.toISOString(),wallet:entry?{...entry.wallet,expiresAt:entry.wallet.expiresAt.toISOString()}:null,cutoff:b.cancellationHours,isOwner:user.isOwner,history:history.map(h=>({...h,details:!user.isOwner&&["booking.payment_recorded","booking.refund_recorded"].includes(h.event)?null:h.details,createdAt:h.createdAt.toISOString()}))};
+ const actorWhere=user.isOwner?{}:{actorId:user.id};
+ const [waJob,waRows]=await Promise.all([
+  prisma.whatsAppJob.findFirst({where:{bookingId:id,...actorWhere},select:{state:true,reason:true,createdAt:true,updatedAt:true}}),
+  prisma.whatsAppMessage.findMany({where:{sourceId:id,kind:{in:bookingMessageKinds},...actorWhere},take:30,orderBy:{createdAt:"desc"},select:{id:true,kind:true,status:true,errorCode:true,createdAt:true,updatedAt:true}})
+ ]);
+ return {...b,whatsappTimeline:bookingTimeline(waJob,waRows),totals,tiers:tiers.filter(t=>!isHoursPackage(t.category.key,t.hours)).map(({hours,price})=>({hours,price})),payments:payments.map(p=>({...p,createdAt:p.createdAt.toISOString()})),date:b.date.toISOString().slice(0,10),updatedAt:b.updatedAt.toISOString(),wallet:entry?{...entry.wallet,expiresAt:entry.wallet.expiresAt.toISOString()}:null,cutoff:b.cancellationHours,isOwner:user.isOwner,history:history.map(h=>({...h,details:!user.isOwner&&["booking.payment_recorded","booking.refund_recorded"].includes(h.event)?null:h.details,createdAt:h.createdAt.toISOString()}))};
 }
 export async function editBooking(input:unknown){
  const user=await requirePermission("canBookings");const v=editBookingInput.safeParse(input);if(!v.success)return {error:"راجع الموعد والمدة واكتب سبب التعديل"};

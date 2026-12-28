@@ -1,4 +1,4 @@
-import {recordIncident} from "@/lib/incidents";
+import {recordIncident,recordIncidentCode} from "@/lib/incidents";
 import {prisma} from "@/lib/prisma";
 import {whatsappConfig} from "@/lib/whatsapp-config";
 import {validSignature,safeEqual,validPrevious,egyptPhone,deliveryErrorCode} from "@/lib/whatsapp-policy";
@@ -32,6 +32,10 @@ export async function POST(req:Request){
     const where=opaque&&/^[a-f0-9-]{36}$/.test(opaque)?{OR:[{metaId:id},{id:opaque,metaId:null}]}:{metaId:id};
     const errorCode=status==="failed"?deliveryErrorCode(s.errors):null;
     const updated=await prisma.whatsAppMessage.updateMany({where:{...where,recipient:phone,status:{in:validPrevious[status]}},data:{status,metaId:id,errorCode}});
+    if(status==="failed"&&updated.count>0){
+     const code=errorCode?.split("/")[0];
+     await recordIncidentCode("whatsapp.webhook",code==="190"||code==="10"||code==="131005"?"provider_auth":code==="130429"?"provider_rate":code==="131016"?"provider_unavailable":code?.startsWith("132")?"provider_template":"provider_rejected");
+    }
     // A repeated, authenticated failure may supply a previously absent code.
     // Never replace an existing code or downgrade a delivered/read message.
     if(status==="failed"&&errorCode&&updated.count===0)await prisma.whatsAppMessage.updateMany({where:{metaId:id,recipient:phone,status:"failed",errorCode:null},data:{errorCode}});
