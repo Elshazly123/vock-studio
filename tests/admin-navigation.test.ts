@@ -26,7 +26,7 @@ test("owner sections and separate page links preserve original permission bounda
 });
 test("all permitted sections appear once",()=>{
  const all={...staff,isOwner:true,canBookings:true,canSets:true,canPricing:true,canTeam:true,canSettings:true,canPortfolio:true,canQuotations:true};
- const list=ids(all);assert.equal(list.length,27);assert.equal(new Set(list).size,list.length);
+ const list=ids(all);assert.equal(list.length,28);assert.equal(new Set(list).size,list.length);
 });
 
 test("seasonal campaign page is scoped to website settings permission",()=>{
@@ -41,5 +41,13 @@ test("WhatsApp page follows booking and quotation permissions",()=>{
  assert.ok(!ids(staff).includes("whatsapp"));
  for(const u of [{...staff,canBookings:true},{...staff,canQuotations:true},{...staff,isOwner:true}]){
   assert.ok(ids(u).includes("whatsapp"));assert.equal(dashboardSection(u,"whatsapp"),"overview");assert.equal(adminNavigation(u).flatMap(g=>g.items).find(i=>i.id==="whatsapp")?.href,"/admin/whatsapp");
+ }
+});
+
+
+test("AI manager navigation requires owner or both team and booking permissions",()=>{
+ for(const u of [staff,{...staff,canBookings:true},{...staff,canTeam:true},{...staff,canQuotations:true}])assert.ok(!ids(u).includes("ai-manager"));
+ for(const u of [{...staff,isOwner:true},{...staff,canTeam:true,canBookings:true}]){
+  assert.ok(ids(u).includes("ai-manager"));assert.equal(dashboardSection(u,"ai-manager"),"overview");assert.equal(adminNavigation(u).flatMap(g=>g.items).find(i=>i.id==="ai-manager")?.href,"/admin/ai-manager");
  }
 });
