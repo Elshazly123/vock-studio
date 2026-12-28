@@ -5,7 +5,7 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "./prisma";
 import {serializable} from "./booking-rules";
 import {whatsappConfig} from "./whatsapp-config";
-import {canReserve,cairoMonth,messageKey,templates,confirmationCanAutoSend,egyptPhone,productionTestAllowed,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode} from "./whatsapp-policy";
+import {canReserve,cairoMonth,messageKey,templates,confirmationCanAutoSend,egyptPhone,productionTestAllowed,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode,productionDiagnosticRetryAllowed,productionDiagnosticRetryKey} from "./whatsapp-policy";
 import {resolveDraft} from "./whatsapp-draft";
 import type {SessionPayload} from "./auth";
 type Result={ok:boolean;message:string};
@@ -34,10 +34,15 @@ export async function dispatchWhatsApp(c:ReturnType<typeof whatsappConfig>,v:Dis
    }
    if(await tx.whatsAppOptOut.findUnique({where:{phone}}))return "optout";
    if(kind==="booking_confirmed"&&await tx.whatsAppMessage.findFirst({where:{kind,sourceId:id},select:{id:true}}))return "duplicate";
-   const previous=await tx.whatsAppMessage.findUnique({where:{dedupeKey:key},select:{status:true,errorCode:true,recipient:true,templateName:true}});
+   const previous=await tx.whatsAppMessage.findUnique({where:{dedupeKey:key},select:{status:true,errorCode:true,recipient:true,templateName:true,metaId:true}});
    let reservationKey=key;
-   if(c.mode==="production_test"&&c.productionPermissionRetry&&!previous)return "duplicate";
-   if(previous){
+   if(c.mode==="production_test"&&c.productionDiagnosticRetry){
+    const retry=await tx.whatsAppMessage.findUnique({where:{dedupeKey:productionPermissionRetryKey()},select:{status:true,errorCode:true,recipient:true,templateName:true,metaId:true}});
+    if(!productionDiagnosticRetryAllowed(c.mode,c.productionDiagnosticRetry,previous,retry,phone,template))return "duplicate";
+    reservationKey=productionDiagnosticRetryKey();
+    if(await tx.whatsAppMessage.findUnique({where:{dedupeKey:reservationKey},select:{id:true}}))return "duplicate";
+   }else if(c.mode==="production_test"&&c.productionPermissionRetry&&!previous)return "duplicate";
+   else if(previous){
     // A distinct, budgeted retry is permitted only after an explicit permission
     // rejection of the same production probe, with the separate owner-reviewed gate.
     if(productionPermissionRetryAllowed(c.mode,c.productionPermissionRetry,previous,phone,template))reservationKey=productionPermissionRetryKey();

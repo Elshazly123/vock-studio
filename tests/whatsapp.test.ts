@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {egyptPhone,cairoMonth,canReserve,monthlyCap,utilityRateFloor,dedupeKey,validSignature,validPrevious,messageBody,isKind,confirmationAmounts,messageKey,confirmationCanAutoSend,productionTestAllowed,productionTestParams,templates,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode,deliveryErrorCode} from "../src/lib/whatsapp-policy";
+import {egyptPhone,cairoMonth,canReserve,monthlyCap,utilityRateFloor,dedupeKey,validSignature,validPrevious,messageBody,isKind,confirmationAmounts,messageKey,confirmationCanAutoSend,productionTestAllowed,productionTestParams,templates,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode,deliveryErrorCode,productionDiagnosticRetryAllowed,productionDiagnosticRetryKey} from "../src/lib/whatsapp-policy";
 test("accept only Egyptian mobile destinations",()=>{assert.equal(egyptPhone("01012345678"),"201012345678");assert.equal(egyptPhone("+20 1012345678"),"201012345678");assert.equal(egyptPhone("00201012345678"),"201012345678");assert.equal(egyptPhone("+1 5551234567"),null);assert.equal(egyptPhone("02012345678"),null)});
 test("budget refuses rates below floor and overspend",()=>{assert.equal(monthlyCap,2000000);assert.ok(canReserve(554*utilityRateFloor,utilityRateFloor));assert.equal(canReserve(555*utilityRateFloor,utilityRateFloor),false);assert.equal(canReserve(0,0),false);assert.equal(canReserve(NaN,3600),false)});
 test("month is Cairo not UTC",()=>assert.equal(cairoMonth(new Date("2026-12-31T22:15:00Z")),"2027-01"));
@@ -47,4 +47,20 @@ test("delivery failure code retains numeric metadata only",()=>{
  assert.equal(deliveryErrorCode([{code:"token"},null,{code:131000,error_subcode:"private"}]),"131000");
  for(const errors of [undefined,null,[],{},[{code:"131026"}],[{code:-1}],[{code:NaN}],[{code:1.5}],[{code:1e12}]])assert.equal(deliveryErrorCode(errors),undefined);
  assert.equal(deliveryErrorCode([{code:131000},{code:131026}]),"131000");
+});
+
+test("one delivery diagnostic requires the original permission rejection and exact failed accepted retry without code",()=>{
+ const phone="201012345678",template=templates.booking_confirmed.name;
+ const first={status:"rejected",errorCode:"10",recipient:phone,templateName:template,metaId:null};
+ const retry={status:"failed",errorCode:null,recipient:phone,templateName:template,metaId:"wamid.TEST_1"};
+ assert.equal(productionDiagnosticRetryAllowed("production_test",true,first,retry,phone,template),true);
+ for(const mode of ["off","test","live"])assert.equal(productionDiagnosticRetryAllowed(mode,true,first,retry,phone,template),false);
+ assert.equal(productionDiagnosticRetryAllowed("production_test",false,first,retry,phone,template),false);
+ for(const change of [{status:"accepted"},{status:"sent"},{status:"unknown"},{status:"delivered"},{status:"read"},{status:"rejected"},{errorCode:"131026"},{metaId:null},{metaId:"invalid"},{recipient:"201112345678"},{templateName:"other"}])assert.equal(productionDiagnosticRetryAllowed("production_test",true,first,{...retry,...change},phone,template),false);
+ for(const change of [{status:"failed"},{errorCode:"190"},{metaId:"wamid.WRONG"},{recipient:"201112345678"},{templateName:"other"}])assert.equal(productionDiagnosticRetryAllowed("production_test",true,{...first,...change},retry,phone,template),false);
+ assert.equal(productionDiagnosticRetryAllowed("production_test",true,null,retry,phone,template),false);
+ assert.equal(productionDiagnosticRetryAllowed("production_test",true,first,null,phone,template),false);
+ assert.notEqual(productionDiagnosticRetryKey(),productionPermissionRetryKey());
+ assert.notEqual(productionDiagnosticRetryKey(),messageKey("production_test","one-time",phone,[],""));
+ assert.equal(productionDiagnosticRetryKey(),productionDiagnosticRetryKey());
 });

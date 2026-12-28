@@ -44,3 +44,11 @@ test("production permission retry is not enabled by default or any other mode",(
  for(const mode of ["off","live","test"])assert.equal(whatsappConfig({...retry,WHATSAPP_SEND_MODE:mode}).productionPermissionRetry,false);
  assert.equal(whatsappConfig({...retry,WHATSAPP_CONFIRMATIONS_AUTO:"yes"}).productionPermissionRetry,false);
 });
+
+test("diagnostic retry needs explicit production test and overrides permission retry without enabling auto send",()=>{
+ const probe={...full,WHATSAPP_SEND_MODE:"production_test",WHATSAPP_UTILITY_RATE_MICROS:"4000",WHATSAPP_PRODUCTION_TEST_RECIPIENT:"01012345678",WHATSAPP_PRODUCTION_TEST_PERMISSION_RETRY:"yes"};
+ assert.equal(whatsappConfig(probe).productionDiagnosticRetry,false);
+ const diagnostic={...probe,WHATSAPP_PRODUCTION_TEST_DIAGNOSTIC_RETRY:"yes"};
+ const state=whatsappConfig(diagnostic);assert.equal(state.productionDiagnosticRetry,true);assert.equal(state.productionPermissionRetry,false);assert.equal(state.automatic,false);
+ for(const override of [{WHATSAPP_SEND_MODE:"off"},{WHATSAPP_SEND_MODE:"live"},{WHATSAPP_SEND_MODE:"test"},{VERCEL_ENV:"preview"},{WHATSAPP_CONFIRMATIONS_AUTO:"yes"},{WHATSAPP_WEBHOOK_ENABLED:"no"},{WHATSAPP_PRODUCTION_TEST_RECIPIENT:""},{WHATSAPP_UTILITY_RATE_MICROS:"3600"}])assert.equal(whatsappConfig({...diagnostic,...override}).productionDiagnosticRetry,false);
+});

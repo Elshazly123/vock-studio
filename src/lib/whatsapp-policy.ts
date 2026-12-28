@@ -74,3 +74,11 @@ export function deliveryErrorCode(errors:unknown):string|undefined{
  }
  return undefined;
 }
+
+// One owner-reviewed diagnostic after the existing permission retry was accepted
+// but definitively failed without a stored delivery error. Never widen destinations.
+type ProductionProbeState={status:string;errorCode:string|null;recipient:string;templateName:string;metaId:string|null};
+export function productionDiagnosticRetryAllowed(mode:string,enabled:boolean,original:ProductionProbeState|null,retry:ProductionProbeState|null,phone:string,template:string){
+ return mode==="production_test"&&enabled&&productionPermissionRetryAllowed(mode,true,original,phone,template)&&original?.metaId===null&&retry?.status==="failed"&&retry.errorCode===null&&retry.recipient===phone&&retry.templateName===template&&typeof retry.metaId==="string"&&/^wamid\.[A-Za-z0-9_+=/-]{1,500}$/.test(retry.metaId);
+}
+export function productionDiagnosticRetryKey(){return dedupeKey("production_test","one-time-delivery-diagnostic","",[],"");}
