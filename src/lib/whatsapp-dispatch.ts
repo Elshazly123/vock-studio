@@ -5,7 +5,7 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "./prisma";
 import {serializable} from "./booking-rules";
 import {whatsappConfig} from "./whatsapp-config";
-import {canReserve,cairoMonth,messageKey,templates,confirmationCanAutoSend,egyptPhone,productionTestAllowed} from "./whatsapp-policy";
+import {canReserve,cairoMonth,messageKey,templates,confirmationCanAutoSend,egyptPhone,productionTestAllowed,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode} from "./whatsapp-policy";
 import {resolveDraft} from "./whatsapp-draft";
 import type {SessionPayload} from "./auth";
 type Result={ok:boolean;message:string};
@@ -34,13 +34,15 @@ export async function dispatchWhatsApp(c:ReturnType<typeof whatsappConfig>,v:Dis
    }
    if(await tx.whatsAppOptOut.findUnique({where:{phone}}))return "optout";
    if(kind==="booking_confirmed"&&await tx.whatsAppMessage.findFirst({where:{kind,sourceId:id},select:{id:true}}))return "duplicate";
-   const previous=await tx.whatsAppMessage.findUnique({where:{dedupeKey:key},select:{status:true,errorCode:true}});
+   const previous=await tx.whatsAppMessage.findUnique({where:{dedupeKey:key},select:{status:true,errorCode:true,recipient:true,templateName:true}});
    let reservationKey=key;
+   if(c.mode==="production_test"&&c.productionPermissionRetry&&!previous)return "duplicate";
    if(previous){
-    // One manually initiated preview-only retry after an explicit authentication rejection.
-    // Accepted, ambiguous and other rejected sends stay deduplicated.
-    if(c.mode!=="test"||kind!=="test"||previous.status!=="rejected"||previous.errorCode!=="190")return "duplicate";
-    reservationKey=messageKey(kind,id,phone,params,scope+":auth-retry");
+    // A distinct, budgeted retry is permitted only after an explicit permission
+    // rejection of the same production probe, with the separate owner-reviewed gate.
+    if(productionPermissionRetryAllowed(c.mode,c.productionPermissionRetry,previous,phone,template))reservationKey=productionPermissionRetryKey();
+    else if(c.mode==="test"&&kind==="test"&&previous.status==="rejected"&&previous.errorCode==="190")reservationKey=messageKey(kind,id,phone,params,scope+":auth-retry");
+    else return "duplicate";
     if(await tx.whatsAppMessage.findUnique({where:{dedupeKey:reservationKey},select:{id:true}}))return "duplicate";
    }
    const sum=await tx.whatsAppMessage.aggregate({where:{month},_sum:{estimatedMicros:true}});
@@ -56,15 +58,15 @@ export async function dispatchWhatsApp(c:ReturnType<typeof whatsappConfig>,v:Dis
   if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002")return no("تم تسجيل محاولة سابقة لنفس الرسالة.");
   await recordIncident("whatsapp.reserve",error);return no("تعذر حجز تكلفة الرسالة بأمان. لم يتم الإرسال.");
  }
- let status="unknown",metaId:string|undefined,errorCode:string|undefined,providerStatus:number|undefined;
+ let status="unknown",metaId:string|undefined,errorCode:string|undefined,providerSubcode:string|undefined,providerStatus:number|undefined;
  try{
   const res=await fetch(base+c.phoneId+"/messages",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:phone,type:"template",biz_opaque_callback_data:messageId,template:{name:template,language:{code:lang},...(params.length?{components:[{type:"body",parameters:params.map(text=>({type:"text",text}))}]}:{})}}),signal:AbortSignal.timeout(10000),cache:"no-store"});
   providerStatus=res.status;
-  const data=await res.json() as {messages?:{id?:string}[];error?:{code?:number}};
+  const data=await res.json() as {messages?:{id?:string}[];error?:{code?:number;error_subcode?:number}};
   if(res.ok&&typeof data.messages?.[0]?.id==="string"&&/^wamid\.[A-Za-z0-9_+=/-]{1,500}$/.test(data.messages[0].id)){status="accepted";metaId=data.messages[0].id;}
-  else if(res.status>=400&&res.status<500){status="rejected";errorCode=typeof data.error?.code==="number"?String(data.error.code):String(res.status);}
+  else if(res.status>=400&&res.status<500){status="rejected";errorCode=typeof data.error?.code==="number"?String(data.error.code):String(res.status);providerSubcode=safeProviderSubcode(data.error?.error_subcode);}
  }catch{/* ambiguous results are never retried automatically */}
- try{await prisma.whatsAppMessage.updateMany({where:{id:messageId,status:"reserved"},data:{status,metaId,errorCode}});}catch(error){await recordIncident("whatsapp.send",error);return no("تم تسجيل المحاولة لكن تعذر تحديث النتيجة. لا تعد الإرسال.");}
+ try{await prisma.whatsAppMessage.updateMany({where:{id:messageId,status:"reserved"},data:{status,metaId,errorCode:c.mode==="production_test"&&errorCode&&providerSubcode?errorCode+"/"+providerSubcode:errorCode}});}catch(error){await recordIncident("whatsapp.send",error);return no("تم تسجيل المحاولة لكن تعذر تحديث النتيجة. لا تعد الإرسال.");}
 
  if(status!=="accepted")await recordIncidentCode("whatsapp.send",status==="rejected"?providerFailureCode(providerStatus,errorCode):"delivery_unknown");
  return status==="accepted"?{ok:true,message:"استلم واتساب طلب الإرسال. راجع حالة التسليم في السجل."}:no(status==="rejected"?(errorCode==="190"?"رمز الوصول لدى Meta غير صالح أو منتهي. جدده قبل إعادة الاختبار.":"رفض Meta الطلب. راجع رمز الخطأ في السجل."):"النتيجة غير مؤكدة. لا تعد الإرسال حتى مراجعة السجل.");

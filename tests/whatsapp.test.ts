@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
-import {egyptPhone,cairoMonth,canReserve,monthlyCap,utilityRateFloor,dedupeKey,validSignature,validPrevious,messageBody,isKind,confirmationAmounts,messageKey,confirmationCanAutoSend,productionTestAllowed,productionTestParams,templates} from "../src/lib/whatsapp-policy";
+import {egyptPhone,cairoMonth,canReserve,monthlyCap,utilityRateFloor,dedupeKey,validSignature,validPrevious,messageBody,isKind,confirmationAmounts,messageKey,confirmationCanAutoSend,productionTestAllowed,productionTestParams,templates,productionPermissionRetryAllowed,productionPermissionRetryKey,safeProviderSubcode} from "../src/lib/whatsapp-policy";
 test("accept only Egyptian mobile destinations",()=>{assert.equal(egyptPhone("01012345678"),"201012345678");assert.equal(egyptPhone("+20 1012345678"),"201012345678");assert.equal(egyptPhone("00201012345678"),"201012345678");assert.equal(egyptPhone("+1 5551234567"),null);assert.equal(egyptPhone("02012345678"),null)});
 test("budget refuses rates below floor and overspend",()=>{assert.equal(monthlyCap,2000000);assert.ok(canReserve(554*utilityRateFloor,utilityRateFloor));assert.equal(canReserve(555*utilityRateFloor,utilityRateFloor),false);assert.equal(canReserve(0,0),false);assert.equal(canReserve(NaN,3600),false)});
 test("month is Cairo not UTC",()=>assert.equal(cairoMonth(new Date("2026-12-31T22:15:00Z")),"2027-01"));
@@ -25,4 +25,18 @@ test("production test is one synthetic attempt only, no client or template overr
  assert.equal(confirmationCanAutoSend("production_test",true,true,true),false);
  assert.equal(messageKey("production_test","a",phone,v.params,""),messageKey("production_test","b","201112345678",["anything"],"retry"));
  assert.equal(canReserve(499*4000,4000),true);assert.equal(canReserve(500*4000,4000),false);
+});
+
+test("permission retry is explicit, isolated, restricted to definite code 10, and has a single distinct key",()=>{
+ const phone="201012345678",template=templates.booking_confirmed.name;
+ const p={status:"rejected",errorCode:"10",recipient:phone,templateName:template};
+ assert.equal(productionPermissionRetryAllowed("production_test",true,p,phone,template),true);
+ for(const change of [{status:"unknown"},{status:"accepted"},{status:"failed"},{errorCode:"190"},{errorCode:"10/1"},{recipient:"201112345678"},{templateName:"other"}])assert.equal(productionPermissionRetryAllowed("production_test",true,{...p,...change},phone,template),false);
+ assert.equal(productionPermissionRetryAllowed("production_test",false,p,phone,template),false);
+ assert.equal(productionPermissionRetryAllowed("live",true,p,phone,template),false);
+ assert.equal(productionPermissionRetryAllowed("production_test",true,null,phone,template),false);
+ assert.notEqual(productionPermissionRetryKey(),messageKey("production_test","one-time",phone,[],""));
+ assert.equal(productionPermissionRetryKey(),productionPermissionRetryKey());
+ assert.equal(safeProviderSubcode(2018336),"2018336");
+ for(const v of ["secret",NaN,0,-10,1.2,10**12])assert.equal(safeProviderSubcode(v),undefined);
 });

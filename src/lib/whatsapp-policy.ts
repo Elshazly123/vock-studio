@@ -53,3 +53,11 @@ export function productionTestAllowed(mode:string,recipient:string|null,input:{k
 export function confirmationCanAutoSend(mode:string,enabled:boolean,consent:boolean,newlyConfirmed:boolean){
  return mode==="live"&&enabled&&consent&&newlyConfirmed;
 }
+
+// One explicitly re-enabled retry is allowed only after a definite permission rejection
+// of the identical probe. The original and retry reservations have separate stable keys.
+export function productionPermissionRetryAllowed(mode:string,enabled:boolean,previous:{status:string;errorCode:string|null;recipient:string;templateName:string}|null,phone:string,template:string){
+ return mode==="production_test"&&enabled&&previous?.status==="rejected"&&previous.errorCode==="10"&&previous.recipient===phone&&previous.templateName===template&&template===templates.booking_confirmed.name;
+}
+export function productionPermissionRetryKey(){return dedupeKey("production_test","one-time-permission-retry","",[],"");}
+export function safeProviderSubcode(value:unknown){return typeof value==="number"&&Number.isSafeInteger(value)&&value>0&&value<=999999999?String(value):undefined;}

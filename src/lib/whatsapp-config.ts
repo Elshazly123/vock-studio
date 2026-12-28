@@ -10,5 +10,5 @@ export function whatsappConfig(env:NodeJS.ProcessEnv=process.env){
  // Allow authenticated inbound delivery/opt-out events before enabling any outbound sends.
  // An explicit production-only opt-in and verified coexistence are required.
  const webhookEnabled=enabled||(verifiedProduction&&webhookCredentials&&env.WHATSAPP_WEBHOOK_ENABLED==="yes");
- return {automatic:enabled&&mode==="live"&&env.WHATSAPP_CONFIRMATIONS_AUTO==="yes",mode:enabled?(mode as "live"|"test"|"production_test"):"off" as const,webhookEnabled,accessToken,phoneId,wabaId,appSecret,verifyToken,version,rate:valid?rate:utilityRateFloor,testRecipient};
+ return {productionPermissionRetry:enabled&&mode==="production_test"&&env.WHATSAPP_PRODUCTION_TEST_PERMISSION_RETRY==="yes",automatic:enabled&&mode==="live"&&env.WHATSAPP_CONFIRMATIONS_AUTO==="yes",mode:enabled?(mode as "live"|"test"|"production_test"):"off" as const,webhookEnabled,accessToken,phoneId,wabaId,appSecret,verifyToken,version,rate:valid?rate:utilityRateFloor,testRecipient};
 }

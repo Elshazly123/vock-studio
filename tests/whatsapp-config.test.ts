@@ -35,3 +35,12 @@ test("one-time production test requires verified coexistence and a separate owne
   const d=whatsappConfig({...probe,...override,WHATSAPP_TEST_RECIPIENT:"01012345678"});assert.equal(d.mode,"off",JSON.stringify(override));assert.equal(d.automatic,false);
  }
 });
+
+test("production permission retry is not enabled by default or any other mode",()=>{
+ const probe={...full,WHATSAPP_SEND_MODE:"production_test",WHATSAPP_UTILITY_RATE_MICROS:"4000",WHATSAPP_PRODUCTION_TEST_RECIPIENT:"01012345678"};
+ assert.equal(whatsappConfig(probe).productionPermissionRetry,false);
+ const retry={...probe,WHATSAPP_PRODUCTION_TEST_PERMISSION_RETRY:"yes"};
+ assert.equal(whatsappConfig(retry).productionPermissionRetry,true);
+ for(const mode of ["off","live","test"])assert.equal(whatsappConfig({...retry,WHATSAPP_SEND_MODE:mode}).productionPermissionRetry,false);
+ assert.equal(whatsappConfig({...retry,WHATSAPP_CONFIRMATIONS_AUTO:"yes"}).productionPermissionRetry,false);
+});
