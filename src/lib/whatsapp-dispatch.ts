@@ -5,7 +5,7 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "./prisma";
 import {serializable} from "./booking-rules";
 import {whatsappConfig} from "./whatsapp-config";
-import {canReserve,cairoMonth,messageKey,templates,confirmationCanAutoSend,egyptPhone} from "./whatsapp-policy";
+import {canReserve,cairoMonth,messageKey,templates,confirmationCanAutoSend,egyptPhone,productionTestAllowed} from "./whatsapp-policy";
 import {resolveDraft} from "./whatsapp-draft";
 import type {SessionPayload} from "./auth";
 type Result={ok:boolean;message:string};
@@ -13,9 +13,9 @@ const no=(message:string):Result=>({ok:false,message});
 type Dispatch={actorId:string;kind:string;id:string;phone:string;template:string;params:string[];lang:string;scope:string;expectedBody:string;consentSource:string};
 export async function dispatchWhatsApp(c:ReturnType<typeof whatsappConfig>,v:Dispatch):Promise<Result>{
  const {actorId,kind,id,phone,template,params,lang,scope,expectedBody,consentSource}=v;
- if(c.mode==="off")return no("الإرسال غير مفعل.");
+ if(c.mode==="off"||!productionTestAllowed(c.mode,c.testRecipient,v))return no("الإرسال غير مفعل لهذا الطلب.");
  const base="https://graph.facebook.com/"+c.version+"/",headers={Authorization:"Bearer "+c.accessToken};
- if(c.mode==="live"){
+ if(c.mode==="live"||c.mode==="production_test"){
   try{
    const query=new URLSearchParams({name:template,fields:"name,status,category,language,components",limit:"100"});
    const res=await fetch(base+c.wabaId+"/message_templates?"+query,{headers,cache:"no-store",signal:AbortSignal.timeout(8000)});

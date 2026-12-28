@@ -6,7 +6,7 @@ import {domains,severityLabels,type IncidentDomain,type IncidentSeverity} from "
 const cairo=(date:string)=>new Date(date).toLocaleString("ar-EG",{timeZone:"Africa/Cairo"});
 const num=(n:number|null|undefined)=>n==null?"—":n.toLocaleString("ar-EG");
 const tone=(state:string)=>state==="ok"?"text-green-300":state==="critical"||state==="error"?"text-red-300":"text-amber-300";
-const statusText=(mode:string)=>mode==="live"?"تشغيل فعلي":mode==="test"?"اختباري":"غير مهيأ أو متوقف";
+const statusText=(mode:string)=>mode==="live"?"تشغيل فعلي":mode==="test"?"اختباري":mode==="production_test"?"اختبار فعلي للمالك فقط":"غير مهيأ أو متوقف";
 
 export default function StudioHealth(){
  const [report,set]=useState<Awaited<ReturnType<typeof loadStudioHealth>>|null>(null),[failure,fail]=useState(false),[busy,loading]=useState(false),[rev,refresh]=useState(0);

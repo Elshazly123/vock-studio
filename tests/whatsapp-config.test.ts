@@ -27,3 +27,11 @@ test("existing preview test mode still requires its own valid credentials and te
  assert.equal(whatsappConfig(preview).mode,"off");assert.equal(whatsappConfig(preview).webhookEnabled,false);
  const c=whatsappConfig({...preview,WHATSAPP_TEST_RECIPIENT:"01012345678"});assert.equal(c.mode,"test");assert.equal(c.webhookEnabled,true);
 });
+
+test("one-time production test requires verified coexistence and a separate owner destination, rate buffer and automatic off",()=>{
+ const probe={...full,WHATSAPP_SEND_MODE:"production_test",WHATSAPP_UTILITY_RATE_MICROS:"4000",WHATSAPP_PRODUCTION_TEST_RECIPIENT:"01012345678"};
+ const c=whatsappConfig(probe);assert.equal(c.mode,"production_test");assert.equal(c.automatic,false);assert.equal(c.testRecipient,"201012345678");assert.equal(c.rate,4000);
+ for(const override of [{WHATSAPP_CONFIRMATIONS_AUTO:"yes"},{WHATSAPP_WEBHOOK_ENABLED:"no"},{WHATSAPP_COEXISTENCE_VERIFIED:"no"},{VERCEL_ENV:"preview"},{WHATSAPP_PRODUCTION_TEST_RECIPIENT:""},{WHATSAPP_PRODUCTION_TEST_RECIPIENT:"other"},{WHATSAPP_ACCESS_TOKEN:""},{WHATSAPP_UTILITY_RATE_MICROS:"3600"}]){
+  const d=whatsappConfig({...probe,...override,WHATSAPP_TEST_RECIPIENT:"01012345678"});assert.equal(d.mode,"off",JSON.stringify(override));assert.equal(d.automatic,false);
+ }
+});

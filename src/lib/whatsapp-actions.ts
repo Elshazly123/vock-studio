@@ -4,7 +4,7 @@ import {getCurrentUser} from "./session";
 import {prisma} from "./prisma";
 import {whatsappConfig} from "./whatsapp-config";
 import {resolveDraft,canMessage} from "./whatsapp-draft";
-import {templates,egyptPhone,cairoMonth} from "./whatsapp-policy";
+import {templates,egyptPhone,cairoMonth,productionTestParams,messageBody} from "./whatsapp-policy";
 
 import {dispatchWhatsApp} from "./whatsapp-dispatch";
 
@@ -19,6 +19,9 @@ export async function sendWhatsApp(input:Input):Promise<Result>{
  if(c.mode==="test"){
   if(!u.isOwner||input.kind!=="test"||input.consentSource!=="test_owner"||!c.testRecipient)return no("التجربة للمالك فقط وعلى رقم الاختبار المحدد.");
   phone=c.testRecipient;template="hello_world";params=[];lang="en_US";kind="test";id="test";scope=cairoMonth();
+ }else if(c.mode==="production_test"){
+  if(!u.isOwner||input.kind!=="test"||input.consentSource!=="test_owner"||!c.testRecipient||egyptPhone(input.recipient)!==c.testRecipient||input.body!==messageBody("booking_confirmed",productionTestParams))return no("التجربة الفعلية للمالك فقط وعلى الرقم والنص المحددين.");
+  phone=c.testRecipient;template=templates.booking_confirmed.name;params=[...productionTestParams];lang="ar";kind="production_test";id="one-time";scope="";expectedBody=templates.booking_confirmed.body;
  }else{
   const d=await resolveDraft(u,input.kind,input.id);
   if(!d||input.body!==d.body||input.revision!==d.revision||input.consentSource==="test_owner")return no("تغيرت البيانات أو لم تعد متاحة. أعد تحميل الصفحة.");
