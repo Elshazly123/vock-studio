@@ -48,7 +48,8 @@ async function main(){
  for(const t of ["finance","health","marketing","quotations"])assert.equal((await report(manager,t)).status,403);
  assert.equal((await report(quoting,"quotations")).status,200);pass("manager scope and independent quotation permission");
  for(const data of [o,scoped])for(const privateValue of [fakeName,fakePhone,fakeEmail,"201000001111","qa-past"])assert.ok(!JSON.stringify(data).includes(privateValue));
- const page=await request("/admin/ai",manager);assert.equal(page.status,200);const html=(await page.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");assert.ok(html.includes("Delegated manager")&&!html.includes("AI controls & audit"));
+ const page=await request("/admin/ai",manager);assert.equal(page.status,200);const html=(await page.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");assert.ok(html.includes("Delegated manager")&&!html.includes("AI controls & audit")&&!html.includes("Executive control room"));
+ const ownerPage=await request("/admin/ai",owner);assert.equal(ownerPage.status,200);const ownHtml=(await ownerPage.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");assert.ok(ownHtml.includes("Executive control room")||ownHtml.includes("غرفة الإدارة"));
  assert.equal((await request("/admin/ai/chat",manager,{locale:"en",messages:[{role:"user",content:"Overview"}]})).status,403);assert.equal((await request("/admin/ai/control",manager,{action:"request",kind:"booking_review"})).status,403);pass("no customer data, owner settings or model chat exposed");
  assert.equal((await report(owner,"overview","https://untrusted.example.invalid")).status,400);
 
@@ -71,7 +72,7 @@ async function main(){
  assert.equal((await core(owner,goal)).status,200);assert.equal((await core(owner,goal)).status,409);
  const goalScan=await core(owner,scan);assert.equal(goalScan.status,200);const goalData=await goalScan.json();
  assert.equal(goalData.goals.find((g:any)=>g.key==="monthly_sessions").target,20);
- assert.equal(goalData.goals.find((g:any)=>g.key==="monthly_sessions").actual,day.endsWith("-01")?2:await db.booking.count({where:{status:"confirmed",archivedAt:null,date:{gte:new Date(period+"-01T00:00:00Z")}}}));
+ assert.equal(goalData.goals.find((g:any)=>g.key==="monthly_sessions").actual,await db.booking.count({where:{status:"confirmed",archivedAt:null,date:{gte:new Date(period+"-01T00:00:00Z"),lt:new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,1))}}}));
  assert.equal(await db.bulbulDaily.count({where:{day}}),6);
  // Change one synthetic source, not actual operational data: source clearance, then recurrence.
  await db.studioIncident.create({data:{hour:today,operation:"qa-core",code:"synthetic",hits:1,lastSeen:new Date(Date.now()-1000)}});

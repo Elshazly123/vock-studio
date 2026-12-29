@@ -37,3 +37,5 @@ CREATE TABLE public."BulbulDaily" (
 );
 -- Staging only. For production separately review and grant to vock_production_runtime.
 GRANT SELECT,INSERT,UPDATE ON public."BulbulGoal",public."BulbulTask",public."BulbulDaily" TO vock_staging_runtime;
+-- Remove inherited default DELETE permission on these new tables only.
+REVOKE DELETE,TRUNCATE,REFERENCES,TRIGGER ON public."BulbulGoal",public."BulbulTask",public."BulbulDaily" FROM vock_staging_runtime;
