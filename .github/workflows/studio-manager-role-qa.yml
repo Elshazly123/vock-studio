@@ -46,8 +46,10 @@ jobs:
           WHATSAPP_SEND_MODE: 'off'
           ACCOUNT_EMAIL_MODE: 'off'
           NEXT_TELEMETRY_DISABLED: '1'
+          VOCK_BULBUL_BACKGROUND_ENABLED: '1'
         run: |
           export SESSION_SECRET="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')"
+          export CRON_SECRET="$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')"
           npx prisma db push --skip-generate
           npx next build
           npm run start -- --hostname 127.0.0.1 --port 3080 > "${RUNNER_TEMP}/vock-role-app.log" 2>&1 &
@@ -59,3 +61,4 @@ jobs:
           done
           curl --silent --fail http://127.0.0.1:3080/api/health >/dev/null
           npx tsx tests/studio-manager-roles.integration.ts
+

@@ -1,5 +1,13 @@
 {
   "git": {
     "deploymentEnabled": false
+  },
+  "schedules": {
+    "bulbul-executive-scan": {
+      "schedule": "15 */2 * * *",
+      "timezone": "Africa/Cairo",
+      "path": "/api/bulbul/scheduled",
+      "requestMethod": "POST"
+    }
   }
 }
