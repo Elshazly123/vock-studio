@@ -130,3 +130,14 @@ export async function buildStudioManagerChatReport(control:Control,topics:Manage
  const scopes=[...new Set(topics.flatMap(topic=>reportScopes(control,topic)))],p=managerPeriods(now);
  return makeManagerReport(topics[0],l,scopes,await loadScopedManagerData(scopes,p,queries),now,p.day);
 }
+
+
+// Shared raw aggregate snapshot for the executive engine; never expose raw business records.
+export async function loadBulbulSnapshot(control:Control,l:Language,now=new Date()){
+ const scopes=reportScopes(control,"overview"),p=managerPeriods(now);
+ const read=await loadScopedManagerData(scopes,p,queries);
+ const report=makeManagerReport("overview",l,scopes,read,now,p.day);
+ // Failed/invalid modules must not drive goals or clear existing tasks.
+ const data=Object.fromEntries(Object.entries(read).filter(([m])=>report.sections.some(s=>s.module===m))) as typeof read;
+ return {scopes,report,data};
+}
