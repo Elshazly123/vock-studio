@@ -38,7 +38,7 @@ export function adminNavigation(u:SessionPayload) {
  ]),
  group("الإدارة والتقارير","Administration & reports",[
  {id:"bulbul",ar:"مهام بلبل",en:"Bulbul work",show:owner||ops||u.canQuotations,href:"/admin/bulbul"},
- {id:"ai",ar:"مدير VOCK AI",en:"VOCK AI Manager",show:managerReportAllowed(u),href:"/admin/ai"},
+ {id:"ai",ar:"بلبل | مدير الاستوديو",en:"Bulbul | Studio Manager",show:managerReportAllowed(u),href:"/admin/ai"},
  {id:"reports",ar:"التقارير التنفيذية",en:"Executive reports",show:owner&&ops},
  {id:"activity",ar:"سجل نشاط الإدارة",en:"Activity log",show:owner},
  {id:"conversions",ar:"تحليلات الموقع",en:"Website analytics",show:owner},
@@ -52,4 +52,5 @@ export function dashboardSection(user:SessionPayload,value?:string) {
  const match=adminNavigation(user).flatMap(g=>g.items).find(x=>x.id===value&&!x.href);
  return match?.id??"overview";
 }
+
 

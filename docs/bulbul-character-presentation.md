@@ -1,0 +1,6 @@
+# Bulbul character and presentation
+- One original, self-hosted transparent WebP mascot using the existing warm VOCK brand palette; no outside image runtime, model or new dependency. The same asset is used in the customer widget, guided assistant, owner widget, admin navigation and management headers.
+- Customer launcher enters from the physical right (WhatsApp remains left); its panel slides from the side only by user request. Owner launcher remains opposite the admin sidebar in Arabic and English. The animation respects reduced motion; it is not continuous.
+- A mobile booking bar is kept clear, and existing booking/quote/assistant path exclusions, public visibility settings, owner-only widget and API endpoints remain unchanged. The drawer is non-modal, closes with Escape or the close button, and returns keyboard focus. It does not auto-focus the textarea and cause the mobile keyboard to open.
+- The identity and opening greeting differ for customers versus owners; no backend prompt changes, new requests, changes to pricing, operational policy, schedules, model budget, or data.
+- Test responsive layout and actual chat in the staging Preview only before promoting to Production. Static tests check the shared asset, endpoint and permission boundaries and key presentation guards.
