@@ -1,7 +1,7 @@
 import type {SessionPayload} from "./auth";
 import {managerReportAllowed} from "./ai-assistant-policy";
 import {canManageSeasons} from "./seasonal-campaign";
-export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"whatsapp"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity"|"ai";
+export type AdminSection = "overview"|"bookings"|"agenda"|"availability"|"waitlist"|"crm"|"quotations"|"whatsapp"|"jobs"|"finance"|"hours"|"pricing"|"deposit"|"coupons"|"sets"|"portfolio"|"links"|"hero"|"seasons"|"stories"|"settings"|"conversions"|"team"|"account"|"health"|"reports"|"activity"|"ai"|"bulbul";
 export type AdminDestination = {id:AdminSection;ar:string;en:string;show:boolean;href?:string};
 export function adminNavigation(u:SessionPayload) {
  const ops=u.canBookings,owner=u.isOwner;
@@ -37,6 +37,7 @@ export function adminNavigation(u:SessionPayload) {
  {id:"settings",ar:"إعدادات الموقع",en:"Website settings",show:u.canSettings},
  ]),
  group("الإدارة والتقارير","Administration & reports",[
+ {id:"bulbul",ar:"مهام بلبل",en:"Bulbul work",show:owner||ops||u.canQuotations,href:"/admin/bulbul"},
  {id:"ai",ar:"مدير VOCK AI",en:"VOCK AI Manager",show:managerReportAllowed(u),href:"/admin/ai"},
  {id:"reports",ar:"التقارير التنفيذية",en:"Executive reports",show:owner&&ops},
  {id:"activity",ar:"سجل نشاط الإدارة",en:"Activity log",show:owner},
@@ -51,3 +52,4 @@ export function dashboardSection(user:SessionPayload,value?:string) {
  const match=adminNavigation(user).flatMap(g=>g.items).find(x=>x.id===value&&!x.href);
  return match?.id??"overview";
 }
+
