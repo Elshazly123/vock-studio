@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import BulbulAvatar from "./BulbulAvatar";
 import {modulePaths,moduleTitle,type ManagerModule} from "@/lib/studio-manager-policy";
 import type {Language} from "@/lib/ai-assistant-policy";
 import type {OperationCommand,WorkStatus} from "@/lib/bulbul-operations-policy";
@@ -69,7 +70,7 @@ export default function BulbulOperationsPanel({locale,owner}:{locale:Language;ow
  const action=(id:string,version:number,a:"start"|"submit"|"return"|"complete"|"cancel")=>void execute({action:a,id,version});
  return <section dir={ar?"rtl":"ltr"} className="mx-auto max-w-7xl space-y-5">
   <header className="rounded-2xl border border-orange-900/60 bg-neutral-950 p-5">
-   <p className="text-xs font-bold tracking-widest text-orange-300">BULBUL / OPERATIONS</p><div className="mt-2 flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-3xl font-bold text-neutral-50">{owner?t("مركز التشغيل والقرارات","Operations & decisions"):t("مهامي من بلبل","My Bulbul assignments")}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-neutral-300">{owner?t("اعتمد تكليفًا داخليًا من مشكلة مرصودة، راجع الإنجاز وتحقق من المصدر. لا يغيّر بلبل حجزًا أو سعرًا أو دفعة ولا يرسل رسالة.","Approve internal assignments from detected priorities, review completion and verify the source. Bulbul never changes bookings, prices, payments or sends messages."):t("العمل المعتمد المكلّف به لك فقط. حدّث الحالة بعد بدء العمل ثم أرسل للمالك للمراجعة.","Only approved work assigned to you. Start the task, then submit it for the owner's review.")}</p></div><button type="button" className={btn} disabled={busy} onClick={()=>void execute({action:"view"})}>{busy?t("جارٍ التحديث…","Refreshing…"):t("تحديث","Refresh")}</button></div>
+   <div className="flex flex-wrap items-start justify-between gap-3"><div className="bulbul-brand-heading"><BulbulAvatar size={82} className="bulbul-portrait"/><div><p className="text-xs font-bold tracking-widest text-orange-300">BULBUL</p><h1 className="text-3xl font-bold text-neutral-50">{owner?t("مركز التشغيل والقرارات","Operations & decisions"):t("مهامي من بلبل","My Bulbul assignments")}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-neutral-300">{owner?t("اعتمد تكليفًا داخليًا من مشكلة مرصودة، راجع الإنجاز وتحقق من المصدر. لا يغيّر بلبل حجزًا أو سعرًا أو دفعة ولا يرسل رسالة.","Approve internal assignments from detected priorities, review completion and verify the source. Bulbul never changes bookings, prices, payments or sends messages."):t("العمل المعتمد المكلّف به لك فقط. حدّث الحالة بعد بدء العمل ثم أرسل للمالك للمراجعة.","Only approved work assigned to you. Start the task, then submit it for the owner's review.")}</p></div></div><button type="button" className={btn} disabled={busy} onClick={()=>void execute({action:"view"})}>{busy?t("جارٍ التحديث…","Refreshing…"):t("تحديث","Refresh")}</button></div>
   </header>
   {error&&<p role="alert" className="rounded-xl border border-red-800 bg-red-950/30 p-4 text-sm text-red-200">{error}</p>}
   {data&&<>
@@ -102,3 +103,4 @@ export default function BulbulOperationsPanel({locale,owner}:{locale:Language;ow
   {!data&&!error&&<p role="status" className="text-sm text-neutral-400">{t("جارٍ التحميل…","Loading…")}</p>}
  </section>
 }
+
