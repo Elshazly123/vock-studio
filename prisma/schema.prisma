@@ -609,3 +609,40 @@ model WhatsAppJob {
  updatedAt DateTime @updatedAt
  @@index([state,createdAt])
 }
+
+
+// General Manager: fixed monthly objectives, reconciled recommendations and Cairo-day summaries.
+model BulbulGoal {
+  period String
+  key String
+  target Int
+  version Int @default(0)
+  updatedAt DateTime @default(now())
+  updatedBy String
+  @@id([period,key])
+}
+model BulbulTask {
+  key String @id
+  module String
+  severity String
+  status String @default("open")
+  occurrences Int @default(1)
+  firstSeen DateTime
+  lastSeen DateTime
+  lastChecked DateTime
+  reviewedAt DateTime?
+  reviewedBy String?
+  clearedAt DateTime?
+  version Int @default(0)
+  @@index([module,status])
+}
+model BulbulDaily {
+  day String
+  module String
+  checkedAt DateTime
+  urgent Int
+  today Int
+  watch Int
+  cleared Int
+  @@id([day,module])
+}

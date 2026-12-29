@@ -51,9 +51,45 @@ async function main(){
  const page=await request("/admin/ai",manager);assert.equal(page.status,200);const html=(await page.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");assert.ok(html.includes("Delegated manager")&&!html.includes("AI controls & audit"));
  assert.equal((await request("/admin/ai/chat",manager,{locale:"en",messages:[{role:"user",content:"Overview"}]})).status,403);assert.equal((await request("/admin/ai/control",manager,{action:"request",kind:"booking_review"})).status,403);pass("no customer data, owner settings or model chat exposed");
  assert.equal((await report(owner,"overview","https://untrusted.example.invalid")).status,400);
+
+ // General Manager real API and database checks. Only the owner may mutate core records.
+ const core=(id:string|undefined,body:unknown,requestOrigin=origin)=>request("/admin/ai/core",id,body,requestOrigin);
+ const scan={action:"scan",locale:"en"},period=day.slice(0,7);
+ for(const id of [undefined,staff,manager,locked])assert.equal((await core(id,scan)).status,403);
+ assert.equal((await core(owner,scan,"https://untrusted.example.invalid")).status,400);
+ assert.equal((await core(owner,{action:"sendWhatsApp"})).status,400);
+ assert.equal(await db.bulbulTask.count(),0);
+ const firstScan=await core(owner,scan);assert.equal(firstScan.status,200);const executive=await firstScan.json();
+ assert.equal(executive.modelCalls,0);assert.ok(executive.tasks.some((x:any)=>x.key==="past-balances"&&x.status==="open"));assert.ok(executive.goals.every((g:any)=>g.target===null));
+ for(const privateValue of [fakeName,fakePhone,fakeEmail,"201000001111","qa-past"])assert.ok(!JSON.stringify(executive).includes(privateValue));
+ const firstTask=await db.bulbulTask.findUniqueOrThrow({where:{key:"past-balances"}});
+ assert.equal((await core(owner,{action:"review",key:firstTask.key,version:firstTask.version})).status,200);
+ assert.equal((await core(owner,{action:"review",key:firstTask.key,version:firstTask.version})).status,409);
+ assert.equal((await core(owner,scan)).status,200);
+ assert.equal((await db.bulbulTask.findUniqueOrThrow({where:{key:"past-balances"}})).status,"reviewed");
+ const goal={action:"goal",key:"monthly_sessions",period,target:20,version:null};
+ assert.equal((await core(owner,goal)).status,200);assert.equal((await core(owner,goal)).status,409);
+ const goalScan=await core(owner,scan);assert.equal(goalScan.status,200);const goalData=await goalScan.json();
+ assert.equal(goalData.goals.find((g:any)=>g.key==="monthly_sessions").target,20);
+ assert.equal(goalData.goals.find((g:any)=>g.key==="monthly_sessions").actual,day.endsWith("-01")?2:await db.booking.count({where:{status:"confirmed",archivedAt:null,date:{gte:new Date(period+"-01T00:00:00Z")}}}));
+ assert.equal(await db.bulbulDaily.count({where:{day}}),6);
+ // Change one synthetic source, not actual operational data: source clearance, then recurrence.
+ await db.studioIncident.create({data:{hour:today,operation:"qa-core",code:"synthetic",hits:1,lastSeen:new Date(Date.now()-1000)}});
+ assert.equal((await core(owner,scan)).status,200);
+ assert.equal((await db.bulbulTask.findUniqueOrThrow({where:{key:"health-review"}})).status,"open");
+ await db.studioIncident.update({where:{hour_operation_code:{hour:today,operation:"qa-core",code:"synthetic"}},data:{lastSeen:new Date(Date.now()-2*86400000)}});
+ assert.equal((await core(owner,scan)).status,200);
+ assert.equal((await db.bulbulTask.findUniqueOrThrow({where:{key:"health-review"}})).status,"cleared");
+ await db.studioIncident.update({where:{hour_operation_code:{hour:today,operation:"qa-core",code:"synthetic"}},data:{lastSeen:new Date(Date.now()-1000)}});
+ assert.equal((await core(owner,scan)).status,200);
+ const recur=await db.bulbulTask.findUniqueOrThrow({where:{key:"health-review"}});
+ assert.equal(recur.status,"open");assert.equal(recur.occurrences,2);
+ pass("executive core authorization, owner goals, acknowledgement, source clearing/recurrence, history and no PII");
  await db.aiControl.update({where:{id:"main"},data:{managerTopics:["overview","bookings"],version:{increment:1}}});
+ const narrowedCore=await core(owner,scan);assert.equal(narrowedCore.status,200);const narrowedExecutive=await narrowedCore.json();assert.ok(narrowedExecutive.tasks.every((x:any)=>x.module==="bookings")&&narrowedExecutive.goals.length===0&&narrowedExecutive.history.every((x:any)=>x.module==="bookings"));assert.equal((await core(owner,{...goal,version:0})).status,409);
  const narrowed=await report(manager,"overview");assert.equal(narrowed.status,200);assert.deepEqual(modules(await narrowed.json()),["bookings"]);assert.equal((await report(manager,"editing")).status,403);pass("origin and owner module switch enforced");
  assert.equal(await db.booking.count(),bookingBefore);assert.equal(await db.whatsAppMessage.count(),messagesBefore);assert.deepEqual(await db.whatsAppControl.findUnique({where:{id:"main"}}),controlBefore);assert.equal(await db.whatsAppJob.count(),0);assert.equal(await db.aiUsageHour.count({where:{outcome:"model_reserved"}}),0);pass("no business/WhatsApp or model reservation side effects");
- console.log("Studio Manager role acceptance: "+passed+"/6 checks passed.");
+ console.log("Studio Manager role acceptance: "+passed+"/7 checks passed.");
 }
 main().catch(e=>{console.error(e instanceof Error?e.stack:"Manager integration failed");process.exitCode=1}).finally(()=>db.$disconnect());
+

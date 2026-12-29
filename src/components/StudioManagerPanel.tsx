@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {managerTopics,type Language,type ManagerTopic} from "@/lib/ai-assistant-policy";
 import {moduleTitle,type ManagerReport,type ManagerAlert} from "@/lib/studio-manager-policy";
 import Link from "next/link";
+import BulbulExecutiveCore from "./BulbulExecutiveCore";
 
 const priorityStyles:Record<ManagerAlert["severity"],string>={urgent:"border-red-800/80 bg-red-950/25 text-red-300",today:"border-orange-700/70 bg-orange-950/30 text-orange-200",watch:"border-neutral-700 bg-neutral-900 text-neutral-300"};
 export default function StudioManagerPanel({locale,enabled,topics,owner}:{locale:Language;enabled:boolean;topics:string[];owner:boolean}){
@@ -30,6 +31,7 @@ export default function StudioManagerPanel({locale,enabled,topics,owner}:{locale
    <div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-3xl font-bold text-neutral-50 sm:text-4xl">{t("مدير VOCK الذكي","VOCK AI Manager")}</h1><p className="mt-2 text-sm leading-6 text-neutral-300">{t("مركز قرار تشغيلي من سجلات الاستوديو: أولويات، مؤشرات وتوصيات قابلة للمراجعة.","Operational decision centre using studio records: priorities, metrics and recommendations for review.")}</p></div>{owner&&<Link href="/admin/ai/settings" className="va-link-button">{t("الصلاحيات والسجل","AI controls & audit")}</Link>}</div>
    <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-neutral-300"><span className="rounded-full border border-emerald-800 bg-emerald-950/30 px-3 py-1.5 text-emerald-300">{t("بيانات الموقع مباشرة","Direct site data")}</span><span>{t("تحليل بالقواعد · لا طلبات لنموذج خارجي","Rule-based analysis · no external model calls")}</span><span>{t("القرارات بيد المالك","Owner makes decisions")}</span>{!owner&&<span className="text-amber-300">{t("مدير مخول · صلاحية قراءة محدودة","Delegated manager · limited read access")}</span>}{owner&&<span>{t("للاستشارة المحادثية استخدم بلبل أسفل الشاشة.","Use Bulbul below for conversational advice.")}</span>}</div>
   </header>
+  {owner&&enabled&&available.includes("overview")&&<BulbulExecutiveCore locale={locale}/>}
   {!enabled||!available.length?<div className={card} role="status">{owner?t("المدير أو جميع وحداته متوقفة. عدّل الصلاحيات من صفحة التحكم.","The manager or all its modules are disabled. Review permissions in controls."):t("المدير أو جميع الوحدات المسموح بها متوقفة. راجع المالك.","The manager or all permitted modules are disabled. Contact the owner.")}</div>:<>
    <div className={card}><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-2" role="group" aria-label={t("وحدات التقرير","Report modules")}>{available.map(topic=><button type="button" key={topic} aria-pressed={selected===topic} disabled={busy} onClick={()=>void load(topic)} className={("rounded-xl border px-3 py-2.5 text-sm font-semibold disabled:opacity-60 ")+(selected===topic?"border-orange-400 bg-orange-950/40 text-orange-200":"border-neutral-700 bg-neutral-900 text-neutral-200 hover:border-orange-400")}>{moduleTitle(topic,locale)}</button>)}</div><button type="button" disabled={busy||!selected} onClick={()=>selected&&void load(selected)} className="rounded-xl bg-orange-400 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">{t("تحديث التقرير","Refresh report")}</button></div>
    {report&&<p className="mt-3 text-xs text-neutral-400">{t("تمت القراءة","Read at")}: {new Intl.DateTimeFormat(ar?"ar-EG":"en-GB",{timeZone:"Africa/Cairo",dateStyle:"medium",timeStyle:"short"}).format(new Date(report.asOf))} · {t("توقيت القاهرة","Cairo time")}</p>}
@@ -48,3 +50,4 @@ export default function StudioManagerPanel({locale,enabled,topics,owner}:{locale
   </>}
  </section>
 }
+
