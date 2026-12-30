@@ -26,3 +26,21 @@ test("motion is finite, optional and clears the mobile booking bar; input and di
  assert.match(chat,/restoreFocus\.current=true/);assert.match(chat,/button\.current\?\.focus\(\{preventScroll:true\}\)/);
  assert.match(chat,/panel\.current\?\.focus\(\{preventScroll:true\}\)/);assert.match(chat,/aria-expanded=\{open\}/);
 });
+test("12-frame transparent sprite has bounded size and each greeting frame fits a square",()=>{
+ const sprite=readFileSync("public/mascots/bulbul-wave.webp"),still=readFileSync("public/mascots/bulbul.webp");
+ assert.equal(sprite.toString("ascii",0,4),"RIFF");assert.equal(sprite.toString("ascii",8,12),"WEBP");
+ assert.equal(sprite.toString("ascii",12,16),"VP8X");
+ const width=sprite.readUIntLE(24,3)+1,height=sprite.readUIntLE(27,3)+1;
+ assert.equal(width,12*height);assert.equal(height,220);assert.ok((sprite[20]&0x10)!==0);
+ assert.ok(sprite.length+still.length<130_000);
+});
+test("greeting loads on motion-enabled surfaces only; static fallback and state-linked gestures remain finite",()=>{
+ const avatar=read("src/components/BulbulAvatar.tsx"),css=read("src/components/bulbul-avatar.css"),chat=read("src/components/ChatWidget.tsx");
+ assert.match(avatar,/if\(motion!=="greet"\)return/);assert.match(avatar,/if\(media.matches\)\{setWaveReady\(false\);return\}/);
+ assert.match(avatar,/asset.onerror/);assert.match(avatar,/media.removeEventListener/);assert.match(css,/prefers-reduced-motion:no-preference/);
+ assert.match(css,/background-size:1200% 100%/);assert.match(css,/bulbul-wave 1\.8s steps\(11,end\) 1 both/);
+ assert.match(css,/visibility:visible!important/);assert.doesNotMatch(css,/\binfinite\b/);
+ assert.match(chat,/className="vc-launch-mascot" motion="greet"/);
+ assert.match(chat,/motion=\{busy\?"thinking":"still"\}/);
+ assert.match(chat,/motion=\{i===turns.length-1&&!busy\?"reply":"still"\}/);
+});

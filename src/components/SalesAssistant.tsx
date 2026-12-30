@@ -51,7 +51,7 @@ export default function SalesAssistant({locale,enabled,topics}:{locale:Language;
  return <section dir={ar?"rtl":"ltr"} className="w-full text-neutral-100 space-y-5">
   <header className="rounded-2xl border border-orange-900/60 bg-neutral-950 p-5 sm:p-8">
    <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-xs tracking-widest text-orange-400">VOCK / STUDIO ASSISTANT</span><span className="text-xs text-neutral-300">{t("وضع البيانات المباشرة","Live-data mode")}</span></div>
-   <div className="bulbul-brand-heading mt-5"><BulbulAvatar size={96} className="bulbul-portrait"/><div><h1 className="text-3xl font-bold sm:text-4xl">{t("بلبل | مساعدك في VOCK","Bulbul | Your VOCK guide")}</h1>
+   <div className="bulbul-brand-heading mt-5"><BulbulAvatar size={96} className="bulbul-portrait" motion="greet"/><div><h1 className="text-3xl font-bold sm:text-4xl">{t("بلبل | مساعدك في VOCK","Bulbul | Your VOCK guide")}</h1>
    <p className="mt-3 max-w-2xl text-sm leading-7 text-neutral-300">{t("اختار الخدمة والمدة والميزانية، ونرشحلك أقرب الباقات الحالية أو نجهز طلب عرض سعر للفريق. الأسعار من الكتالوج الفعلي؛ المساعد لا يؤكد حجزًا ولا يرسل رسائل تلقائيًا.","Choose a service, quantity and budget to find matching current packages or prepare a custom quotation request. Live catalogue pricing; no automatic bookings or messages.")}</p></div></div>
    {!enabled&&<p role="status" className="mt-4 text-orange-300">{t("المساعد متوقف مؤقتًا من الإدارة.","The assistant is temporarily disabled by management.")}</p>}
   </header>
