@@ -12,7 +12,7 @@ test("friendly qualifying conversation leads with one question, not a price dump
  const r=customerConversation(q("عايز أصور ريلز"),["reels"],answers);
  assert.match(r.reply,/كام ريل/);assert.equal(r.reply.match(/؟/g)?.length,1);assert.doesNotMatch(r.reply,/١٬٨٦٠/);
  assert.equal(r.deterministic,true);assert.equal(r.actions.length,0);
- assert.match(socialReply(q("السلام عليكم"))!.reply,/أهلًا/);
+ assert.match(socialReply(q("السلام عليكم"))!.reply,/وعليكم السلام/);
  assert.equal(socialReply(q("شكرا"))!.reply,"تحت أمرك.");
 });
 test("direct price answer uses only current factual figures and concise CTA",()=>{

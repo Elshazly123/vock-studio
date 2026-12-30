@@ -1,0 +1,66 @@
+import type {ChatInput} from "./chat-policy";
+export type SocialIntent="morning"|"evening"|"peace"|"greeting"|"wellbeing"|"identity"|"thanks"|"acknowledge"|"defer"|"repair"|"reset";
+
+// Egyptian colloquial spellings are not different intents. Normalize only for
+// matching; the original text is still sent to the optional model verbatim.
+export function normalizeTurn(s:string){
+ return s.normalize("NFKC").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي")
+  .replace(/[\u064b-\u065f\u0670\u0640]/g,"").toLowerCase()
+  .replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<0x6f0?0x660:0x6f0)))
+  .replace(/[!?؟،.،;؛:]+/g," ").replace(/\s+/g," ").trim();
+}
+export const lastUserText=(input:ChatInput)=>input.messages.at(-1)?.content??"";
+export const currentTurn=(input:ChatInput)=>normalizeTurn(lastUserText(input));
+const stripped=(s:string)=>normalizeTurn(s).replace(/(?:^|\s)يا (?:بلبل|بلبول)(?=\s|$)/g," ").replace(/^(?:بلبل|bulbul)\s+|\s+(?:بلبل|bulbul)$/g,"").replace(/\s+/g," ").trim().replace(/^(?:طب|طيب) /,"");
+
+// Match complete conversational turns, not keywords within a business
+// question: "مساء الفل، بكام الريلز؟" still deserves a price answer.
+export function socialIntent(s:string):SocialIntent|null{
+ let q=stripped(s);
+ // A greeting followed by a wellbeing question is still entirely social.
+ q=q.replace(/^(?:مساء|صباح) (?:الفل|الخير|النور|الورد) (?=(?:انت |انتا |عامل |ازيك|اخبارك|وانت ))/,"").replace(/^ازيك (?=عامل |انت |انتا |اخبارك)/,"");
+ if(/^(?:صباح (?:الخير|الفل|النور|الورد|الياسمين|الجمال)|good morning)(?: عليك)?$/.test(q))return "morning";
+ if(/^(?:مساء (?:الخير|الفل|النور|الورد|الياسمين|الجمال)|good evening)(?: عليك)?$/.test(q))return "evening";
+ if(/^(?:السلام عليكم(?: ورحمه الله(?: وبركاته)?)?|سلام عليكم|وعليكم السلام)$/.test(q))return "peace";
+ if(/^(?:اهلا(?: بيك| وسهلا)?|هاي|هلا|مرحبا|هالو|hello|hi|hey|اهلين|ازيك يا صاحبي)$/.test(q))return "greeting";
+ if(/^(?:(?:وانت|و انت|انت|انتا|انته|حضرتك) )?(?:عامل (?:ايه|اي|اية|ايه حالك)|ازيك|ازيّك|اخبارك(?: (?:ايه|اي|اية))?|ايه اخبارك|طمني عليك|كيف حالك|كيفك|how are you(?: doing)?|how's it going|what's up)(?: (?:الاول|في الاول|النهارده|اليوم|يا صاحبي|يا عم|يا باشا))?$/.test(q))return "wellbeing";
+ if(/^(?:انت مين|انتا مين|انت ايه|مين انت|اسمك ايه|ايه اسمك|عرفني بنفسك|عرفني عليك|احكيلي عن نفسك|عايز اتعرف عليك|ممكن اتعرف عليك|انت بني ادم|انت انسان|انت روبوت|انت ai|انت ذكاء اصطناعي|who are you|what are you|what is your name|are you human)$/.test(q))return "identity";
+ if(/^(?:شكرا(?: ليك| جدا)?|الف شكر|تسلم(?: يا باشا| ايدك)?|متشكر|مشكور|thanks(?: a lot)?|thank you)$/.test(q))return "thanks";
+ if(/^(?:تمام(?: يا باشا| كده| عليك)?|ماشي|اوكي|اوك|حلو(?: جدا)?|جميل|كويس|الحمد لله(?: تمام)?|انا تمام(?: الحمد لله)?|انا كويس(?: الحمد لله)?|الحمدلله|ok(?:ay)?|great|good|i'm good|fine thanks)$/.test(q))return "acknowledge";
+ if(/^(?:مش (?:محتاج حاجة|عايز حاجة|عاوز حاجة|عايز احجز|عاوز احجز|هحجز)(?: دلوقتي| حاليا| النهارده)?|لسه بفكر|هفكر(?: وارجعلك)?|مش دلوقتي|بعد اذنك مش دلوقتي|مش مستعجل|not now|not ready(?: yet)?|i'll think about it|just browsing)$/.test(q))return "defer";
+ if(/^(?:(?:انا )?(?:مقولتش|ما قولتش|ماقلتش) (?:اني )?(?:عايز|عاوز|هحجز)(?: احجز)?|(?:انا )?بس بسال|انا بسال بس|رد على سؤالي|جاوبني الاول|مش ده قصدي|مش ده اللي بسال عنه|you didn't answer my question|just asking)$/.test(q))return "repair";
+ if(/^(?:غير الموضوع|خلينا في موضوع تاني|نغير الموضوع|نبدأ من جديد|نبدا من جديد|انسي اللي فات|start over|new topic|forget that)$/.test(q))return "reset";
+ return null;
+}
+
+// Only genuinely dependent short turns inherit a prior data scope. A fresh
+// open question should not be silently answered using yesterday's subject.
+export function followsPriorScope(text:string){
+ const q=normalizeTurn(text);
+ if(socialIntent(text))return false;
+ return /^(?:طب |طيب |تمام طب |و |وبالنسبه |وبالنسبة )?(?:بكام|بكم|كام|السعر|سعرها|سعره|الاسعار|تكلفته|تكلفتها|تفاصيل|ايه التفاصيل|ايه النظام|ليه|ازاي|امتي|هل (?:ده|دي|دا)|هو (?:ده|دا)|هي دي|الفرق|انهي|اي واحد|والتاني|و التاني|ودي|وده|و ده|و دي|الباقه|الباقة|العربون|باقي|المتبقي|شامل|بتشمل|يشمل|من غير|معايا|معاي|ميزاني(?:تي|ة)|ميزانيه|حد اقصي|ارخص|غالي|غالية|خصم|price|how much|why|what about|and |details|which one|includes?|is that|does that|cheaper|too expensive|budget|up to)(?:\s|$)/i.test(q)
+  ||/^\d{1,7}(?:\s*(?:جنيه|ساعة|ساعات|ساعه|ريلز|ريل|egp|hours?|reels?))?$/.test(q)
+  ||/^(?:طب |طيب )?(?:يعني |اه |ايوه )?(?:ده|دا|دي|دول|نفسه|نفسها|كده|كدا|اللي فات|الاول|التاني|that|this|those)(?:\s|$)/i.test(q);
+}
+
+export function asksForAnalysis(text:string){
+ const q=normalizeTurn(text);
+ return /حلل|تحليل|قارن|الفرق|تنصحني|تنصحني بايه|تنصحني باي|رايك|تقييم|قيم|محتار|افضل|انسب|اقتراح|اقترح|استراتيجي|خطة|خطه|ازاي احسن|ازاي ازود|ازاي اكبر|عايز ازود|عاوز ازود|عايز احسن|عايز اعمل محتوي|عاوز اعمل محتوي|هل (?:ده|دا|دي) مناسب|ايه السبب|سبب|ليه|compare|analysis|analy[sz]e|recommend|advice|strategy|what should|best|why|how (?:can|should) i|pros and cons/i.test(q);
+}
+
+// A quote request is eligible only when the *latest* user turn is asking
+// about a transaction/price/quantity or actually answering a qualification.
+// Past quantities are not permission to keep selling when the user changes intent.
+export function asksForRecommendation(text:string){
+ const q=normalizeTurn(text);
+ if(socialIntent(text))return false;
+ const transactional=/سعر|اسعار|بكام|بكم|كام جنيه|تكلف|ميزان|معايا|معاي|حد اقصي|خصم|غالي|ارخص|باق[ةه]|احجز|حجز|price|cost|how much|budget|discount|cheaper|expensive|package|bundle|book/i;
+ const amount=/\d+\s*(?:ريلز?|ساع[ةه]|ساعات|reels?|hours?|hrs?)|ساعتين|ساعتان|two hours|one hour|ساعة واحدة/i;
+ if(asksForAnalysis(text)&&!transactional.test(q))return false;
+ if(transactional.test(q)||amount.test(q)||/^\d{1,7}$/.test(q))return true;
+ return false;
+}
+
+export function hasCustomerBusinessSignal(text:string){
+ return /استوديو|ستوديو|vock|فوك|محتوي|براند|منتج|شركة|مشروع|تسويق|مبيعات|تصوير|فيديو|ريلز?|بودكاست|لوكيشن|مونتاج|حجز|احجز|سعر|اسعار|بكام|باق[ةه]|ميزان|قسط|عربون|معدات|مايك|كاميرا|studio|shoot|content|brand|product|marketing|video|reels?|podcast|rental|booking|price|package|budget/i.test(normalizeTurn(text));
+}

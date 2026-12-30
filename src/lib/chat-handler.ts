@@ -7,7 +7,7 @@ import {customerAnswer,customerRecommendation,type Action} from "./ai-assistant-
 import {buildStudioManagerChatReport} from "./studio-manager-data";
 import {limitIp,takePublicLimit} from "./public-limits";
 import {reserveModelCall} from "./ai-assistant-gateway";
-import {parseChat,privateText,chatTopic,chatTopics,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
+import {parseChat,privateText,chatTopic,chatTopics,chatNeedsCustomerData,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
 import {chatRecommendationInput} from "./bulbul-intent";
 import {customerConversation,managerConversation,recommendationReply,socialReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
 export async function handleChat(request:Request,audience:Audience){
@@ -34,6 +34,9 @@ export async function handleChat(request:Request,audience:Audience){
    facts=[{label:"Report date (Cairo)",value:report.day},...report.alerts.slice(0,6).map(a=>({label:a.severity+" · "+a.title,value:a.reason+" "+a.action})),...report.sections.flatMap(s=>[{label:s.title,value:s.description},...s.metrics.map(m=>({label:s.title+" · "+m.label,value:m.value}))])];
    if(report.unavailable.length)facts.push({label:"Unavailable modules",value:report.unavailable.join(", ")});
    ({reply:local,actions,verified,deterministic}=managerConversation(input,report));
+  }else if(!chatNeedsCustomerData(input)){
+   // Neutral conversation never receives the price catalogue or a booking CTA.
+   ({reply:local,actions,verified,deterministic}=customerConversation(input,[],[]));
   }else{
    const rec=chatRecommendationInput(input);
    if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){

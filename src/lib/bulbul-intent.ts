@@ -1,8 +1,10 @@
 import {chatTopics,explicitChatTopics,serviceTopics,type ChatInput} from "./chat-policy";
 import type {CustomerTopic} from "./ai-assistant-policy";
+import {asksForRecommendation,socialIntent,lastUserText} from "./bulbul-conversation";
 import type {RecommendationInput,SalesService,SalesIntent} from "./sales-assistant-policy";
 const digits=(s:string)=>s.normalize("NFKC").replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<0x6f0?0x660:0x6f0))).replace(/[,،٬](?=\d{3}(?:\D|$))/g,"");
 export function chatRecommendationInput(input:ChatInput):RecommendationInput|null{
+ if(!asksForRecommendation(lastUserText(input)))return null;
  const topics=chatTopics("customer",input).filter(t=>serviceTopics.includes(t as CustomerTopic));
  if(topics.length!==1||chatTopics("customer",input).length!==1)return null;
  const service=topics[0] as SalesService;
@@ -10,6 +12,9 @@ export function chatRecommendationInput(input:ChatInput):RecommendationInput|nul
  const qs:string[]=[];
  for(const m of [...input.messages].reverse()){
   if(m.role!=="user")continue;
+  const social=socialIntent(m.content);
+  if(social==="reset"||social==="defer"||social==="repair")break;
+  if(social)continue;
   const explicit=explicitChatTopics("customer",m.content);
   if(explicit.includes("catalog")||explicit.some(t=>serviceTopics.includes(t as CustomerTopic)&&t!==service))break;
   qs.unshift(digits(m.content.toLowerCase()));

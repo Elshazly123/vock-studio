@@ -3,6 +3,7 @@ import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
 import type {SalesRecommendation} from "./sales-assistant-policy";
 import type {ManagerReport,ManagerAlert,ManagerSection} from "./studio-manager-policy";
+import {socialIntent,asksForAnalysis,lastUserText} from "./bulbul-conversation";
 
 const tr=(l:Language,a:string,b:string)=>l==="ar"?a:b;
 const latest=(input:ChatInput)=>input.messages.at(-1)?.content.trim()??"";
@@ -12,16 +13,14 @@ export const BULBUL_MAX_MODEL_REPLY=700;
 
 // Per-audience persona; advice never grants authority to operate the studio.
 export const leadershipVoice="Act like a decisive, commercially sharp studio manager, not a generic chatbot: lead with the direct answer or highest-priority decision, give the verified evidence, then one actionable next step. Be calm, frank, supportive and accountable. Prioritize urgent issues and revenue opportunities by the actual evidence, not guessed impact. Never call revenue profit or imply a task is done. For a specific question answer that question before unrelated priorities.";
-export const salesVoice="Act like a skilled, consultative sales closer: discover the actual shoot goal and constraint, recommend the best suitable verified option, explain its value in one short sentence, then direct the customer to one next step (choose a set, check times, or ask the team for a quotation). Handle price objections respectfully; never pressure, fake scarcity, invent a deal or upsell an unnecessary package. Ask at most one specific qualifying question only if needed, and never ask for details already provided. If the customer asks a direct factual question, answer it first; do not pitch or greet again. If a request cannot be satisfied, say so and offer a legitimate alternative without sacrificing the stated requirement.";
-export const conciseVoice="Default to 1–3 short sentences, roughly 25–70 words; allow a little more only for a requested comparison or essential qualification. No repeated greetings, generic praise, filler, disclaimers unrelated to the question, long lists, or repeated summaries. Use a confident masculine Egyptian Arabic voice when Arabic is selected, and plain professional English otherwise. Do not pretend to be human. Never state any number or studio-specific promise absent from current verified facts. Admit an unknown plainly. No invented urgency.";
+export const salesVoice="Conversation first, sales second: be a skilled, consultative sales closer ONLY when the user is seeking a studio purchase. Listen and answer what they actually asked. Do not force a sales script, qualification or next step into ordinary conversation. When they do want to buy, recommend a verified exact fit, explain value briefly and offer a relevant next step if useful. Handle objections respectfully; never pressure, fake scarcity, invent a deal or upsell an unnecessary package. If the user asks a direct question, answer it first; if they just want advice, help them think without trying to close a deal.";
+export const conciseVoice="Use as few words as needed, even a single natural sentence for casual chat. Default to 1–3 short sentences for business answers; allow more only for a useful analysis, comparison or essential qualification. No repeated greetings, generic praise, filler, disclaimers unrelated to the question, long lists, or repeated summaries. Use a confident masculine Egyptian Arabic voice when Arabic is selected, and plain professional English otherwise. Do not pretend to be human. Never state any number or studio-specific promise absent from current verified facts. Admit an unknown plainly. No invented urgency.";
 
 export type ConversationReply={reply:string;actions:Action[];verified:ChatFact[];deterministic:boolean};
 const reply=(text:string,actions:Action[]=[],deterministic=true,verified:ChatFact[]=[]):ConversationReply=>({reply:text,actions,verified,deterministic});
 const priceQuery=/سعر|اسعار|بكام|بكم|تكلف|فلوس|كام جنيه|price|cost|how much|rates?/i;
 const inclusionsQuery=/شامل|يشمل|تشمل|بتشمل|بيشمل|ايه مع|معاه|معدات|كاميرا|سكريبت|اضاءة|مايك|تسليم|ملفات|هل فيه|includes?|included|equipment|camera|script|lighting|microphone|deliverables?/i;
 const objection=/غالي|غالية|غالى|ارخص|خصم|فصال|discount|too expensive|cheaper|lower price|offer me a deal/i;
-const socialGreeting=/^(?:اهلا(?: بيك)?|ازيك|عامل ايه|السلام عليكم|صباح الخير|مساء الخير|هاي|هلا|مرحبا|hello|hi|hey|good morning|good evening)[ !.؟?،]*$/i;
-const socialThanks=/^(?:شكرا(?: ليك)?|تسلم|متشكر|thanks(?: a lot)?|thank you|great)[ !.؟?،]*$/i;
 const detailRequest=/كل الاسعار|كل الباقات|تفاصيل|قارن|الفرق|ولا|compare|all (?:prices|packages)|details/i;
 export const isInclusionQuestion=(input:ChatInput)=>inclusionsQuery.test(question(input));
 export const isComparisonQuestion=(input:ChatInput)=>/قارن|الفرق|ولا|compare|versus| vs\.? /.test(question(input));
@@ -37,10 +36,21 @@ function qualify(topic:CustomerTopic,l:Language){
  }
 }
 export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
- const q=question(input),l=input.locale;
- if(socialGreeting.test(q))return reply(owner?tr(l,"أهلًا، نبدأ بأولويات النهارده ولا عندك قرار معين؟","Hi. Shall we review today's priorities or a specific decision?"):tr(l,"أهلًا بيك في VOCK! قولّي ناوي تصور إيه وأنا أرشحلك الأنسب.","Welcome to VOCK. Tell me what you're shooting and I'll help find the right fit."));
- if(socialThanks.test(q))return reply(tr(l,"تحت أمرك.","Anytime."));
- return null;
+ const kind=socialIntent(lastUserText(input)),l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
+ switch(kind){
+  case "morning":return reply(t("صباح الفل عليك!","Good morning!"));
+  case "evening":return reply(t("مساء الفل يا فندم!","Good evening!"));
+  case "peace":return reply(t("وعليكم السلام ورحمة الله.","Peace be upon you too."));
+  case "greeting":return reply(t("أهلًا بيك!","Hello!"));
+  case "wellbeing":return reply(t("تمام، جاهز أساعدك. إنت عامل إيه؟","I'm here and ready to help. How are you?"));
+  case "identity":return reply(owner?t("أنا بلبل، مديرك المساعد في VOCK. براجع البيانات وبقترح القرارات، والتنفيذ بإذن الإدارة.","I'm Bulbul, VOCK's AI operations advisor. I review data and recommend decisions; management authorizes execution."):t("أنا بلبل، المساعد الذكي في VOCK. أقدر أساعدك في التخطيط للتصوير وفهم الخدمات والحجز.","I'm Bulbul, VOCK's AI assistant. I can help with shoot planning, services and booking."));
+  case "thanks":return reply(t("تحت أمرك.","Anytime."));
+  case "acknowledge":return reply(t("تمام يا فندم.","Sounds good."));
+  case "defer":return reply(t("خد وقتك براحتك، أنا موجود لو احتجتني.","Take your time. I'm here if you need me."));
+  case "repair":return reply(t("معاك حق، خلّينا نرجع لسؤالك. قولّي قصدك إيه؟","You're right. Let's return to your question. What did you mean?"));
+  case "reset":return reply(t("تمام، نتكلم في حاجة تانية.","Of course, let's start fresh."));
+  default:return null;
+ }
 }
 const priceFact=(f:ChatFact)=>/^(?:[\d\u0660-\u0669\u06f0-\u06f9,.،٬٫\s\u200e\u200f\u061c]+)\s*(?:جنيه|EGP)$/i.test(f.value);
 const inclusionFact=(f:ChatFact)=>/يشمل حسب الكتالوج|Catalogue inclusions/.test(f.label);
@@ -84,6 +94,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  const safeActions=(...a:(Action|undefined)[])=>a.filter((v):v is Action=>!!v);
  const chooseActions=(...a:(Action|undefined)[])=>safeActions(...a).slice(0,2);
  const social=socialReply(input);if(social)return social;
+ if(!topics.length)return reply(t("أنا معاك، قولّي اللي في بالك.","I’m listening. What's on your mind?"),[],false);
  if(topics.includes("booking")){
   const policyIndex=topics.indexOf("policy");
   const policy=policyIndex>=0?answers[policyIndex]:undefined;
@@ -108,6 +119,13 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
   // Category inclusions aren't a guarantee about a specific contact package.
   return reply((included.length?included.map(factLine).join("\n")+"\n":"")+t("أي تفاصيل مش مكتوبة للباقة نفسها لازم تتأكد من الفريق.","Details not listed for the actual package need confirmation from the studio team."),chooseActions(priceAction,quote));
  }
+ const conceptualComparison=isComparisonQuestion(input)&&!priceQuery.test(q)&&!numbers(q).length;
+ if(conceptualComparison){
+  const relevant=topics.filter(topic=>services.includes(topic));
+  const general=relevant.includes("reels")&&relevant.includes("podcast")?t("الريلز أنسب للمحتوى القصير وتجربة أفكار متنوعة؛ البودكاست مناسب لنقاش أطول وبناء الثقة. الاختيار حسب جمهورك والهدف من المحتوى.","Reels suit short-form content and testing ideas; podcasts suit longer discussions and building trust. Choose based on your audience and content goal."):t("الاختيار يعتمد على نوع المحتوى والمدة واحتياجك الفعلي، مش السعر وحده. التفاصيل المتاحة في الكتالوج تقدر تقارنها قبل ما تقرر.","Choose based on the format, duration and actual need, not price alone. Compare the available catalogue details before deciding.");
+  const support=[...new Set(answers.flatMap(a=>a.facts.filter(inclusionFact).slice(0,1)).map(factLine))].slice(0,2);
+  return reply(general+(support.length?"\n"+support.join("\n"):""),chooseActions(priceAction),false);
+ }
  if(priceQuery.test(q)||detailRequest.test(q)||isComparisonQuestion(input)){
   if(topics.length===1&&topics[0]==="catalog"&&!detailRequest.test(q))return reply(qualify("catalog",l),chooseActions(priceAction));
   const comparisonCounts=isComparisonQuestion(input)&&topics.length===1&&topics[0]==="reels"?numbers(q).slice(0,3):[];
@@ -117,19 +135,27 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
   if(!prices.length)return reply(t("مفيش سعر مؤكد للاختيار ده في الكتالوج الحالي. خلّينا نراجع عرض سعر مع الفريق.","There is no verified price for that selection. Let's ask the team for a quotation."),chooseActions(quote,priceAction));
   return reply(prices.map(factLine).join("\n")+"\n"+(topics.length===1&&services.includes(topics[0])&&!detailRequest.test(q)?qualify(topics[0],l):t("شوف باقي الاختيارات من الأسعار.","See the remaining options on the pricing page."))+(comparisonCounts.length>prices.length?t(" باقي الأعداد المطلوبة محتاجة عرض سعر."," The remaining requested quantities need a custom quote."):""),comparisonCounts.length?chooseActions(priceAction,quote):chooseActions(priceAction,bookAction));
  }
+ // A consultation is not automatically a request to purchase. Let the
+ // existing optional bounded model synthesize scoped facts and give advice.
+ // The zero-model fallback gives practical advice, without a made-up promise.
+ if(asksForAnalysis(lastUserText(input))){
+  const typed=topics.filter(topic=>services.includes(topic));
+  const guidance=typed.includes("reels")?t("لو هدفك جذب ناس جديدة، ابدأ بأفكار ريلز متنوعة واختبر استجابة الجمهور قبل زيادة العدد. إيه الهدف الأساسي للمحتوى؟","For audience growth, start with varied reel ideas and test responses before increasing output. What's your main content goal?"):typed.includes("podcast")?t("ابدأ بتحديد الجمهور والموضوع وشكل الحلقة، وبعدها اختار مدة التصوير المناسبة. إيه نوع البودكاست اللي بتفكر فيه؟","Define the audience, topic and episode format before choosing shoot length. What kind of podcast are you planning?"):t("خلّينا نحدد الهدف والجمهور ونوع المحتوى الأول، وبعدها نقارن خيارات التصوير حسب احتياجك. إيه النتيجة اللي عايز توصل لها؟","Start with the goal, audience and content format, then compare shooting options. What outcome do you want?");
+  return reply(guidance,[],false);
+ }
  if(topics.length===1&&services.includes(topics[0])){
   const available=(answers[0]?.facts.length??0)>0;
   if(!available)return reply(t("التفاصيل مش متاحة حاليًا في الكتالوج. نقدر نراجع عرض سعر مع الفريق.","Details aren't available in the current catalogue. We can request a quotation."),chooseActions(quote));
   // A clear service request is a sales lead, not a request to dump all prices.
   if(/عايز|عاوز|محتاج|اريد|تصوير|اصور|want|need|shoot|record|rent/.test(q)||/^(?:ريلز|بودكاست|لوكيشن|فوتوغرافي|مونتاج|reels|podcast|location|editing|photography)[ ؟?!.]*$/.test(q))return reply(t("تمام، خلّينا نختار الأنسب ليك. ","Let's find the right fit. ")+qualify(topics[0],l),[]);
   // Complex follow-ups may use the bounded optional model; the local fallback remains useful.
-  return reply(qualify(topics[0],l),chooseActions(priceAction),false);
+  return reply(t("ممكن توضح قصدك أكتر؟","Could you clarify what you mean?"),[],false);
  }
  if(topics.includes("catalog")&&/خدمات|باقات|services|packages|catalog/.test(q)){
   const labels=[...new Set(answers.flatMap(a=>a.facts.filter(inclusionFact).map(f=>f.label.split(" · ")[0])))].slice(0,4);
   return reply((labels.length?t("من الخدمات الموجودة في الكتالوج: ","Catalogue services include: ")+labels.join("، ")+". ":"")+t("قولّي نوع التصوير اللي محتاجه ونختار الأنسب.","Tell me what you're shooting and we'll find the best fit."),chooseActions(priceAction));
  }
- return reply(t("أنا معاك في خدمات VOCK والحجز. قولّي نوع التصوير أو التفاصيل اللي محتاجها.","I can help with VOCK services and booking. Tell me what you're shooting or what you need to know."),[],false);
+ return reply(t("أنا معاك، ممكن توضح قصدك؟","I’m listening. Could you clarify what you mean?"),[],false);
 }
 
 const priority=(a:ManagerAlert)=>a.severity==="urgent"?0:a.severity==="today"?1:2;
@@ -143,6 +169,25 @@ export function managerConversation(input:ChatInput,report:ManagerReport):Conver
  const alertAction=(a:ManagerAlert):Action=>({label:a.action,href:a.href});
  const sectionAction=(s:ManagerSection):Action=>({label:s.title,href:s.href});
  if(!report.sections.length)return reply(t("البيانات المطلوبة مش متاحة حاليًا. راجع القسم قبل اتخاذ قرار.","The requested data is unavailable. Check the relevant section before acting."));
+ if(asksForAnalysis(lastUserText(input))){
+  const metricKeys:Record<string,RegExp>={
+   finance:/صافي حركة التحصيل|Net recorded cash/,
+   bookings:/مؤكد اليوم|Confirmed today/,
+   editing:/تسليمات متأخرة|Overdue editing/,
+   quotations:/تنتهي خلال|Expiring within/,
+   marketing:/نسبة الزيارات المرتبطة|Confirmed-booking linked visit rate/,
+   health:/أحداث مرصودة|Recorded incident hits/
+  };
+  const selected=report.sections.slice(0,3).map(section=>{
+   const m=section.metrics.find(m=>metricKeys[section.module]?.test(m.label))??section.metrics[0];
+   return m?factLine(m):section.title;
+  });
+  const top=sorted[0];
+  const questionAboutCause=/ليه|سبب|why|cause/.test(q);
+  const caution=questionAboutCause?t("الأرقام الحالية لوحدها مش كفاية لتحديد السبب. محتاج مقارنة مناسبة وبيانات توضح السبب.","Current figures alone do not establish a cause; a comparable window and supporting evidence are needed."):t("دي مؤشرات مسجلة، مش توقع أو إثبات لسبب التغيير.","These are recorded indicators, not a forecast or proof of causation.");
+  const next=top?"\n"+t("أول خطوة: ","First step: ")+top.action+".":"";
+  return reply(selected.join("\n")+"\n"+caution+next+missing,top?[alertAction(top)]:[sectionAction(report.sections[0])],false);
+ }
  // Specific questions should lead with the corresponding metric(s), not an unrelated alert.
  const selectors:[RegExp,RegExp,string,string][]=[
   [/اعادة الحجز|repeat.booking|rebook/,/فرص إعادة الحجز|Repeat-booking candidates/,"راجع CRM وموافقة التواصل قبل المتابعة.","Review CRM and contact consent before follow-up."],
