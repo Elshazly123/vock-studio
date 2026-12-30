@@ -38,7 +38,7 @@ export async function handleChat(request:Request,audience:Audience){
    const rec=chatRecommendationInput(input);
    if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
     const result=await customerRecommendation(rec,control);
-    ({reply:local,actions,verified,deterministic}=recommendationReply(input,result));
+    ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity));
    }else{
     const answers=await Promise.all(topics.map(topic=>customerAnswer(topic as CustomerTopic,input.locale,control)));
     // Alternate across selected topics so a long catalogue cannot crowd out another.

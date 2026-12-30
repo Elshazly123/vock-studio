@@ -19,7 +19,7 @@ test("only structured recommendations and allowed topic data accepted",()=>{
  assert.deepEqual(r,{kind:"faq",locale:"en",topic:"location"});assert.equal(requestTopic(input),"location");assert.equal(classifyFaq("عايز أستفسر عن العربون"),"policy");
 });
 test("session recommendation reads actual prices, live deposit and exact selection, never credit tiers",()=>{
- const r=run();assert.equal(r.status,"matched");assert.equal(r.options.length,1);assert.equal(r.options[0].price,750);assert.equal(r.options[0].deposit,375);assert.equal(r.options[0].balance,375);assert.equal(r.options[0].action.href,"/sets?categoryId=qa-location&hours=2");assert.equal(r.options[0].action.kind,"book");
+ const r=run();assert.equal(r.status,"matched");assert.equal(r.options.length,1);assert.equal(r.options[0].price,750);assert.equal(r.options[0].quantity,2);assert.equal(r.options[0].deposit,375);assert.equal(r.options[0].balance,375);assert.equal(r.options[0].action.href,"/sets?categoryId=qa-location&hours=2");assert.equal(r.options[0].action.kind,"book");
  const g=run({locale:"ar",quantity:3,budget:1500});assert.equal(g.options[0].price,1450);assert.equal(g.options[0].deposit,290);assert.equal(g.options[0].action.href,"/ar/sets?categoryId=qa-location&hours=4");
  assert.equal(run({quantity:20,budget:null}).status,"no_match");
  const custom=recommendSales(input,[c],[],{...policy,lowLocationPercent:40},"");assert.equal(custom.options[0].deposit,300);
@@ -33,7 +33,7 @@ test("hours packages and exact reel count require staff payment; no book/deposit
  const r=run({intent:"hours_package",quantity:20,budget:null},"01000000000");
  assert.equal(r.options[0].price,6000);assert.equal(r.options[0].action.kind,"contact");assert.equal(r.options[0].deposit,null);assert.equal(r.options[0].balance,null);assert.match(r.options[0].action.href,/^https:\/\/wa\.me\//);
  const reelMatch=run({service:"reels",intent:"reels_count",quantity:5,budget:4000});
- assert.equal(reelMatch.options.length,1);assert.equal(reelMatch.options[0].price,3000);assert.match(reelMatch.options[0].description,/One shooting session/);assert.equal(reelMatch.options[0].action.kind,"contact");assert.match(reelMatch.options[0].action.href,/^\/pricing\?service=reels$/);
+ assert.equal(reelMatch.options.length,1);assert.equal(reelMatch.options[0].price,3000);assert.equal(reelMatch.options[0].quantity,5);assert.match(reelMatch.options[0].description,/One shooting session/);assert.equal(reelMatch.options[0].action.kind,"contact");assert.match(reelMatch.options[0].action.href,/^\/pricing\?service=reels$/);
  assert.equal(run({service:"reels",intent:"reels_count",quantity:8,budget:null}).status,"no_match");
  assert.equal(run({intent:"hours_package",quantity:20,budget:5999}).status,"over_budget");
 });
@@ -49,3 +49,4 @@ test("custom quote is a review link, no invented quote, booking, payment or mode
  const msg=new URL(r.quote.href).searchParams.get("text");assert.match(msg??"",/Editing/);assert.match(msg??"",/2,500 EGP/);
  assert.match(run({service:"editing",intent:"custom"}).quote.href,/^\/pricing\?service=editing#custom$/);
 });
+
