@@ -3,7 +3,7 @@ import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
 import type {SalesRecommendation} from "./sales-assistant-policy";
 import type {ManagerReport,ManagerAlert,ManagerSection} from "./studio-manager-policy";
-import {socialIntent,asksForAnalysis,lastUserText} from "./bulbul-conversation";
+import {socialIntent,asksForAnalysis,lastUserText,normalizeTurn} from "./bulbul-conversation";
 
 const tr=(l:Language,a:string,b:string)=>l==="ar"?a:b;
 const latest=(input:ChatInput)=>input.messages.at(-1)?.content.trim()??"";
@@ -85,6 +85,24 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
  const actions=objection.test(question(input))?[quote,o.action]:[o.action,quote];
  return reply(text,actions,true,[{label:o.title,value}]);
 }
+// Advice synthesizes the goal and subject the client actually gave instead of
+// treating every open question as qualification. No business outcome is promised.
+function consultationGuidance(input:ChatInput,topics:CustomerTopic[]){
+ const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
+ const current=normalizeTurn(lastUserText(input));
+ const sales=/مبيعات|بيع|طلبات شراء|تحويلات|sales|conversions|orders/.test(current);
+ const awareness=/انتشار|وصول|متابع|وعي|شهرة|awareness|reach|followers/.test(current);
+ const trust=/ثقه|ثقة|مصداقيه|مصداقية|trust|credibility/.test(current);
+ const clothing=/ملابس|هدوم|ازياء|فاشون|fashion|clothing|apparel/.test(current);
+ const product=clothing||/منتج|منتجات|براند|product|brand|متجر|store/.test(current);
+ const ideas=clothing?t("ابدأ بريلز بتوضح الخامة واللبس على شخص حقيقي وتنسيقات مختلفة، وخلّي طريقة الطلب واضحة.","Start with reels showing fabric, fit on real people and styling options; make ordering clear."):product?t("ابدأ بمحتوى يوضح فايدة المنتج واستخدامه الحقيقي، ويجاوب عن اعتراض العميل قبل ما يشتري.","Start with content showing the product's benefit, real use and common buying objections."):t("ابدأ بمحتوى بيعرض قيمة الخدمة ومشكلة العميل اللي بتحلها، مع دعوة واضحة للخطوة الجاية.","Start with content showing the service's value and customer problem, plus a clear next step.");
+ if(sales)return t("بما إن هدفك زيادة المبيعات، ","Since your goal is sales, ")+ideas+" "+t("قِس الطلبات والاستفسارات المؤهلة الناتجة عن كل فكرة، مش المشاهدات بس.","Measure qualified inquiries and orders from each idea, not views alone.");
+ if(awareness)return t("لهدف الانتشار، ريلز قصيرة بأفكار مختلفة وهُوك واضح بداية مناسبة. قِس الوصول لجمهور جديد والحفظ والمشاركة، وكرّر الأفكار اللي بتنجح.","For awareness, short reels with varied concepts and a strong hook are a good start. Track new reach, saves and shares, then repeat what works.");
+ if(trust)return t("لو هدفك بناء الثقة، ركّز على شرح التفاصيل وتجارب حقيقية وكواليس الشغل. استخدم ريلز للتعريف، ومحتوى أطول لما الموضوع يحتاج شرح.","For trust, focus on real examples, details and behind-the-scenes work. Use short reels for discovery and longer content when explanation is needed.");
+ if(topics.includes("podcast"))return t("ابدأ بتحديد الجمهور والموضوع وشكل الحلقة، وبعدها اختار مدة التصوير المناسبة. إيه نوع البودكاست اللي بتفكر فيه؟","Define the audience, topic and episode format before choosing shoot length. What kind of podcast are you planning?");
+ if(product||topics.includes("reels"))return ideas+" "+t("هل الأولوية للمبيعات ولا الانتشار؟","Is the priority sales or awareness?");
+ return t("خلّينا نحدد الهدف والجمهور ونوع المحتوى الأول، وبعدها نقارن خيارات التصوير حسب احتياجك. إيه النتيجة اللي عايز توصل لها؟","Start with the goal, audience and content format, then compare shooting options. What outcome do you want?");
+}
 export function customerConversation(input:ChatInput,topics:CustomerTopic[],answers:Answer[]):ConversationReply{
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b),q=question(input);
  const all=answers.flatMap(a=>a.actions);
@@ -139,9 +157,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  // existing optional bounded model synthesize scoped facts and give advice.
  // The zero-model fallback gives practical advice, without a made-up promise.
  if(asksForAnalysis(lastUserText(input))){
-  const typed=topics.filter(topic=>services.includes(topic));
-  const guidance=typed.includes("reels")?t("لو هدفك جذب ناس جديدة، ابدأ بأفكار ريلز متنوعة واختبر استجابة الجمهور قبل زيادة العدد. إيه الهدف الأساسي للمحتوى؟","For audience growth, start with varied reel ideas and test responses before increasing output. What's your main content goal?"):typed.includes("podcast")?t("ابدأ بتحديد الجمهور والموضوع وشكل الحلقة، وبعدها اختار مدة التصوير المناسبة. إيه نوع البودكاست اللي بتفكر فيه؟","Define the audience, topic and episode format before choosing shoot length. What kind of podcast are you planning?"):t("خلّينا نحدد الهدف والجمهور ونوع المحتوى الأول، وبعدها نقارن خيارات التصوير حسب احتياجك. إيه النتيجة اللي عايز توصل لها؟","Start with the goal, audience and content format, then compare shooting options. What outcome do you want?");
-  return reply(guidance,[],false);
+  return reply(consultationGuidance(input,topics),[],false);
  }
  if(topics.length===1&&services.includes(topics[0])){
   const available=(answers[0]?.facts.length??0)>0;
@@ -223,8 +239,11 @@ export function managerConversation(input:ChatInput,report:ManagerReport):Conver
 // This is a conservative guard, not proof that all natural-language claims are true.
 const digitize=(s:string)=>s.normalize("NFKC").replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<0x6f0?0x660:0x6f0))).replace(/[,،٬](?=\d{3}(?:\D|$))/g,"").replace(/٫/g,".");
 const numbers=(s:string)=>digitize(s).match(/\d+(?:\.\d+)?/g)??[];
-export function groundedShortReply(text:string,facts:ChatFact[]){
- if(!text.trim()||text.trim().length>BULBUL_MAX_MODEL_REPLY||/https?:\/\/|www\.|\[[^\]]+\]\(/i.test(text))return false;
+export function groundedShortReply(text:string,facts:ChatFact[],maxLength=BULBUL_MAX_MODEL_REPLY){
+ if(!text.trim()||text.trim().length>maxLength||/https?:\/\/|www\.|\[[^\]]+\]\(/i.test(text))return false;
  const known=new Set(facts.flatMap(f=>numbers(f.label+" "+f.value)));
- return numbers(text).every(n=>known.has(n));
+ // List markers are formatting, not prices or measurements; remove only
+ // standalone ordered markers at the start of a line.
+ const body=text.replace(/^\s*[\d\u0660-\u0669\u06f0-\u06f9]{1,2}[.)]\s+/gm,"");
+ return numbers(body).every(n=>known.has(n));
 }
