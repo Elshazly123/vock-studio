@@ -70,9 +70,9 @@ export async function handleChat(request:Request,audience:Audience){
    if(token&&await reserveModelCall(limit)){
     await recordAiUsage(audience,topic,"model_reserved");
     if(!await valid())return assistantJson({error:"settings_changed"},409);
-    answer=await requestChat(audience,scopedHistory(control,audience,input),facts,token);
+    answer=await requestChat(audience,scopedHistory(control,audience,input),facts,token,fetch,reason=>console.warn("[bulbul] model fallback:",reason));
     if(answer)mode="ai";
-   }
+   }else console.warn("[bulbul] model fallback:",token?"quota_unavailable":"project_token_unavailable");
   }
   if(!await valid())return assistantJson({error:"settings_changed"},409);
   await recordAiUsage(audience,topic,mode);
