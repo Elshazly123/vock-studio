@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {socialIntent,followsPriorScope,asksForAnalysis} from "../src/lib/bulbul-conversation";
-import {parseChat,chatTopics,chatPayload,requestChat,scopedHistory,chatAllowed,chatNeedsCustomerData, type ChatInput} from "../src/lib/chat-policy";
-import {socialReply,customerConversation,managerConversation} from "../src/lib/bulbul-personality";
+import {parseChat,chatTopics,chatPayload,requestChat,scopedHistory,chatAllowed,chatNeedsCustomerData,chatScope, type ChatInput} from "../src/lib/chat-policy";
+import {socialReply,customerConversation,managerConversation,conversationBoundaryReply,dataLimitReply} from "../src/lib/bulbul-personality";
 import {chatRecommendationInput} from "../src/lib/bulbul-intent";
 import {customerTopics,managerTopics} from "../src/lib/ai-assistant-policy";
 import type {Answer} from "../src/lib/ai-assistant-data";
@@ -63,11 +63,11 @@ test("numeric grounding checks only facts actually present in the bounded model 
 test("neutral uncertain turns do not fetch catalogues and reject a model sales pitch",async()=>{
  const input=q("ممكن اتكلم معاك شوية؟");assert.equal(chatNeedsCustomerData(input),false);
  assert.equal(chatNeedsCustomerData(q("عايز اعرف سعر الريلز")),true);
- const fallback=customerConversation(input,[],[]);assert.equal(fallback.deterministic,false);assert.deepEqual(fallback.actions,[]);
+ const fallback=customerConversation(input,[],[]);assert.equal(fallback.deterministic,true);assert.deepEqual(fallback.actions,[]);
  const pitch:typeof fetch=async()=>Response.json({choices:[{finish_reason:"stop",message:{content:"تحب تحجز لوكيشن؟"}}]});
  assert.equal(await requestChat("customer",input,[],"mock",pitch),null);
  const normal:typeof fetch=async()=>Response.json({choices:[{finish_reason:"stop",message:{content:"أكيد، قولّي."}}]});
- assert.equal(await requestChat("customer",input,[],"mock",normal),"أكيد، قولّي.");
+ assert.equal(await requestChat("customer",input,[],"mock",normal),null);
 });
 
 test("consultative fallback uses the stated sales goal and product type, with no repeat question",()=>{
@@ -96,4 +96,39 @@ test("analysis completion has room for reasoning without raising the monthly req
  assert.equal(ordinary.max_completion_tokens,512);
  assert.equal(analysis.reasoning_effort,"low");
  assert.equal(ordinary.reasoning_effort,"minimal");
+});
+
+test("screenshot relationship conversation stays local and its context does not become a purchase or model call",async()=>{
+ const personal=q("أنا وخطيبتي اتخانقنا، اكتبلي رسالة اعتذار","رد سابق","انت شايف كدة");
+ assert.equal(chatScope("customer",personal),"outside");
+ assert.equal(chatNeedsCustomerData(personal),false);
+ assert.equal(chatRecommendationInput(personal),null);
+ assert.match(conversationBoundaryReply(personal,false,"outside").reply,/متخصص في التصوير/);
+ assert.deepEqual(conversationBoundaryReply(personal,false,"outside").actions,[]);
+ let sent=0;
+ assert.equal(await requestChat("customer",personal,[],"mock",async()=>{sent++;return Response.json({})}),null);
+ assert.equal(sent,0);
+ const ack=q("لا تمام كدة");assert.equal(chatScope("customer",ack),"social");assert.ok(socialReply(ack)?.deterministic);
+ const switched=q("أنا وخطيبتي اتخانقنا","رد سابق","عايز أصور ريلز للبراند");
+ assert.equal(chatScope("customer",switched),"business");
+ assert.equal(scopedHistory(control,"customer",switched).messages.length,1);
+ assert.deepEqual(chatTopics("customer",switched),["reels"]);
+});
+test("studio creative requests about personal occasions are not refused and opinion follow-up keeps the business goal",()=>{
+ const creative=q("عايز أصور فيديو اعتذار لخطيبتي");
+ assert.equal(chatScope("customer",creative),"business");
+ const follow=q("براند ملابس جديد عايز أزود المبيعات","ابدأ بمحتوى المنتج","انت شايف كدة");
+ assert.equal(chatScope("customer",follow),"business");
+ assert.match(customerConversation(follow,["catalog"],[catalog]).reply,/هدفك زيادة المبيعات/);
+ assert.equal(chatScope("owner",q("حلل أداء الفريق")),"business");
+ assert.equal(chatScope("owner",q("اكتب علاج لأعراض مرض")),"outside");
+ assert.equal(chatScope("customer",q("ممكن اتكلم معاك شوية؟")),"neutral");
+});
+test("data fallback is deterministic, actionable and does not invent prices or availability",()=>{
+ const cust=dataLimitReply(q("بكام 10 ريلز؟"),false);
+ assert.equal(cust.deterministic,true);assert.deepEqual(cust.verified,[]);assert.equal(cust.actions.length,2);
+ assert.ok(cust.actions.some(a=>a.href==="/ar/pricing"));
+ assert.ok(cust.actions.some(a=>a.href==="/ar/sets"));
+ const mgr=dataLimitReply(q("حلل الحجوزات"),true);
+ assert.deepEqual(mgr.verified,[]);assert.equal(mgr.actions[0].href,"/admin/ai");
 });

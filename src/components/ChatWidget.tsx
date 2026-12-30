@@ -8,13 +8,19 @@ import "./chat-widget.css";
 type Action={label:string;href:string;kind?:string;external?:boolean};
 type Verified={label:string;value:string};
 type Brief={day:string;sections:unknown[];unavailable:string[];alerts:{title:string;reason:string;href:string;action:string;severity:string}[]};
-type Turn=ChatMessage&{verified?:Verified[];mode?:"ai"|"local"|"unavailable";actions?:Action[];error?:boolean};
+type Turn=ChatMessage&{verified?:Verified[];mode?:"ai"|"local"|"unavailable"|"conversation"|"limited";actions?:Action[];error?:boolean};
 export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean}){
  const t=(a:string,b:string)=>ar?a:b,id=useId();
  const [open,setOpen]=useState(false),[turns,setTurns]=useState<Turn[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [retryAt,setRetryAt]=useState(0),[retrySeconds,setRetrySeconds]=useState(0);
  const [brief,setBrief]=useState<Brief|null>(null);
  const input=useRef<HTMLTextAreaElement>(null),button=useRef<HTMLButtonElement>(null),panel=useRef<HTMLElement>(null),conversation=useRef<HTMLDivElement>(null),active=useRef<AbortController|null>(null),restoreFocus=useRef(false);
  useEffect(()=>()=>active.current?.abort(),[]);
+ useEffect(()=>{
+  if(!retryAt)return;
+  const tick=()=>{const remaining=Math.max(0,Math.ceil((retryAt-Date.now())/1000));setRetrySeconds(remaining);if(!remaining){setRetryAt(0);setError(e=>e==="المحادثة وصلت للحد المؤقت. رسالتك لسه موجودة."||e==="Temporary conversation limit reached. Your message is preserved."?"":e)}};
+  tick();const timer=window.setInterval(tick,1000);return ()=>window.clearInterval(timer);
+ },[retryAt]);
  useEffect(()=>{
   if(!open||!owner)return;
   const controller=new AbortController();
@@ -26,13 +32,13 @@ export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean})
   return ()=>controller.abort();
  },[open,owner,ar]);
  useEffect(()=>{if(open){panel.current?.focus({preventScroll:true})}else if(restoreFocus.current){restoreFocus.current=false;button.current?.focus({preventScroll:true})}},[open]);
- useEffect(()=>{if(open&&conversation.current)conversation.current.scrollTop=conversation.current.scrollHeight},[turns,busy,error,open]);
+ useEffect(()=>{if(open&&conversation.current)conversation.current.scrollTop=conversation.current.scrollHeight},[turns,busy,error,retryAt,open]);
  const track=(event:"assistant"|"assistant_booking"|"assistant_quote")=>{if(!owner&&!new URLSearchParams(location.search).has("preview"))void sendConversionEvent(event)};
  function close(){restoreFocus.current=true;setOpen(false)}
  function clear(){active.current?.abort();active.current=null;setBusy(false);setTurns([]);setDraft("");setError("");input.current?.focus()}
  function toggle(){if(open)close();else{setOpen(true);track("assistant")}}
  async function send(override?:string){
-  const value=(override??draft).trim();if(!value||value.length>600||active.current)return;
+  const value=(override??draft).trim();if(!value||value.length>600||active.current||retryAt>Date.now())return;
   const next:Turn[]=[...turns,{role:"user",content:value}];
   // Only successful alternating turns are sent; failed requests are not included.
   const history=turns.filter(m=>!m.error);
@@ -42,9 +48,14 @@ export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean})
   try{
    const r=await fetch(owner?"/admin/ai/chat":"/api/assistant/chat",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({locale:ar?"ar":"en",messages}),signal:controller.signal});
    const j=await r.json();
-   if(!r.ok||typeof j.reply!=="string"||!["ai","local","unavailable"].includes(j.mode)){
+   if(!r.ok||typeof j.reply!=="string"||!["ai","local","unavailable","conversation","limited"].includes(j.mode)){
     if(j.error==="privacy")throw Error(t("متكتبش رقم تليفون أو بريد أو بيانات دفع أو رمز سري في المحادثة.","Please remove phone numbers, emails, payment details and secrets."));
-    if(r.status===429)throw Error(t("وصلت لحد المحادثات مؤقتًا. حاول بعد شوية.","Chat limit reached. Try again later."));
+    if(r.status===429){
+     const delay=Number(j.retryAfter??r.headers.get("Retry-After"));
+     const seconds=Number.isSafeInteger(delay)&&delay>0&&delay<=900?delay:60;
+     if(active.current===controller){setRetrySeconds(seconds);setRetryAt(Date.now()+seconds*1000)}
+     throw Error(t("المحادثة وصلت للحد المؤقت. رسالتك لسه موجودة.","Temporary conversation limit reached. Your message is preserved."));
+    }
     if(r.status===403)throw Error(t("المساعد أو القسم ده مش متاح حاليًا.","This assistant or topic is currently unavailable."));
     throw Error(t("تعذر الرد. جرّب مرة تانية.","Couldn't respond. Please retry."));
    }
@@ -64,18 +75,18 @@ export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean})
      {brief.unavailable.length>0&&<small>{t("بعض البيانات غير متاحة.","Some data is unavailable.")}</small>}
      <small>{brief.day} · {t("من بيانات الاستوديو مباشرة","Direct studio data")}</small>
     </details>}
-    {!turns.length&&!busy&&<div className="vc-prompts">{prompts.map(s=><button type="button" key={s} onClick={()=>void send(s)}>{s}</button>)}</div>}
+    {!turns.length&&!busy&&<div className="vc-prompts">{prompts.map(s=><button type="button" disabled={retryAt>0} key={s} onClick={()=>void send(s)}>{s}</button>)}</div>}
     {turns.map((m,i)=><div key={i} className={"vc-msg "+(m.role==="user"?"vc-user":"vc-assistant")}>
-     {m.role==="assistant"&&<span className="vc-name vc-msg-identity"><BulbulAvatar size={26} motion={i===turns.length-1&&!busy?"reply":"still"}/>{m.mode==="ai"?t("بلبل · اقتراح AI","Bulbul · AI suggestion"):t(m.mode==="unavailable"?"بلبل · رد من البيانات · النموذج غير متاح":"بلبل · من بيانات الموقع",m.mode==="unavailable"?"Local fallback · AI unavailable":"Bulbul · studio data")}</span>}
+     {m.role==="assistant"&&<span className="vc-name vc-msg-identity"><BulbulAvatar size={26} motion={i===turns.length-1&&!busy?"reply":"still"}/>{m.mode==="ai"?t("بلبل · اقتراح AI","Bulbul · AI suggestion"):m.mode==="conversation"?t("بلبل","Bulbul"):m.mode==="limited"?t("بلبل · متابعة مؤقتة","Bulbul · temporary guidance"):t(m.mode==="unavailable"?"بلبل · رد من البيانات · النموذج غير متاح":"بلبل · من بيانات الموقع",m.mode==="unavailable"?"Local fallback · AI unavailable":"Bulbul · studio data")}</span>}
      <p dir="auto">{m.content}</p>
      {m.verified?.length?<div className="vc-verified"><span className="vc-name">{t("ترشيحات مؤكدة من الكتالوج","Verified catalogue matches")}</span>{m.verified.map((f,n)=><div key={n}><strong>{f.label}</strong><p>{f.value}</p></div>)}</div>:null}
      {m.actions?.length? <div className="vc-actions">{m.actions.filter(a=>typeof a.href==="string"&&(a.external?/^https:\/\/wa\.me\/[0-9]+(?:\?.*)?$/.test(a.href):/^\/(?!\/)/.test(a.href))).map((a,n)=>a.external?<a key={n} href={a.href} target="_blank" rel="noopener noreferrer" onClick={()=>track("assistant_quote")}>{a.label}</a>:<Link key={n} href={a.href} onClick={()=>{if(a.kind==="book")track("assistant_booking");if(a.kind==="quote")track("assistant_quote");close()}}>{a.label}</Link>)}</div>:null}
     </div>)}
     {busy&&<div className="vc-msg vc-assistant vc-thinking"><BulbulAvatar size={34} motion="thinking"/>{t("ثواني وبراجع التفاصيل…","Checking the details…")}<span className="vc-dots" aria-hidden="true"><i/><i/><i/></span></div>}
-    {error&&<p role="alert" className="vc-error">{error}</p>}
+    {retryAt>0?<p role="status" className="vc-error">{t("تقدر تكمل المحادثة بعد ","You can continue in ")}{Math.floor(retrySeconds/60)}:{String(retrySeconds%60).padStart(2,"0")}{t(" دقيقة. رسالتك محفوظة، وتقدر تستخدم روابط الموقع دلوقتي."," min. Your message is preserved; the website links are still available.")}</p>:error&&<p role="alert" className="vc-error">{error}</p>}
    </div>
    <div className="vc-compose"><p className="vc-privacy">{owner?t("نص المحادثة والمؤشرات المجمعة المسموح بها قد تُرسل للنموذج. لا تدخل بيانات شخصية أو أسرارًا. المحادثة لا تُحفظ داخل الموقع.","Chat text and permitted aggregate metrics may be sent to the model. No personal data or secrets. The website doesn't save chat history."):t("نص المحادثة قد يُرسل للنموذج. متشاركش بيانات شخصية أو دفع. المحادثة لا تُحفظ داخل الموقع.","Chat text may be sent to the model. Don't share personal or payment data. The website doesn't save chat history.")}</p>
-    <form onSubmit={(e:FormEvent)=>{e.preventDefault();void send()}}><textarea ref={input} value={draft} maxLength={600} rows={2} placeholder={t("اكتب رسالتك…","Write a message…")} aria-label={t("رسالتك","Your message")} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send()}}}/><button type="submit" disabled={busy||!draft.trim()} aria-label={t("إرسال","Send")}>{t("إرسال","Send")}</button></form>
+    <form onSubmit={(e:FormEvent)=>{e.preventDefault();void send()}}><textarea ref={input} value={draft} maxLength={600} rows={2} placeholder={t("اكتب رسالتك…","Write a message…")} aria-label={t("رسالتك","Your message")} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send()}}}/><button type="submit" disabled={busy||retryAt>0||!draft.trim()} aria-label={t("إرسال","Send")}>{t("إرسال","Send")}</button></form>
     <Link href={owner?"/admin/ai":ar?"/assistant?lang=ar":"/assistant?lang=en"} onClick={close} className="vc-details">{owner?t("التقارير والإعدادات","Reports & settings"):t("عرض الأسعار والترشيحات المفصلة","Detailed pricing & recommendations")}</Link>
    </div>
   </section>}
