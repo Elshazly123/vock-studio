@@ -23,10 +23,10 @@ export function socialIntent(s:string):SocialIntent|null{
  if(/^(?:مساء (?:الخير|الفل|النور|الورد|الياسمين|الجمال)|good evening)(?: عليك)?$/.test(q))return "evening";
  if(/^(?:السلام عليكم(?: ورحمه الله(?: وبركاته)?)?|سلام عليكم|وعليكم السلام)$/.test(q))return "peace";
  if(/^(?:اهلا(?: بيك| وسهلا)?|هاي|هلا|مرحبا|هالو|hello|hi|hey|اهلين|ازيك يا صاحبي)$/.test(q))return "greeting";
- if(/^(?:(?:وانت|و انت|انت|انتا|انته|حضرتك) )?(?:عامل (?:ايه|اي|اية|ايه حالك)|ازيك|ازيّك|اخبارك(?: (?:ايه|اي|اية))?|ايه اخبارك|طمني عليك|كيف حالك|كيفك|how are you(?: doing)?|how's it going|what's up)(?: (?:الاول|في الاول|النهارده|اليوم|يا صاحبي|يا عم|يا باشا))?$/.test(q))return "wellbeing";
+ if(/^(?:(?:وانت|و انت|انت|انتا|انته|حضرتك) )?(?:عامل (?:ايه|اي|اية|ايه حالك)|ازيك|ازيّك|اخبارك(?: (?:ايه|اي|اية))?|ايه اخبارك|طمني عليك|كيف حالك|كيفك|how are you(?: doing)?|how's it going|what's up)(?: (?:الاول|في الاول|النهارده|اليوم|يا صاحبي|يا عم|يا باشا|يا حبيبي|يا نجم|يا كبير))?$/.test(q))return "wellbeing";
  if(/^(?:انت مين|انتا مين|انت ايه|مين انت|اسمك ايه|ايه اسمك|عرفني بنفسك|عرفني عليك|احكيلي عن نفسك|عايز اتعرف عليك|ممكن اتعرف عليك|انت بني ادم|انت انسان|انت روبوت|انت ai|انت ذكاء اصطناعي|who are you|what are you|what is your name|are you human)$/.test(q))return "identity";
  if(/^(?:شكرا(?: ليك| جدا)?|الف شكر|تسلم(?: يا باشا| ايدك)?|متشكر|مشكور|thanks(?: a lot)?|thank you)$/.test(q))return "thanks";
- if(/^(?:تمام(?: يا باشا| كده| عليك)?|ماشي|اوكي|اوك|حلو(?: جدا)?|جميل|كويس|الحمد لله(?: تمام)?|انا تمام(?: الحمد لله)?|انا كويس(?: الحمد لله)?|الحمدلله|ok(?:ay)?|great|good|i'm good|fine thanks)$/.test(q))return "acknowledge";
+ if(/^(?:(?:لا )?تمام(?: يا باشا| كده| كدة| عليك)?|ماشي|اوكي|اوك|حلو(?: جدا)?|جميل|كويس|الحمد لله(?: تمام)?|انا تمام(?: الحمد لله)?|انا كويس(?: الحمد لله)?|الحمدلله|ok(?:ay)?|great|good|i'm good|fine thanks)$/.test(q))return "acknowledge";
  if(/^(?:مش (?:محتاج حاجة|عايز حاجة|عاوز حاجة|عايز احجز|عاوز احجز|هحجز)(?: دلوقتي| حاليا| النهارده)?|لسه بفكر|هفكر(?: وارجعلك)?|مش دلوقتي|بعد اذنك مش دلوقتي|مش مستعجل|not now|not ready(?: yet)?|i'll think about it|just browsing)$/.test(q))return "defer";
  if(/^(?:(?:انا )?(?:مقولتش|ما قولتش|ماقلتش) (?:اني )?(?:عايز|عاوز|هحجز)(?: احجز)?|(?:انا )?بس بسال|انا بسال بس|رد على سؤالي|جاوبني الاول|مش ده قصدي|مش ده اللي بسال عنه|you didn't answer my question|just asking)$/.test(q))return "repair";
  if(/^(?:غير الموضوع|خلينا في موضوع تاني|نغير الموضوع|نبدأ من جديد|نبدا من جديد|انسي اللي فات|start over|new topic|forget that)$/.test(q))return "reset";
@@ -38,6 +38,7 @@ export function socialIntent(s:string):SocialIntent|null{
 export function followsPriorScope(text:string){
  const q=normalizeTurn(text);
  if(socialIntent(text))return false;
+ if(/^(?:(?:طب|طيب) )?(?:وانت |و انت |انت |انتا |حضرتك )?(?:شايف (?:كده|كدة|كدا|ده|دا)|رايك (?:ايه|اي|في كده|في ده|في دا)|ايه رايك|تفتكر كده|تفتكر ده|what do you think|do you think so)$/.test(q))return true;
  return /^(?:طب |طيب |تمام طب |و |وبالنسبه |وبالنسبة )?(?:بكام|بكم|كام|السعر|سعرها|سعره|الاسعار|تكلفته|تكلفتها|تفاصيل|ايه التفاصيل|ايه النظام|ليه|ازاي|امتي|هل (?:ده|دي|دا)|هو (?:ده|دا)|هي دي|الفرق|انهي|اي واحد|والتاني|و التاني|ودي|وده|و ده|و دي|الباقه|الباقة|العربون|باقي|المتبقي|شامل|بتشمل|يشمل|من غير|معايا|معاي|ميزاني(?:تي|ة)|ميزانيه|حد اقصي|ارخص|غالي|غالية|خصم|price|how much|why|what about|and |details|which one|includes?|is that|does that|cheaper|too expensive|budget|up to)(?:\s|$)/i.test(q)
   ||/^\d{1,7}(?:\s*(?:جنيه|ساعة|ساعات|ساعه|ريلز|ريل|egp|hours?|reels?))?$/.test(q)
   ||/^(?:طب |طيب )?(?:يعني |اه |ايوه )?(?:ده|دا|دي|دول|نفسه|نفسها|كده|كدا|اللي فات|الاول|التاني|that|this|those)(?:\s|$)/i.test(q);
@@ -45,7 +46,7 @@ export function followsPriorScope(text:string){
 
 export function asksForAnalysis(text:string){
  const q=normalizeTurn(text);
- return /حلل|تحليل|قارن|الفرق|تنصحني|تنصحني بايه|تنصحني باي|رايك|تقييم|قيم|محتار|افضل|انسب|اقتراح|اقترح|استراتيجي|خطة|خطه|ازاي احسن|ازاي ازود|ازاي اكبر|عايز ازود|عاوز ازود|عايز احسن|عايز اعمل محتوي|عاوز اعمل محتوي|هل (?:ده|دا|دي) مناسب|ايه السبب|سبب|ليه|compare|analysis|analy[sz]e|recommend|advice|strategy|what should|best|why|how (?:can|should) i|pros and cons/i.test(q);
+ return /شايف (?:كده|كدة|كدا|ده|دا)|حلل|تحليل|قارن|الفرق|تنصحني|تنصحني بايه|تنصحني باي|رايك|تقييم|قيم|محتار|افضل|انسب|اقتراح|اقترح|استراتيجي|خطة|خطه|ازاي احسن|ازاي ازود|ازاي اكبر|عايز ازود|عاوز ازود|عايز احسن|عايز اعمل محتوي|عاوز اعمل محتوي|هل (?:ده|دا|دي) مناسب|ايه السبب|سبب|ليه|compare|analysis|analy[sz]e|recommend|advice|strategy|what should|best|why|how (?:can|should) i|pros and cons/i.test(q);
 }
 
 // A quote request is eligible only when the *latest* user turn is asking
@@ -63,4 +64,15 @@ export function asksForRecommendation(text:string){
 
 export function hasCustomerBusinessSignal(text:string){
  return /استوديو|ستوديو|vock|فوك|محتوي|براند|منتج|شركة|مشروع|تسويق|مبيعات|تصوير|فيديو|ريلز?|بودكاست|لوكيشن|مونتاج|حجز|احجز|سعر|اسعار|بكام|باق[ةه]|ميزان|قسط|عربون|معدات|مايك|كاميرا|studio|shoot|content|brand|product|marketing|video|reels?|podcast|rental|booking|price|package|budget/i.test(normalizeTurn(text));
+}
+
+
+// Personal and unrelated advice must not revive a prior studio sales scope.
+// Explicit creative-production / studio work is still legitimate, even when
+// the content features a relationship, birthday, or personal occasion.
+export function explicitlyOutsideStudio(text:string){
+ const q=normalizeTurn(text);
+ const off=/خطيب[تيه]|حبيب[تيه]|مراتي|زوجتي|جوزي|زوجي|صاحبتي|صاحبي زعل|زعلت مني|اتخانقنا|علاقتنا|مشكل[ةه] شخصي[ةه]|رساله اعتذار|رسالة اعتذار|اعتذر (?:لها|له)|اصالح(?:ها|ه)|(?:^|\s)(?:طلق|طلاق)(?:\s|$)|relationship advice|girlfriend|boyfriend|my (?:wife|husband|partner)|apologi[sz]e to|علاج|دواء|دوا|اعراض|تشخيص|medical advice|diagnos|ماتش|نتيجه المباراه|نتيجة المباراة|football score|طقس|درجه الحراره|weather forecast|واجب مدرس|حل المساله|حل المسألة|انشاء كود|اكتب كود|write (?:python|javascript|code)|سعر الدولار|تداول|اسهم|استثمار في البورصه|crypto trade/.test(q);
+ const creative=/استوديو|ستوديو|vock|فوك|تصوير|اصور|صوّر|فيديو|ريلز?|بودكاست|لوكيشن|مونتاج|سكريبت|محتوي|حمله تسويقيه|حملة تسويقية|براند|جلسه تصوير|جلسة تصوير|مبيعات|حجوزات|تحصيل|كوتيشن|عميل|موظف|فريق العمل|ادار[ةه] الشغل|crm|studio|shoot|video|reels?|podcast|content|brand|campaign|sales|customers|staff|collections/.test(q);
+ return off&&!creative;
 }

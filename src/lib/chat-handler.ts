@@ -1,3 +1,4 @@
+import {takeChatAllowance,retryAfterWindow} from "./chat-rate-policy";
 import {getCurrentUser} from "./session";
 import {managerAllowed,MONTHLY_MODEL_CALLS,type ManagerTopic,type CustomerTopic} from "./ai-assistant-policy";
 import {assistantJson,readAssistantInput} from "./ai-assistant-http";
@@ -5,11 +6,11 @@ import {getAiControl,recordAiUsage} from "./ai-foundation-store";
 import {type Audience} from "./ai-foundation-policy";
 import {customerAnswer,customerRecommendation,type Action} from "./ai-assistant-data";
 import {buildStudioManagerChatReport} from "./studio-manager-data";
-import {limitIp,takePublicLimit} from "./public-limits";
+import {limitIp,takePublicLimit,PUBLIC_WINDOW_MS} from "./public-limits";
 import {reserveModelCall} from "./ai-assistant-gateway";
-import {parseChat,privateText,chatTopic,chatTopics,chatNeedsCustomerData,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
+import {parseChat,privateText,chatTopic,chatTopics,chatScope,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
 import {chatRecommendationInput} from "./bulbul-intent";
-import {customerConversation,managerConversation,recommendationReply,socialReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
+import {customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
 export async function handleChat(request:Request,audience:Audience){
  try{
   const owner=audience==="owner";
@@ -18,7 +19,11 @@ export async function handleChat(request:Request,audience:Audience){
   let input;try{input=parseChat(await readAssistantInput(request,CHAT_INPUT_BYTES))}catch{return assistantJson({error:"invalid_request"},400)}
   if(!input)return assistantJson({error:"invalid_request"},400);
   if(input.messages.some(m=>privateText(m.content)))return assistantJson({error:"privacy"},400);
-  if(owner?!await takePublicLimit("chat-owner",user!.id,12):(!await limitIp("chat-customer",8)||!await takePublicLimit("chat-customer-global","global",60)))return assistantJson({error:"rate_limit"},429);
+  const now=new Date(),limits={ip:limitIp,key:takePublicLimit},ownerId=owner?user!.id:null;
+  if(!await takeChatAllowance(ownerId,"total",limits,now)){
+   const retryAfter=retryAfterWindow(now,PUBLIC_WINDOW_MS);
+   const response=assistantJson({error:"rate_limit",retryAfter},429);response.headers.set("Retry-After",String(retryAfter));return response;
+  }
   const topics=chatTopics(audience,input),topic=chatTopic(audience,input),control=await getAiControl();
   if(!chatAllowed(control,audience,input))return assistantJson({error:"disabled"},403);
   let facts:ChatFact[]=[],actions:Action[]=[],verified:ChatFact[]=[],local:string;
@@ -26,17 +31,19 @@ export async function handleChat(request:Request,audience:Audience){
   // Optional model use is reserved for non-deterministic conversation in the
   // existing gated Preview only. Never use it for prices, availability or actions.
   let deterministic=true;
-  const simple=socialReply(input,owner);
+  const scope=chatScope(audience,input),simple=socialReply(input,owner);
+  let displayMode:"conversation"|"limited"|null=null;
   if(simple){
-   ({reply:local,actions,verified,deterministic}=simple);
+   ({reply:local,actions,verified,deterministic}=simple);displayMode="conversation";
+  }else if(scope!=="business"){
+   ({reply:local,actions,verified,deterministic}=conversationBoundaryReply(input,owner,scope==="outside"?"outside":"neutral"));displayMode="conversation";
+  }else if(!await takeChatAllowance(ownerId,"data",limits,now)){
+   ({reply:local,actions,verified,deterministic}=dataLimitReply(input,owner));displayMode="limited";
   }else if(owner){
    const report=await buildStudioManagerChatReport(control,topics as ManagerTopic[],input.locale);
    facts=[{label:"Report date (Cairo)",value:report.day},...report.alerts.slice(0,6).map(a=>({label:a.severity+" · "+a.title,value:a.reason+" "+a.action})),...report.sections.flatMap(s=>[{label:s.title,value:s.description},...s.metrics.map(m=>({label:s.title+" · "+m.label,value:m.value}))])];
    if(report.unavailable.length)facts.push({label:"Unavailable modules",value:report.unavailable.join(", ")});
    ({reply:local,actions,verified,deterministic}=managerConversation(input,report));
-  }else if(!chatNeedsCustomerData(input)){
-   // Neutral conversation never receives the price catalogue or a booking CTA.
-   ({reply:local,actions,verified,deterministic}=customerConversation(input,[],[]));
   }else{
    const rec=chatRecommendationInput(input);
    if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
@@ -77,7 +84,7 @@ export async function handleChat(request:Request,audience:Audience){
   }
   if(!await valid())return assistantJson({error:"settings_changed"},409);
   await recordAiUsage(audience,topic,mode);
-  return assistantJson({mode,reply:answer??local.slice(0,1600),actions,verified,model:mode==="ai"?"GPT-5 mini":null});
+  return assistantJson({mode:displayMode??mode,reply:answer??local.slice(0,1600),actions,verified,model:mode==="ai"?"GPT-5 mini":null});
  }catch{return assistantJson({error:"unavailable"},503)}
 }
 

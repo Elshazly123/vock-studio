@@ -3,7 +3,7 @@ import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
 import type {SalesRecommendation} from "./sales-assistant-policy";
 import type {ManagerReport,ManagerAlert,ManagerSection} from "./studio-manager-policy";
-import {socialIntent,asksForAnalysis,lastUserText,normalizeTurn} from "./bulbul-conversation";
+import {socialIntent,asksForAnalysis,lastUserText,normalizeTurn,explicitlyOutsideStudio,followsPriorScope,hasCustomerBusinessSignal} from "./bulbul-conversation";
 
 const tr=(l:Language,a:string,b:string)=>l==="ar"?a:b;
 const latest=(input:ChatInput)=>input.messages.at(-1)?.content.trim()??"";
@@ -52,6 +52,18 @@ export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
   default:return null;
  }
 }
+// Natural conversation and polite scope boundaries stay local, with no
+// catalogue/ledger fetch or model reservation.
+export function conversationBoundaryReply(input:ChatInput,owner:boolean,scope:"neutral"|"outside"):ConversationReply{
+ const l=input.locale,t=(a:string,b:string)=>tr(l,a,b),q=normalizeTurn(lastUserText(input));
+ if(scope==="outside")return reply(owner?t("فاهمك، بس تخصصي مساعدتك في إدارة الاستوديو والشغل، مش الاستشارات الشخصية أو المواضيع البعيدة عنه.","I understand, but my role is studio management and business operations, not unrelated personal advice."):t("فاهمك، بس أنا متخصص في التصوير والمحتوى والاستوديو، مش الاستشارات الشخصية أو المواضيع البعيدة عن شغلنا.","I understand, but my expertise is filming, content and the studio, not unrelated personal advice."));
+ if(/^(?:ممكن |ينفع |عايز |عاوز )?(?:اتكلم معاك|اكلمك|اسالك|اسألك)(?: شويه| شوية| سؤال)?$/.test(q))return reply(t("أكيد، قولّي.","Of course, go ahead."));
+ return reply(owner?t("أنا معاك. قولّي إيه اللي محتاج تراجعه في الشغل؟","I'm listening. What would you like to review about the business?"):t("أنا معاك. ممكن توضح قصدك؟","I'm listening. Could you clarify?"));
+}
+export function dataLimitReply(input:ChatInput,owner:boolean):ConversationReply{
+ const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
+ return owner?reply(t("مراجعة البيانات المباشرة متوقفة مؤقتًا عشان نحافظ على استقرار النظام. تقدر تراجع التقارير مباشرة من لوحة التحكم.","Live data checks are temporarily limited to protect system stability. You can review reports directly from the dashboard."),[{label:t("التقارير والإعدادات","Reports & settings"),href:"/admin/ai"}]):reply(t("مراجعة التفاصيل المباشرة متوقفة مؤقتًا، لكن تقدر تشوف الأسعار والأوقات المتاحة أو تطلب عرض سعر من الموقع من غير انتظار.","Live details are temporarily limited, but you can check prices, available times or request a quotation directly without waiting."),[{label:t("الأسعار والباقات","Pricing & packages"),href:l==="ar"?"/ar/pricing":"/pricing"},{label:t("الأوقات والحجز","Availability & booking"),href:l==="ar"?"/ar/sets":"/sets",kind:"book"}]);
+}
 const priceFact=(f:ChatFact)=>/^(?:[\d\u0660-\u0669\u06f0-\u06f9,.،٬٫\s\u200e\u200f\u061c]+)\s*(?:جنيه|EGP)$/i.test(f.value);
 const inclusionFact=(f:ChatFact)=>/يشمل حسب الكتالوج|Catalogue inclusions/.test(f.label);
 const factLine=(f:ChatFact)=>f.label+": "+f.value;
@@ -89,7 +101,17 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
 // treating every open question as qualification. No business outcome is promised.
 function consultationGuidance(input:ChatInput,topics:CustomerTopic[]){
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
- const current=normalizeTurn(lastUserText(input));
+ let current=normalizeTurn(lastUserText(input));
+ if(followsPriorScope(lastUserText(input))&&!hasCustomerBusinessSignal(current)){
+  for(const m of [...input.messages.slice(0,-1)].reverse()){
+   if(m.role!=="user")continue;
+   const social=socialIntent(m.content);
+   if(social==="reset"||social==="defer"||social==="repair"||explicitlyOutsideStudio(m.content))break;
+   if(social)continue;
+   if(hasCustomerBusinessSignal(m.content)){current=normalizeTurn(m.content)+" "+current;break}
+   if(!followsPriorScope(m.content))break;
+  }
+ }
  const sales=/مبيعات|بيع|طلبات شراء|تحويلات|sales|conversions|orders/.test(current);
  const awareness=/انتشار|وصول|متابع|وعي|شهرة|awareness|reach|followers/.test(current);
  const trust=/ثقه|ثقة|مصداقيه|مصداقية|trust|credibility/.test(current);
@@ -112,7 +134,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  const safeActions=(...a:(Action|undefined)[])=>a.filter((v):v is Action=>!!v);
  const chooseActions=(...a:(Action|undefined)[])=>safeActions(...a).slice(0,2);
  const social=socialReply(input);if(social)return social;
- if(!topics.length)return reply(t("أنا معاك، قولّي اللي في بالك.","I’m listening. What's on your mind?"),[],false);
+ if(!topics.length)return conversationBoundaryReply(input,false,"neutral");
  if(topics.includes("booking")){
   const policyIndex=topics.indexOf("policy");
   const policy=policyIndex>=0?answers[policyIndex]:undefined;
