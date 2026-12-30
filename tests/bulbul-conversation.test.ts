@@ -40,7 +40,7 @@ test("consulting is allowed to synthesize relevant facts instead of requiring a 
  const input=q("أنا بعمل محتوى لبراند، تنصحني أبدأ بإيه؟");
  assert.equal(asksForAnalysis(input.messages[0].content),true);
  const r=customerConversation(input,["catalog"],[catalog]);assert.equal(r.deterministic,false);assert.deepEqual(r.actions,[]);assert.match(r.reply,/فايدة المنتج/);assert.match(r.reply,/المبيعات ولا الانتشار|للمبيعات ولا الانتشار/);
- const p=chatPayload("customer",input,catalog.facts);assert.equal(p.reasoning_effort,"low");assert.equal(p.max_completion_tokens,512);assert.match(p.messages[0].content,/Conversation first, sales second/);assert.match(p.messages[0].content,/recommendation is optional/);
+ const p=chatPayload("customer",input,catalog.facts);assert.equal(p.reasoning_effort,"low");assert.equal(p.max_completion_tokens,1024);assert.match(p.messages[0].content,/Conversation first, sales second/);assert.match(p.messages[0].content,/recommendation is optional/);
  const compare=customerConversation(q("إيه الفرق بين ريلز وبودكاست؟"),["reels","podcast"],[catalog,catalog]);assert.equal(compare.deterministic,false);assert.match(compare.reply,/القصير/);
 });
 test("manager analysis gives multiple scoped indicators, warns about unsupported causality, retains priority",()=>{
@@ -87,4 +87,13 @@ test("realistic numbered advice passes grounding but invented studio prices do n
  const diagnostics:string[]=[];
  assert.equal(await requestChat("customer",input,[],"test",transport("1. سعر باقة الريلز ٩٩٩ جنيه."),reason=>diagnostics.push(reason)),null);
  assert.deepEqual(diagnostics,["grounding_or_length"]);
+});
+
+test("analysis completion has room for reasoning without raising the monthly request quota",()=>{
+ const analysis=chatPayload("customer",q("حلل خطة المحتوى"),[]);
+ const ordinary=chatPayload("customer",q("قول لي أهلا"),[]);
+ assert.equal(analysis.max_completion_tokens,1024);
+ assert.equal(ordinary.max_completion_tokens,512);
+ assert.equal(analysis.reasoning_effort,"low");
+ assert.equal(ordinary.reasoning_effort,"minimal");
 });
