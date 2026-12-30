@@ -99,3 +99,8 @@
 body:has(.analytics-prompt) .vock-chat:not(.vock-chat-owner),body:has(dialog[open]) .vock-chat{display:none}
 @media(prefers-reduced-motion:reduce){.vock-chat *, .vock-chat *::before,.vock-chat *::after{animation:none!important;transition:none!important}.vc-launch:hover .vc-launch-mascot{transform:none}}
 @media print{.vock-chat{display:none!important}}
+
+/* The exact approved Bulbul is kept in view, without adding another floating widget. */
+.vc-msg-identity{display:flex;align-items:center;gap:5px;line-height:1.3}
+.vock-chat-owner[dir=rtl] .vc-launch-mascot>.bulbul-wave-frame{transform:scaleX(-1)}
+@media(max-width:640px){.vc-launch-mascot{width:79px!important;height:79px!important}}

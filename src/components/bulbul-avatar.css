@@ -6,3 +6,24 @@
 .bulbul-brand-heading>div{min-width:0}
 .bulbul-nav-identity{display:inline-flex;align-items:center;gap:8px;max-width:100%;vertical-align:middle}
 @media(max-width:400px){.bulbul-brand-heading{gap:10px}.bulbul-brand-heading>.bulbul-avatar{width:62px!important;height:62px!important}}
+
+/* Real hand-animated-style greeting, baked from 12 transparent image frames.
+   A finite CSS sprite avoids continuous video/GIF decoding and preserves
+   the still character until the sprite is ready. */
+.bulbul-wave-frame{display:none;position:absolute;inset:0;pointer-events:none;background-repeat:no-repeat;background-size:1200% 100%;background-position:0 0}
+.bulbul-avatar[data-motion="thinking"]>img,.bulbul-avatar[data-motion="reply"]>img{transform-origin:50% 82%}
+@media(prefers-reduced-motion:no-preference){
+ .bulbul-avatar[data-motion="greet"][data-wave-ready="true"]>img{visibility:hidden}
+ .bulbul-avatar[data-motion="greet"][data-wave-ready="true"]>.bulbul-wave-frame{
+  display:block;background-image:url("/mascots/bulbul-wave.webp");animation:bulbul-wave 1.8s steps(11,end) 1 both;
+ }
+ .bulbul-avatar[data-motion="thinking"]>img{animation:bulbul-think .85s ease-in-out 3}
+ .bulbul-avatar[data-motion="reply"]>img{animation:bulbul-reply .7s cubic-bezier(.2,.8,.3,1) 1}
+}
+@keyframes bulbul-wave{from{background-position:0 0}to{background-position:100% 0}}
+@keyframes bulbul-think{0%,100%{transform:rotate(0) translateY(0)}45%{transform:rotate(-5deg) translateY(-3%)}}
+@keyframes bulbul-reply{0%,100%{transform:rotate(0) translateY(0)}35%{transform:rotate(3deg) translateY(3%)}65%{transform:rotate(-2deg) translateY(-3%)}}
+@media(prefers-reduced-motion:reduce){
+ .bulbul-avatar>img{visibility:visible!important;animation:none!important;transition:none!important}
+ .bulbul-wave-frame{display:none!important;animation:none!important;background-image:none!important}
+}
