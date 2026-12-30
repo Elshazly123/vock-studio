@@ -47,13 +47,25 @@ const inclusionFact=(f:ChatFact)=>/يشمل حسب الكتالوج|Catalogue in
 const factLine=(f:ChatFact)=>f.label+": "+f.value;
 // Show only the top suitable verified option on the conversational surface;
 // the detailed sales screen continues to expose all matching choices.
-export function recommendationReply(input:ChatInput,result:SalesRecommendation):ConversationReply{
+export function recommendationReply(input:ChatInput,result:SalesRecommendation,requestedQuantity?:number):ConversationReply{
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
  const quote:Action={...result.quote,kind:"quote"};
  const o=result.options[0];
  if(result.status!=="matched"||!o){
   const text=result.status==="over_budget"?t("المتاح حاليًا مش بيغطي طلبك بنفس الميزانية. خلّينا نراجع عرض مخصص مع الفريق، من غير وعد بخصم.","No current option meets your budget and requirements. Let's request a custom quote; no discount is promised."):result.status==="custom"?t("خلّينا نجهز طلب عرض سعر للفريق لتأكيد السعر والتفاصيل.","Let's prepare a custom quote request for the team to confirm its price and details."):t("مفيش باقة مطابقة لطلبك حاليًا. الأفضل نطلب عرض سعر مخصص من الفريق.","No current package matches. The best next step is a custom quotation from the team.");
   return reply(text,[quote]);
+ }
+ // The guided form explicitly means minimum hours, but a conversational
+ // request for two hours must not silently become an eight-hour upsell.
+ if(requestedQuantity!==undefined&&o.quantity!==requestedQuantity){
+  if(o.quantity===undefined)return reply(t("مش قادر أتأكد من مطابقة الباقة لطلبك. نراجع عرض سعر مع الفريق.","I can't verify that this package matches. Let's request a quotation from the team."),[quote]);
+  const format=(n:number)=>{
+   if(l==="en")return n+(result.intent==="reels_count"?(n===1?" reel":" reels"):(n===1?" hour":" hours"));
+   const number=new Intl.NumberFormat("ar-EG").format(n);
+   if(result.intent==="reels_count")return n===1?"ريل واحد":n===2?"ريلين":number+" ريلز";
+   return n===1?"ساعة واحدة":n===2?"ساعتين":number+(n>=3&&n<=10?" ساعات":" ساعة");
+  };
+  return reply(t("أقرب اختيار في الكتالوج ", "The nearest catalogue option is ")+format(o.quantity)+t(" بدل "+format(requestedQuantity)+". الأفضل نطلب عرض سعر للمدة أو العدد اللي محتاجه."," rather than "+format(requestedQuantity)+". Let's request a quote for exactly what you need."),[quote]);
  }
  const money=(n:number)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+t(" جنيه"," EGP");
  const packageInclusions=o.includes.filter(v=>v.length<=100).slice(0,2);

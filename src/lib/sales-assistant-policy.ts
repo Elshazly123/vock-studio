@@ -12,7 +12,7 @@ export type SalesIntent=typeof salesIntents[number];
 export type RecommendationInput={kind:"recommend";locale:Language;service:SalesService;intent:SalesIntent;quantity:number;budget:number|null};
 export type FaqInput={kind:"faq";locale:Language;topic:CustomerTopic};
 export type SalesRequest=RecommendationInput|FaqInput;
-export type SalesOption={id:string;title:string;description:string;price:number;deposit:number|null;balance:number|null;includes:string[];action:{kind:"book"|"contact";label:string;href:string;external:boolean}};
+export type SalesOption={id:string;title:string;description:string;quantity?:number;price:number;deposit:number|null;balance:number|null;includes:string[];action:{kind:"book"|"contact";label:string;href:string;external:boolean}};
 export type SalesRecommendation={kind:"recommend";mode:"local";service:SalesService;intent:SalesIntent;status:"matched"|"over_budget"|"no_match"|"custom";summary:string;options:SalesOption[];quote:{label:string;href:string;external:boolean};checkedAt:string};
 const tr=(l:Language,a:string,b:string)=>l==="ar"?a:b;
 export function serviceLabel(service:SalesService,l:Language){return ({
@@ -62,7 +62,7 @@ export function recommendSales(input:RecommendationInput,categories:PricingCateg
    const query=packageQuery(c.id,tier.hours);
    if(!query||!validPublicPrice(tier.price)||tier.hours<input.quantity||input.service==="editing")continue;
    const localized=localizeCategory(c,l),deposit=depositFor(tier.price,c.key,policy);
-   candidates.push({qty:tier.hours,option:{id:"session:"+tier.id,title:localized.label+" · "+sessionDuration(tier.hours,l),description:t("جلسة واحدة. اختار السيت وراجع التوافر والسعر قبل الحجز.","Single session. Choose a set and check availability and current price before booking."),price:tier.price,deposit,balance:Math.max(0,Math.round((tier.price-deposit)*100)/100),includes:localized.includes.slice(0,8),action:{kind:"book",label:t("اختار السيت والمواعيد","Choose set & times"),href:localizedPublicPath("/sets"+query,l),external:false}}});
+   candidates.push({qty:tier.hours,option:{id:"session:"+tier.id,quantity:tier.hours,title:localized.label+" · "+sessionDuration(tier.hours,l),description:t("جلسة واحدة. اختار السيت وراجع التوافر والسعر قبل الحجز.","Single session. Choose a set and check availability and current price before booking."),price:tier.price,deposit,balance:Math.max(0,Math.round((tier.price-deposit)*100)/100),includes:localized.includes.slice(0,8),action:{kind:"book",label:t("اختار السيت والمواعيد","Choose set & times"),href:localizedPublicPath("/sets"+query,l),external:false}}});
   }
  }else{
   for(const o of offers){
@@ -73,7 +73,7 @@ export function recommendSales(input:RecommendationInput,categories:PricingCateg
    const description=o.unit==="reels"?t("تصوير في جلسة واحدة","One shooting session")+(o.sessionHours?" · "+sessionDuration(o.sessionHours,l):""):o.validityDays?t("صلاحية الباقة: ","Package validity: ")+o.validityDays+t(" يوم"," days"):t("الصلاحية حسب الاتفاق مع الفريق","Validity by agreement with the studio team");
    const message=[t("مرحبًا VOCK، مهتم بالباقة التالية وأحتاج تأكيد التفاصيل.","Hi VOCK, I'm interested in the following package. Please confirm details."),label+" · "+amount,...(o.name?[o.name]:[]),textPrice(o.price,l)].join("\n");
    const contact=hasStudioWhatsApp(number);
-   candidates.push({qty:o.quantity,option:{id:o.id,title:label+" · "+amount,description,price:o.price,deposit:null,balance:null,includes:[],action:{kind:"contact",label:contact?t("راجع الباقة مع الفريق على واتساب","Review package with team on WhatsApp"):t("فتح تفاصيل الباقة","Open package details"),href:contact?toWhatsappLink(number,message):localizedPublicPath("/pricing?service="+encodeURIComponent(o.serviceKey),l),external:contact}}});
+   candidates.push({qty:o.quantity,option:{id:o.id,quantity:o.quantity,title:label+" · "+amount,description,price:o.price,deposit:null,balance:null,includes:[],action:{kind:"contact",label:contact?t("راجع الباقة مع الفريق على واتساب","Review package with team on WhatsApp"):t("فتح تفاصيل الباقة","Open package details"),href:contact?toWhatsappLink(number,message):localizedPublicPath("/pricing?service="+encodeURIComponent(o.serviceKey),l),external:contact}}});
   }
  }
  const eligible=candidates.filter(c=>input.budget===null||c.option.price<=input.budget);
@@ -84,3 +84,4 @@ export function recommendSales(input:RecommendationInput,categories:PricingCateg
  return {...base,status:overBudget?"over_budget":"no_match",summary:overBudget?t("مفيش اختيار حالي يحقق طلبك داخل الميزانية المحددة. مش هنغيّر السعر أو نرشح مدة أقل من المطلوب؛ ممكن تطلب عرض مخصص.","No current option meets your requirements within the specified budget. We won't change prices or suggest insufficient duration; request a custom quote."):t("مفيش باقة حالية مطابقة للطلب. الفريق يقدر يراجع طلب عرض سعر مخصص بدون وعد بسعر أو موعد.","No current package matches the request. The studio team can review a custom quote, without a promised price or date."),options:[]};
 }
 export function classifyFaq(question:string):CustomerTopic{return customerTopic(question)}
+

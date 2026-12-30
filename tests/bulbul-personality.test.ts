@@ -34,7 +34,7 @@ test("package inclusion questions do not treat category facts as guarantees",()=
  const r=customerConversation(q("باقة 10 ريلز تشمل التصوير؟"),["reels"],answers);
  assert.doesNotMatch(r.reply,/يشمل حسب الكتالوج/);assert.match(r.reply,/تتأكد من الفريق/);
 });
-const opt:SalesOption={id:"x",title:"باقة 5 ريلز",description:"تصوير في جلسة واحدة",price:3000,deposit:null,balance:null,includes:[],action:{kind:"contact",label:"راجع الباقة",href:"/ar/pricing?service=reels",external:false}};
+const opt:SalesOption={id:"x",quantity:5,title:"باقة 5 ريلز",description:"تصوير في جلسة واحدة",price:3000,deposit:null,balance:null,includes:[],action:{kind:"contact",label:"راجع الباقة",href:"/ar/pricing?service=reels",external:false}};
 const result:SalesRecommendation={kind:"recommend",mode:"local",service:"reels",intent:"reels_count",status:"matched",summary:"long old summary",options:[opt,{...opt,id:"y",title:"Other option",price:4000}],quote:{label:"عرض مخصص",href:"/ar/pricing#custom",external:false},checkedAt:"2026-12-30T00:00:00Z"};
 test("recommends one exact verified match; staff payment, no fake availability",()=>{
  const r=recommendationReply(q("عايز 5 ريلز"),result);
@@ -81,4 +81,12 @@ test("count comparison does not mix reel-count packages with session rates",()=>
  const r=customerConversation(q("5 ريلز ولا 10 ريلز؟"),["reels"],withCounts);
  assert.match(r.reply,/٣٬٠٠٠ جنيه/);assert.match(r.reply,/٥٬٠٠٠ جنيه/);assert.doesNotMatch(r.reply,/١٬٨٦٠|٣٬٤٠٠/);
  assert.equal(r.actions[1].kind,"quote");
+});
+
+test("larger duration is not sold as best fit when a customer asks for an exact shorter session",()=>{
+ const larger={...opt,quantity:8,title:"لوكيشن 8 ساعات",price:3200,action:{kind:"book" as const,label:"Book",href:"/ar/sets",external:false}};
+ const r=recommendationReply(q("عايز ساعتين لوكيشن"),{...result,service:"location",intent:"session",options:[larger]},2);
+ assert.match(r.reply,/٨ ساعات بدل ساعتين/);
+ assert.doesNotMatch(r.reply,/الأنسب|3200/);assert.deepEqual(r.verified,[]);
+ assert.equal(r.actions.length,1);assert.equal(r.actions[0].kind,"quote");
 });
