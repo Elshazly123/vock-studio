@@ -60,8 +60,9 @@ export async function handleChat(request:Request,audience:Audience){
   };
   if(!await valid())return assistantJson({error:"settings_changed"},409);
   let answer:string|null=null,mode:"local"|"ai"|"unavailable"="local";
-  // Existing reservation and payload ceilings are unchanged. 10,000 bytes max request + 512 output
-  // tokens at the selected model's listed rates leaves headroom under the $2 Gateway cap.
+  // Monthly reservations and the request size ceiling are unchanged. Analysis may
+  // use 1024 completion tokens instead of 512 to leave room for final text. At the
+  // documented GPT-5 mini rates this remains below the existing $2 Gateway cap.
   // No private API key, retries, secondary model, BYOK or paid calls in production.
   const limit=Math.min(control.modelMonthlyLimit,MONTHLY_MODEL_CALLS);
   if(!deterministic&&chatEnabled(process.env)&&Number.isSafeInteger(limit)&&limit>0){
