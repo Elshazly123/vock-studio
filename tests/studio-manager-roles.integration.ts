@@ -87,14 +87,15 @@ async function main(){
  assert.equal(await db.bulbulTask.count(),taskCount);
  for(const answer of [targetAnswer,planAnswer])for(const privateValue of [fakeName,fakePhone,fakeEmail,"201000001111","qa-past"])assert.ok(!JSON.stringify(answer).includes(privateValue));
  // Exercise conversational selling against the synthetic live public catalogue.
+ await db.depositPolicy.upsert({where:{id:"main"},update:{},create:{id:"main",standardPercent:20,lowLocationPercent:50,locationThreshold:1000,minimumAmount:0}});
  await db.pricingCategory.create({data:{id:"qa-sales-location",key:"location",label:"لوكيشن",labelEn:"Studio rental",includes:"[]",tiers:{create:{id:"qa-sales-tier",hours:2,price:750,original:750}}}});
  await db.aiControl.update({where:{id:"main"},data:{customerEnabled:true,customerTopics:["catalog","location","booking"],version:{increment:1}}});
  const saleInput={locale:"en",messages:[{role:"user",content:"عايز ساعتين لوكيشن معايا الف جنيه"}]};
  const saleReply=await request("/api/assistant/chat",undefined,saleInput);
- assert.equal(saleReply.status,200);const sale=await saleReply.json();
+ const sale=await saleReply.json();assert.equal(saleReply.status,200,"Synthetic sales response: "+String(sale.error??"unexpected"));
  assert.match(sale.reply,/duration matches/);assert.match(sale.verified[0].value,/750 EGP/);assert.equal(sale.model,null);assert.equal(sale.actions[0].kind,"book");
  const close=await request("/api/assistant/chat",undefined,{...saleInput,messages:[...saleInput.messages,{role:"assistant",content:sale.reply},{role:"user",content:"تمام احجز"}]});
- assert.equal(close.status,200);const closeAnswer=await close.json();assert.equal(closeAnswer.actions[0].kind,"book");assert.match(closeAnswer.verified[0].value,/750 EGP/);assert.equal(closeAnswer.model,null);
+ const closeAnswer=await close.json();assert.equal(close.status,200,"Synthetic closing response: "+String(closeAnswer.error??"unexpected"));assert.equal(closeAnswer.actions[0].kind,"book");assert.match(closeAnswer.verified[0].value,/750 EGP/);assert.equal(closeAnswer.model,null);
  await db.aiControl.update({where:{id:"main"},data:{customerEnabled:false,customerTopics:[],version:{increment:1}}});
  console.log("PASS business intelligence: scoped owner goals and prioritized plan; natural-language customer quotation and closing against disposable live DB, no actions executed.");
 
