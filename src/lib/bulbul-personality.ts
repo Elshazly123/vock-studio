@@ -3,7 +3,7 @@ import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
 import type {SalesRecommendation} from "./sales-assistant-policy";
 import type {ManagerReport,ManagerAlert,ManagerSection} from "./studio-manager-policy";
-import {socialIntent,asksForAnalysis,lastUserText,normalizeTurn,explicitlyOutsideStudio,followsPriorScope,hasCustomerBusinessSignal} from "./bulbul-conversation";
+import {socialIntent,currentSocialIntent,isIdentityIntent,asksForAnalysis,lastUserText,normalizeTurn,explicitlyOutsideStudio,followsPriorScope,hasCustomerBusinessSignal} from "./bulbul-conversation";
 
 const tr=(l:Language,a:string,b:string)=>l==="ar"?a:b;
 const latest=(input:ChatInput)=>input.messages.at(-1)?.content.trim()??"";
@@ -36,14 +36,19 @@ function qualify(topic:CustomerTopic,l:Language){
  }
 }
 export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
- const kind=socialIntent(lastUserText(input)),l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
+ const kind=currentSocialIntent(input),l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
  switch(kind){
   case "morning":return reply(t("صباح الفل عليك!","Good morning!"));
   case "evening":return reply(t("مساء الفل يا فندم!","Good evening!"));
   case "peace":return reply(t("وعليكم السلام ورحمة الله.","Peace be upon you too."));
   case "greeting":return reply(t("أهلًا بيك!","Hello!"));
   case "wellbeing":return reply(t("تمام، جاهز أساعدك. إنت عامل إيه؟","I'm here and ready to help. How are you?"));
-  case "identity":return reply(owner?t("أنا بلبل، مديرك المساعد في VOCK. براجع البيانات وبقترح القرارات، والتنفيذ بإذن الإدارة.","I'm Bulbul, VOCK's AI operations advisor. I review data and recommend decisions; management authorizes execution."):t("أنا بلبل، المساعد الذكي في VOCK. أقدر أساعدك في التخطيط للتصوير وفهم الخدمات والحجز.","I'm Bulbul, VOCK's AI assistant. I can help with shoot planning, services and booking."));
+  case "identity":
+  case "identity_repair":{
+   const introduction=owner?t("أنا بلبل، مديرك المساعد الذكي في VOCK. براجع البيانات المتاحة وبقترح أولويات وقرارات، والتنفيذ بموافقة الإدارة.","I'm Bulbul, VOCK's AI operations advisor. I review available data and recommend priorities and decisions; management authorizes execution."):t("أنا بلبل، مستشارك الذكي للتصوير والمحتوى في VOCK. بفهم هدفك وبساعدك تختار الأنسب وتعرف تفاصيل الخدمات والأسعار والحجز.","I'm Bulbul, VOCK's AI filming and content advisor. I help you choose what fits your goals and understand services, pricing and booking.");
+   return reply(kind==="identity_repair"?t("حقك عليّ، سؤالك واضح. ","Sorry, your question is clear. ")+introduction:introduction);
+  }
+  case "identity_detail":return reply(owner?t("أنا بلبل، مديرك المساعد الذكي في VOCK. أقدر أراجع مؤشرات الحجوزات والتحصيل والمبيعات والمونتاج حسب البيانات والصلاحيات المتاحة، وأحدد الأولويات وأقترح قرارات. مش بأنفّذ قرارات من غير موافقة الإدارة.","I'm Bulbul, VOCK's AI operations advisor. I can review authorized booking, collections, sales and editing metrics, identify priorities and recommend decisions. Management approval is required for execution."):t("أنا بلبل، مستشارك الذكي في VOCK. لو عندك فكرة محتوى، أساعدك تختار بين الريلز والبودكاست والتصوير واللوكيشن حسب هدفك وميزانيتك. أوضح الأسعار والخدمات من البيانات المتاحة، وأرشدك للحجز لو حبيت.","I'm Bulbul, VOCK's AI advisor. I help you choose reels, podcasts, photography or studio rental based on your goals and budget. I explain services and prices from available data, and guide you through booking if you wish."));
   case "thanks":return reply(t("تحت أمرك.","Anytime."));
   case "acknowledge":return reply(t("تمام يا فندم.","Sounds good."));
   case "defer":return reply(t("خد وقتك براحتك، أنا موجود لو احتجتني.","Take your time. I'm here if you need me."));
@@ -58,7 +63,11 @@ export function conversationBoundaryReply(input:ChatInput,owner:boolean,scope:"n
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b),q=normalizeTurn(lastUserText(input));
  if(scope==="outside")return reply(owner?t("فاهمك، بس تخصصي مساعدتك في إدارة الاستوديو والشغل، مش الاستشارات الشخصية أو المواضيع البعيدة عنه.","I understand, but my role is studio management and business operations, not unrelated personal advice."):t("فاهمك، بس أنا متخصص في التصوير والمحتوى والاستوديو، مش الاستشارات الشخصية أو المواضيع البعيدة عن شغلنا.","I understand, but my expertise is filming, content and the studio, not unrelated personal advice."));
  if(/^(?:ممكن |ينفع |عايز |عاوز )?(?:اتكلم معاك|اكلمك|اسالك|اسألك)(?: شويه| شوية| سؤال)?$/.test(q))return reply(t("أكيد، قولّي.","Of course, go ahead."));
- return reply(owner?t("أنا معاك. قولّي إيه اللي محتاج تراجعه في الشغل؟","I'm listening. What would you like to review about the business?"):t("أنا معاك. ممكن توضح قصدك؟","I'm listening. Could you clarify?"));
+ const clarification=owner?t("أنا معاك. قولّي إيه اللي محتاج تراجعه في الشغل؟","I'm listening. What would you like to review about the business?"):t("أنا معاك. ممكن توضح قصدك؟","I'm listening. Could you clarify?");
+ // Previous assistant text is used only to prevent a UX loop, not as evidence.
+ if(input.messages.at(-2)?.role==="assistant"&&input.messages.at(-2)?.content===clarification)
+  return reply(owner?t("ممكن أكون فهمتك غلط. أقدر أساعدك في مراجعة الحجوزات والتحصيل والمبيعات وأولويات الشغل.","I may have misunderstood. I can help review bookings, collections, sales and business priorities."):t("ممكن أكون فهمتك غلط. أنا بلبل، مستشارك في VOCK، وأقدر أساعدك في التصوير والمحتوى وتفاصيل الخدمات.","I may have misunderstood. I'm Bulbul, VOCK's advisor for filming, content and studio services."));
+ return reply(clarification);
 }
 export function dataLimitReply(input:ChatInput,owner:boolean):ConversationReply{
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
@@ -106,7 +115,7 @@ function consultationGuidance(input:ChatInput,topics:CustomerTopic[]){
   for(const m of [...input.messages.slice(0,-1)].reverse()){
    if(m.role!=="user")continue;
    const social=socialIntent(m.content);
-   if(social==="reset"||social==="defer"||social==="repair"||explicitlyOutsideStudio(m.content))break;
+   if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair"||explicitlyOutsideStudio(m.content))break;
    if(social)continue;
    if(hasCustomerBusinessSignal(m.content)){current=normalizeTurn(m.content)+" "+current;break}
    if(!followsPriorScope(m.content))break;
