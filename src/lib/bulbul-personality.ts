@@ -3,24 +3,25 @@ import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
 import type {SalesRecommendation} from "./sales-assistant-policy";
 import type {ManagerReport,ManagerAlert,ManagerSection} from "./studio-manager-policy";
+import {requiresProof,isClosingRequest,isAvailabilityQuestion,budgetFromTurn,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
 import {socialIntent,currentSocialIntent,isIdentityIntent,asksForAnalysis,lastUserText,normalizeTurn,explicitlyOutsideStudio,followsPriorScope,hasCustomerBusinessSignal} from "./bulbul-conversation";
 
 const tr=(l:Language,a:string,b:string)=>l==="ar"?a:b;
 const latest=(input:ChatInput)=>input.messages.at(-1)?.content.trim()??"";
 const normalized=(s:string)=>s.normalize("NFKC").replace(/[أإآ]/g,"ا").replace(/[\u064b-\u065f]/g,"").toLowerCase();
-const question=(input:ChatInput)=>normalized(latest(input));
+const question=(input:ChatInput)=>normalizeTurn(latest(input));
 export const BULBUL_MAX_MODEL_REPLY=700;
 
 // Per-audience persona; advice never grants authority to operate the studio.
-export const leadershipVoice="Act like a decisive, commercially sharp studio manager, not a generic chatbot: lead with the direct answer or highest-priority decision, give the verified evidence, then one actionable next step. Be calm, frank, supportive and accountable. Prioritize urgent issues and revenue opportunities by the actual evidence, not guessed impact. Never call revenue profit or imply a task is done. For a specific question answer that question before unrelated priorities.";
-export const salesVoice="Conversation first, sales second: be a skilled, consultative sales closer ONLY when the user is seeking a studio purchase. Listen and answer what they actually asked. Do not force a sales script, qualification or next step into ordinary conversation. When they do want to buy, recommend a verified exact fit, explain value briefly and offer a relevant next step if useful. Handle objections respectfully; never pressure, fake scarcity, invent a deal or upsell an unnecessary package. If the user asks a direct question, answer it first; if they just want advice, help them think without trying to close a deal.";
+export const leadershipVoice="Act like a decisive, commercially sharp studio manager, not a generic chatbot: lead with the direct answer or highest-priority decision, give the verified evidence, then one actionable next step. Be calm, frank, supportive and accountable. Prioritize urgent issues and revenue opportunities by the actual evidence, not guessed impact. Never call revenue profit or imply a task is done. For a specific question answer that question before unrelated priorities. Give the decision, evidence, accountable role, next action and measurable check when useful; distinguish complete-period changes from forecasts and missing data from zero. Avoid unsupported causal claims and financial or staff-performance guesses.";
+export const salesVoice="Conversation first, sales second: be a skilled, consultative sales closer ONLY when the user is seeking a studio purchase. Listen and answer what they actually asked. Do not force a sales script, qualification or next step into ordinary conversation. When they do want to buy, recommend a verified exact fit, explain value briefly and offer a relevant next step if useful. Handle objections respectfully; never pressure, fake scarcity, invent a deal or upsell an unnecessary package. If the user asks a direct question, answer it first; if they just want advice, help them think without trying to close a deal. Retain stated service, quantity, objective, budget and decision stage; never repeat known facts as a qualification question. Compare equivalent units, explain value using the actual catalogue, and ask only for the one missing decision variable. Handle an objection by identifying its real barrier rather than promising a discount.";
 export const conciseVoice="Use as few words as needed, even a single natural sentence for casual chat. Default to 1–3 short sentences for business answers; allow more only for a useful analysis, comparison or essential qualification. No repeated greetings, generic praise, filler, disclaimers unrelated to the question, long lists, or repeated summaries. Use a confident masculine Egyptian Arabic voice when Arabic is selected, and plain professional English otherwise. Do not pretend to be human. Never state any number or studio-specific promise absent from current verified facts. Admit an unknown plainly. No invented urgency.";
 
 export type ConversationReply={reply:string;actions:Action[];verified:ChatFact[];deterministic:boolean};
 const reply=(text:string,actions:Action[]=[],deterministic=true,verified:ChatFact[]=[]):ConversationReply=>({reply:text,actions,verified,deterministic});
 const priceQuery=/سعر|اسعار|بكام|بكم|تكلف|فلوس|كام جنيه|price|cost|how much|rates?/i;
 const inclusionsQuery=/شامل|يشمل|تشمل|بتشمل|بيشمل|ايه مع|معاه|معدات|كاميرا|سكريبت|اضاءة|مايك|تسليم|ملفات|هل فيه|includes?|included|equipment|camera|script|lighting|microphone|deliverables?/i;
-const objection=/غالي|غالية|غالى|ارخص|خصم|فصال|discount|too expensive|cheaper|lower price|offer me a deal/i;
+const objection=/غالي|غالية|غاليه|غالى|السعر عالي|سعره عالي|سعرها عالي|فوق الميزانيه|فوق الميزانية|ارخص|خصم|فصال|discount|too expensive|cheaper|lower price|offer me a deal|over budget/i;
 const detailRequest=/كل الاسعار|كل الباقات|تفاصيل|قارن|الفرق|ولا|compare|all (?:prices|packages)|details/i;
 export const isInclusionQuestion=(input:ChatInput)=>inclusionsQuery.test(question(input));
 export const isComparisonQuestion=(input:ChatInput)=>/قارن|الفرق|ولا|compare|versus| vs\.? /.test(question(input));
@@ -78,7 +79,7 @@ const inclusionFact=(f:ChatFact)=>/يشمل حسب الكتالوج|Catalogue in
 const factLine=(f:ChatFact)=>f.label+": "+f.value;
 // Show only the top suitable verified option on the conversational surface;
 // the detailed sales screen continues to expose all matching choices.
-export function recommendationReply(input:ChatInput,result:SalesRecommendation,requestedQuantity?:number):ConversationReply{
+export function recommendationReply(input:ChatInput,result:SalesRecommendation,requestedQuantity?:number,requestedBudget?:number|null):ConversationReply{
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
  const quote:Action={...result.quote,kind:"quote"};
  const o=result.options[0];
@@ -101,7 +102,11 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
  const money=(n:number)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+t(" جنيه"," EGP");
  const packageInclusions=o.includes.filter(v=>v.length<=100).slice(0,2);
  const value=money(o.price)+(o.deposit!==null&&o.balance!==null?" · "+t("عربون متوقع","Estimated deposit")+": "+money(o.deposit)+" · "+t("متبقي","Balance")+": "+money(o.balance):"")+" · "+o.description+(packageInclusions.length?" · "+t("يشمل حسب الكتالوج: ","Catalogue inclusions: ")+packageInclusions.join("، "):"");
- const text=objection.test(question(input))?t("فاهمك. ده الاختيار المطابق من الأسعار الحالية؛ لو الميزانية محتاجة تغيير، نراجع عرض مخصص مع الفريق.","Understood. This is the current matching option; if the budget needs to change, request a custom quote from the team."):o.action.kind==="book"?t("ده أنسب اختيار لطلبك من الكتالوج الحالي. اختار السيت وراجع الميعاد والسعر قبل الحجز.","This is the best current catalogue match for your request. Choose a set and confirm the current time and price in booking."):t("دي الباقة الأنسب لطلبك من الكتالوج الحالي. خلّينا نراجع التفاصيل والحجز والدفع مع الفريق.","This is the best current catalogue match. Confirm details, booking and payment with the team.");
+ const askedPrice=priceQuery.test(question(input));
+ const directPrice=askedPrice?o.title+" بـ"+money(o.price)+". ":"";
+ const why=o.action.kind==="book"?t("المدة مطابقة لطلبك، ومش محتاج تدفع لوقت زيادة.","The duration matches your request without paying for extra time."):t("العدد أو الساعات مطابقين لطلبك من الكتالوج الحالي.","The quantity or hours match your request in the current catalogue.");
+ const next=o.action.kind==="book"?t("اختار السيت وراجع الميعاد والسعر قبل الحجز.","Choose the set and check date and price before booking."):t("الحجز والدفع مع الفريق بعد مراجعة التفاصيل.","Booking and payment are through the team after reviewing details.");
+ const text=objection.test(question(input))?requestedBudget!=null?t("ده اختيار مطابق وداخل الميزانية اللي قلتها. لو لسه السعر مش مناسب، نراجع نطاق الشغل مع الفريق من غير وعد بخصم.","This matches your requirements and stated budget. If it is still too expensive, review the scope with the team without promising a discount."):t("فاهمك، خلّينا نوصل لاختيار يناسبك من غير ما نقلل المطلوب. إيه الحد الأقصى لميزانيتك؟","Understood. Let's find a fit without reducing your requirements. What's your maximum budget?"):directPrice+why+" "+next;
  // A price objection gets a direct custom quote action rather than a repeat upsell.
  const actions=objection.test(question(input))?[quote,o.action]:[o.action,quote];
  return reply(text,actions,true,[{label:o.title,value}]);
@@ -126,15 +131,17 @@ function consultationGuidance(input:ChatInput,topics:CustomerTopic[]){
  const trust=/ثقه|ثقة|مصداقيه|مصداقية|trust|credibility/.test(current);
  const clothing=/ملابس|هدوم|ازياء|فاشون|fashion|clothing|apparel/.test(current);
  const product=clothing||/منتج|منتجات|براند|product|brand|متجر|store/.test(current);
- const ideas=clothing?t("ابدأ بريلز بتوضح الخامة واللبس على شخص حقيقي وتنسيقات مختلفة، وخلّي طريقة الطلب واضحة.","Start with reels showing fabric, fit on real people and styling options; make ordering clear."):product?t("ابدأ بمحتوى يوضح فايدة المنتج واستخدامه الحقيقي، ويجاوب عن اعتراض العميل قبل ما يشتري.","Start with content showing the product's benefit, real use and common buying objections."):t("ابدأ بمحتوى بيعرض قيمة الخدمة ومشكلة العميل اللي بتحلها، مع دعوة واضحة للخطوة الجاية.","Start with content showing the service's value and customer problem, plus a clear next step.");
+ const food=/مطعم|كافيه|كافي|اكل|وجبات|منيو|restaurant|cafe|food|menu/.test(current);
+ const realEstate=/عقار|عقاري|شقق|كمبوند|real estate|property/.test(current);
+ const ideas=food?t("ابدأ بريلز بتبين تجربة الأكل من التحضير للتقديم، وركّز كل فيديو على طبق أو سبب واضح للطلب؛ خلّي CTA للحجز أو الأوردر.","Start with reels showing preparation and presentation; focus each video on a dish or a clear reason to order, with a reservation or ordering CTA."):realEstate?t("اعرض جولة فعلية للمكان والمميزات والأسئلة اللي بيسألها العميل، وخلي الدعوة للمعاينة واضحة.","Show real tours, key features and buyer questions, with a clear invitation to arrange a viewing."):clothing?t("ابدأ بريلز بتوضح الخامة واللبس على شخص حقيقي وتنسيقات مختلفة، وخلّي طريقة الطلب واضحة.","Start with reels showing fabric, fit on real people and styling options; make ordering clear."):product?t("ابدأ بمحتوى يوضح فايدة المنتج واستخدامه الحقيقي، ويجاوب عن اعتراض العميل قبل ما يشتري.","Start with content showing the product's benefit, real use and common buying objections."):t("ابدأ بمحتوى بيعرض قيمة الخدمة ومشكلة العميل اللي بتحلها، مع دعوة واضحة للخطوة الجاية.","Start with content showing the service's value and customer problem, plus a clear next step.");
  if(sales)return t("بما إن هدفك زيادة المبيعات، ","Since your goal is sales, ")+ideas+" "+t("قِس الطلبات والاستفسارات المؤهلة الناتجة عن كل فكرة، مش المشاهدات بس.","Measure qualified inquiries and orders from each idea, not views alone.");
  if(awareness)return t("لهدف الانتشار، ريلز قصيرة بأفكار مختلفة وهُوك واضح بداية مناسبة. قِس الوصول لجمهور جديد والحفظ والمشاركة، وكرّر الأفكار اللي بتنجح.","For awareness, short reels with varied concepts and a strong hook are a good start. Track new reach, saves and shares, then repeat what works.");
  if(trust)return t("لو هدفك بناء الثقة، ركّز على شرح التفاصيل وتجارب حقيقية وكواليس الشغل. استخدم ريلز للتعريف، ومحتوى أطول لما الموضوع يحتاج شرح.","For trust, focus on real examples, details and behind-the-scenes work. Use short reels for discovery and longer content when explanation is needed.");
  if(topics.includes("podcast"))return t("ابدأ بتحديد الجمهور والموضوع وشكل الحلقة، وبعدها اختار مدة التصوير المناسبة. إيه نوع البودكاست اللي بتفكر فيه؟","Define the audience, topic and episode format before choosing shoot length. What kind of podcast are you planning?");
- if(product||topics.includes("reels"))return ideas+" "+t("هل الأولوية للمبيعات ولا الانتشار؟","Is the priority sales or awareness?");
+ if(product||food||realEstate||topics.includes("reels"))return ideas+" "+t("هل الأولوية للمبيعات ولا الانتشار؟","Is the priority sales or awareness?");
  return t("خلّينا نحدد الهدف والجمهور ونوع المحتوى الأول، وبعدها نقارن خيارات التصوير حسب احتياجك. إيه النتيجة اللي عايز توصل لها؟","Start with the goal, audience and content format, then compare shooting options. What outcome do you want?");
 }
-export function customerConversation(input:ChatInput,topics:CustomerTopic[],answers:Answer[]):ConversationReply{
+export function customerConversation(input:ChatInput,topics:CustomerTopic[],answers:Answer[],knownRequirements?:SalesRequirements):ConversationReply{
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b),q=question(input);
  const all=answers.flatMap(a=>a.actions);
  const priceAction=all.find(a=>a.href.includes("/pricing")),bookAction=all.find(a=>a.kind==="book");
@@ -144,6 +151,20 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  const chooseActions=(...a:(Action|undefined)[])=>safeActions(...a).slice(0,2);
  const social=socialReply(input);if(social)return social;
  if(!topics.length)return conversationBoundaryReply(input,false,"neutral");
+ if(requiresProof(q)&&!priceQuery.test(q)&&!inclusionsQuery.test(q)&&!topics.includes("booking")){
+  const item=answers.flatMap(a=>a.facts.filter(inclusionFact)).slice(0,1);
+  return reply(t("الأفضل تحكم على جودة الشغل قبل القرار. شوف نماذج حقيقية من أعمال VOCK، وقارن الأسلوب اللي يناسب مشروعك. ", "Judge the work before deciding. Review actual VOCK portfolio examples and compare the style that fits your project. ")+(item.length?t("والخدمات المكتوبة في الكتالوج تقدر تراجعها قبل الحجز.","You can review listed catalogue inclusions before booking."):""),[{label:t("شوف أعمالنا","View portfolio"),href:(l==="ar"?"/ar":"")+"/portfolio"}]);
+ }
+ const selectedService=topics.filter(topic=>services.includes(topic));
+ if(selectedService.length===1&&!inclusionsQuery.test(q)&&!isComparisonQuestion(input)&&!isAvailabilityQuestion(q)){
+  const service=selectedService[0] as import("./sales-assistant-policy").SalesService;
+  const requirements=knownRequirements??salesRequirements([latest(input)],service);
+  if(requirements.multiSession&&requirements.intent==="reels_count")return reply(t("كده المطلوب تصوير على أكتر من جلسة، وباقات الريلز بالعدد بتكون في جلسة واحدة. الأفضل عرض مخصص لنفس العدد وتوزيع الجلسات، من غير ما أغير طلبك.","That requires multiple shoots; reel-count packages are single-session. A custom quotation can match the requested count and session split."),chooseActions(quote));
+  if(requirements.ambiguous&&!topics.includes("policy")&&!topics.includes("contact"))return reply(t("خلّيني أثبت طلبك الأول: هل المطلوب باقة بعدد الريلز، ولا جلسة بالساعات؟ لو محتاج العدد والمدة مع بعض نراجع عرض مخصص.","Let's pin down your request: reel-count package or hourly session? If both count and duration are required, let's review a custom quotation."),chooseActions(quote));
+  if(requirements.quantity&&requirements.budgetSpecified&&requirements.budget===null&&!topics.includes("policy")&&!topics.includes("contact"))return reply(t("العدد واضح عندي. إيه أقصى ميزانية حابب تلتزم بيها؟","I have the quantity. What's the maximum budget you want to stick to?"),[]);
+  if(isClosingRequest(q)&&!topics.includes("policy")&&!topics.includes("contact")&&!requirements.quantity&&service==="reels")return reply(t("تمام، عشان نوصلك للحجز الصح: هتصور كام ريل في الجلسة؟ باقات العدد مع الفريق، والحجز بالساعات من الموقع.","Great. To guide the right booking: how many reels per session? Reel-count packages go through the team; hours-based sessions use the site."),[]);
+ }
+
  if(topics.includes("booking")){
   const policyIndex=topics.indexOf("policy");
   const policy=policyIndex>=0?answers[policyIndex]:undefined;
@@ -160,7 +181,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
   const a=answers[topics.indexOf("contact")];
   return reply(a.facts.map(factLine).join("\n")+"\n"+t("تقدر تراجع التفاصيل مع الفريق مباشرة.","You can confirm details directly with the team."),chooseActions(contact,bookAction));
  }
- if(objection.test(q)&&topics.some(topic=>services.includes(topic))&&input.messages.some(m=>m.role==="user"&&/ميزان|معايا|معاي|budget/.test(normalized(m.content))))return reply(qualify(topics.find(topic=>services.includes(topic))!,l),chooseActions(quote));
+ if(objection.test(q)&&topics.some(topic=>services.includes(topic))&&input.messages.some(m=>m.role==="user"&&budgetFromTurn(m.content).amount!==null))return reply(t("خلّيني أحافظ على ميزانيتك من غير وعود بخصم. ","Let's respect your budget without promising a discount. ")+qualify(topics.find(topic=>services.includes(topic))!,l),chooseActions(quote));
  if(objection.test(q))return reply(t("فاهم إن السعر مهم. قولّي الحد الأقصى لميزانيتك عشان نختار حاجة مناسبة من الكتالوج، أو نطلب عرض مخصص.","I understand price matters. What's your maximum budget? We can find an appropriate catalogue option or request a custom quote."),chooseActions(quote));
  if(inclusionsQuery.test(q)){
   const specific=/الباق[ةه]|باق[ةه]|package|bundle|\d|[٠-٩]/.test(q)||topics.filter(topic=>services.includes(topic)).length>1;
@@ -171,7 +192,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  const conceptualComparison=isComparisonQuestion(input)&&!priceQuery.test(q)&&!numbers(q).length;
  if(conceptualComparison){
   const relevant=topics.filter(topic=>services.includes(topic));
-  const general=relevant.includes("reels")&&relevant.includes("podcast")?t("الريلز أنسب للمحتوى القصير وتجربة أفكار متنوعة؛ البودكاست مناسب لنقاش أطول وبناء الثقة. الاختيار حسب جمهورك والهدف من المحتوى.","Reels suit short-form content and testing ideas; podcasts suit longer discussions and building trust. Choose based on your audience and content goal."):t("الاختيار يعتمد على نوع المحتوى والمدة واحتياجك الفعلي، مش السعر وحده. التفاصيل المتاحة في الكتالوج تقدر تقارنها قبل ما تقرر.","Choose based on the format, duration and actual need, not price alone. Compare the available catalogue details before deciding.");
+  const general=relevant.includes("reels")&&relevant.includes("podcast")?(/مبيعات|انتشار|وصل|بيع|sales|reach|awareness/.test(q)?t("لو هدفك جذب عملاء جدد واختبار أفكار البيع بسرعة، ابدأ بالريلز: عروض استخدام حقيقية ورسالة وCTA واضحين. البودكاست أنسب لو محتاج شرح عميق وبناء ثقة؛ قِس الاستفسارات المؤهلة قبل التوسع.","For new leads and fast testing, start with reels showcasing real use and a clear CTA. Podcasts suit deeper explanation and trust; measure qualified inquiries before expanding."):t("الريلز أنسب للمحتوى القصير وتجربة أفكار متنوعة؛ البودكاست مناسب لنقاش أطول وبناء الثقة. الاختيار حسب جمهورك والهدف من المحتوى.","Reels suit short-form content and testing ideas; podcasts suit longer discussions and building trust. Choose based on your audience and content goal.")):t("الاختيار يعتمد على نوع المحتوى والمدة واحتياجك الفعلي، مش السعر وحده. التفاصيل المتاحة في الكتالوج تقدر تقارنها قبل ما تقرر.","Choose based on the format, duration and actual need, not price alone. Compare the available catalogue details before deciding.");
   const support=[...new Set(answers.flatMap(a=>a.facts.filter(inclusionFact).slice(0,1)).map(factLine))].slice(0,2);
   return reply(general+(support.length?"\n"+support.join("\n"):""),chooseActions(priceAction),false);
  }
@@ -182,6 +203,16 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
    ?comparisonCounts.flatMap(n=>answers.flatMap(a=>a.facts).filter(f=>priceFact(f)&&digitize(f.label).match(/(?:^|\W)(\d+)\s*(?:ريلز|reels?)(?:\s|$|·)/i)?.[1]===n&&/الحجز والدفع مع الفريق|booking\/payment via studio team/.test(f.label)).slice(0,1))
    :answers.flatMap(a=>a.facts.filter(priceFact).slice(0,topics.length>1?1:2)).slice(0,3);
   if(!prices.length)return reply(t("مفيش سعر مؤكد للاختيار ده في الكتالوج الحالي. خلّينا نراجع عرض سعر مع الفريق.","There is no verified price for that selection. Let's ask the team for a quotation."),chooseActions(quote,priceAction));
+  if(comparisonCounts.length>=2&&prices.length===comparisonCounts.length){
+   const matches=prices.map((f,i)=>({count:Number(comparisonCounts[i]),price:Number(numbers(f.value)[0])}));
+   if(matches.every(m=>Number.isSafeInteger(m.count)&&m.count>0&&Number.isFinite(m.price)&&m.price>=0)){
+    const byUnit=[...matches].sort((a,b)=>a.price/a.count-b.price/b.count);
+    const fmt=(v:number)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(v);
+    const unit=matches.map(m=>fmt(m.count)+t(" ريل: "," reels: ")+fmt(m.price/m.count)+t(" جنيه/ريل"," EGP/reel")).join("، ");
+    const best=byUnit[0],tie=byUnit.every(m=>Math.abs(m.price/m.count-best.price/best.count)<.000001);
+    return reply(prices.map(factLine).join("\n")+"\n"+unit+"\n"+(tie?t("تكلفة الريل متساوية؛ اختار العدد اللي محتاجه بس.","Per-reel cost is equal; choose only the count you need."):t("الأوفر لكل ريل: "+fmt(best.count)+"، لكن لو محتاج عدد أقل اختار العدد المناسب بدل ما تدفع زيادة لمحتوى مش محتاجه.","Lowest cost per reel: "+fmt(best.count)+", but choose the smaller count if it meets your needs rather than paying for unnecessary content.")),chooseActions(priceAction,quote));
+   }
+  }
   return reply(prices.map(factLine).join("\n")+"\n"+(topics.length===1&&services.includes(topics[0])&&!detailRequest.test(q)?qualify(topics[0],l):t("شوف باقي الاختيارات من الأسعار.","See the remaining options on the pricing page."))+(comparisonCounts.length>prices.length?t(" باقي الأعداد المطلوبة محتاجة عرض سعر."," The remaining requested quantities need a custom quote."):""),comparisonCounts.length?chooseActions(priceAction,quote):chooseActions(priceAction,bookAction));
  }
  // A consultation is not automatically a request to purchase. Let the
@@ -194,7 +225,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
   const available=(answers[0]?.facts.length??0)>0;
   if(!available)return reply(t("التفاصيل مش متاحة حاليًا في الكتالوج. نقدر نراجع عرض سعر مع الفريق.","Details aren't available in the current catalogue. We can request a quotation."),chooseActions(quote));
   // A clear service request is a sales lead, not a request to dump all prices.
-  if(/عايز|عاوز|محتاج|اريد|تصوير|اصور|want|need|shoot|record|rent/.test(q)||/^(?:ريلز|بودكاست|لوكيشن|فوتوغرافي|مونتاج|reels|podcast|location|editing|photography)[ ؟?!.]*$/.test(q))return reply(t("تمام، خلّينا نختار الأنسب ليك. ","Let's find the right fit. ")+qualify(topics[0],l),[]);
+  if(/عايز|عاوز|محتاج|اريد|تصوير|اصور|want|need|shoot|record|rent/.test(q)||/^(?:ريلز|بودكاست|لوكيشن|فوتوغرافي|مونتاج|reels|podcast|location|editing|photography)[ ؟?!.]*$/.test(q))return reply(qualify(topics[0],l),[]);
   // Complex follow-ups may use the bounded optional model; the local fallback remains useful.
   return reply(t("ممكن توضح قصدك أكتر؟","Could you clarify what you mean?"),[],false);
  }

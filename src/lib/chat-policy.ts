@@ -1,6 +1,8 @@
 import {AI_MODEL,customerTopics,managerTopics,type CustomerTopic,type ManagerTopic,type Language} from "./ai-assistant-policy";
 import type {Audience,Control,Topic} from "./ai-foundation-policy";
 import {allowedTopic} from "./ai-foundation-policy";
+import {isClosingRequest,isAvailabilityQuestion,requiresProof} from "./bulbul-sales-context";
+import {managementIntent,isCrossFunctionalGrowth,isSalesAnalysis} from "./bulbul-management";
 import {leadershipVoice,salesVoice,conciseVoice,groundedShortReply} from "./bulbul-personality";
 import {socialIntent,currentSocialIntent,isIdentityIntent,followsPriorScope,asksForAnalysis,lastUserText,hasCustomerBusinessSignal,explicitlyOutsideStudio,normalizeTurn} from "./bulbul-conversation";
 export const CHAT_INPUT_BYTES=12000,CHAT_PAYLOAD_BYTES=10000,CHAT_USER_CHARS=600,CHAT_REPLY_CHARS=1600,CHAT_OUTPUT_TOKENS=512,CHAT_ANALYSIS_TOKENS=1024;
@@ -38,7 +40,7 @@ const customerPatterns:[CustomerTopic,RegExp][]=[
  ["booking",/موعد|مواعيد|امتى|إمتى|النهارده|بكره|بكرة|تاريخ|availability|slots?|calendar|book(?:ing)?|حجز|احجز/i]
 ];
 const ownerPatterns:[ManagerTopic,RegExp][]=[
- ["health",/عطل|اعطال|أعطال|مشكلة|واتساب|واتس اب|whatsapp|incident|health|error|bug/i],
+ ["health",/عطل|اعطال|أعطال|مشكلة (?:الموقع|النظام|تقنية|في الموقع)|واتساب|واتس اب|whatsapp|incident|health|error|bug/i],
  ["marketing",/تسويق|تحويل|زيارة|زيارات|marketing|conversion|seo|traffic/i],
  ["quotations",/كوتيشن|عرض سعر|عروض الأسعار|عروض الاسعار|quotations?|quotes?/i],
  ["editing",/مونتاج|crm|متابع|تسليم|إعادة الحجز|اعادة الحجز|عملاء|rebook|repeat.booking|client.follow|editing|delivery|follow.up/i],
@@ -50,10 +52,12 @@ export function explicitChatTopics(audience:Audience,q:string):Topic[]{
  if(socialIntent(q)||explicitlyOutsideStudio(q))return [];
  const s=q.normalize("NFKC").toLowerCase();
  const matches=(audience==="owner"?ownerPatterns:customerPatterns).filter(([,r])=>r.test(s)).map(([topic])=>topic);
+ if(audience==="owner"&&(isCrossFunctionalGrowth(q)||isSalesAnalysis(q)))return ["overview"];
  if(audience==="owner")return matches.length?matches:/ملخص|أولويات|اولويات|أهم حاجة|اهم حاجة|overview|priorities|review today|daily briefing/.test(s)?["overview"]:[];
  const broad=/كل (?:الخدمات|الباقات)|إيه خدمات|ايه خدمات|خدمات الاستوديو|all (?:services|packages)|what services/.test(s);
  if(broad)return ["catalog",...matches.filter(t=>!serviceTopics.includes(t as CustomerTopic))];
  if(matches.length)return matches;
+ if(requiresProof(q))return ["catalog"];
  if(/متاح|available/.test(s)&&!/باق|سعر|اسعار|أسعار|packages?|prices?/.test(s))return ["booking"];
  return [];
 }
@@ -63,7 +67,7 @@ function directChatScope(audience:Audience,text:string):ChatScope{
  if(explicitlyOutsideStudio(text))return "outside";
  if(explicitChatTopics(audience,text).length)return "business";
  if(audience==="customer"&&hasCustomerBusinessSignal(text))return "business";
- if(audience==="owner"&&/اداء|مؤشرات|موظف|فريق|ادار[ةه]|استوديو|ستوديو|vock|هدف|استراتيجي|قرار|تشغيل|تكلف|ميزاني|مشكلة عمل|performance|strategy|team|staff|operations|studio|decision|budget|business/i.test(normalizeTurn(text)))return "business";
+ if(audience==="owner"&&(["plan","priority","goals","growth"].includes(managementIntent(text))||/اداء|مؤشرات|سيلز|sales|موظف|فريق|ادار[ةه]|استوديو|ستوديو|vock|هدف|استراتيجي|قرار|تشغيل|تكلف|ميزاني|مشكلة عمل|performance|strategy|team|staff|operations|studio|decision|budget|business/i.test(normalizeTurn(text))))return "business";
  return "neutral";
 }
 export function chatScope(audience:Audience,input:ChatInput):ChatScope{
@@ -86,6 +90,19 @@ export function chatTopics(audience:Audience,input:ChatInput):Topic[]{
  const latest=lastUserText(input);
  if(chatScope(audience,input)!=="business")return fallback;
  const direct=explicitChatTopics(audience,latest);
+ // A closing request can retain a single user-established service. A live
+ // availability query remains a booking question, never a confirmed slot.
+ if(audience==="customer"&&direct.length===1&&direct[0]==="booking"&&isClosingRequest(latest)&&!isAvailabilityQuestion(latest)){
+  for(const m of [...input.messages.slice(0,-1)].reverse()){
+   if(m.role!=="user")continue;
+   const social=socialIntent(m.content);
+   if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair"||explicitlyOutsideStudio(m.content))break;
+   if(social)continue;
+   const previous=explicitChatTopics("customer",m.content).filter(t=>serviceTopics.includes(t as CustomerTopic));
+   if(previous.length===1)return [...previous,"booking"];
+   if(previous.length>1||!followsPriorScope(m.content))break;
+  }
+ }
  if(direct.length)return direct;
  if(!followsPriorScope(latest))return fallback;
  for(const m of [...input.messages.slice(0,-1)].reverse()){
