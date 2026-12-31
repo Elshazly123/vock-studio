@@ -97,7 +97,7 @@ export function managementReply(input:ChatInput,s:ManagementSnapshot):Conversati
  if(mode==="goals"){
   if(s.goals===null)return result(t("الأهداف المسجلة مش متاحة دلوقتي. مش هخمن التارجت؛ راجع لوحة بلبل.","Saved goals are unavailable. I won't guess the target; review Bulbul."),[goalAction]);
   if(!goalLines.length)return result(t("مفيش أهداف محددة ببيانات متاحة للفترة الحالية. حدد التارجت من لوحة بلبل الأول عشان أحسب الفجوة وأتابعها.","No configured targets with available data for the current period. Set targets in Bulbul before calculating gaps."),[goalAction]);
-  const gapModules=new Set(scopedGoals.filter(g=>g.state==="pending").map(g=>goalModule(g.key)));
+  const gapModules=new Set<ManagerModule|undefined>(scopedGoals.filter(g=>g.state==="pending").map(g=>goalModule(g.key)));
   const next=decisions.filter(d=>gapModules.has(d.module)).slice(0,2);
   return result(t("موقف التارجت الحالي:\n","Current target progress:\n")+goalLines.join("\n")+(next.length?"\n"+t("لتحسين النتيجة: ","To improve results: ")+next.map(d=>d.title).join(" ← "):"")+t("\nالأرقام المسجلة مش توقع للنتيجة النهائية.","\nRecorded figures are not a forecast."),[goalAction,...next.map(actionFor)]);
  }
