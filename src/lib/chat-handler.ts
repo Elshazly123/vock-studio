@@ -5,11 +5,13 @@ import {assistantJson,readAssistantInput} from "./ai-assistant-http";
 import {getAiControl,recordAiUsage} from "./ai-foundation-store";
 import {type Audience} from "./ai-foundation-policy";
 import {customerAnswer,customerRecommendation,type Action} from "./ai-assistant-data";
-import {buildStudioManagerChatReport} from "./studio-manager-data";
+import {buildStudioManagerChatSnapshot} from "./studio-manager-data";
 import {limitIp,takePublicLimit,PUBLIC_WINDOW_MS} from "./public-limits";
 import {reserveModelCall} from "./ai-assistant-gateway";
-import {parseChat,privateText,chatTopic,chatTopics,chatScope,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
-import {chatRecommendationInput} from "./bulbul-intent";
+import {parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
+import {managementIntent,managementReply,wantsGoalData} from "./bulbul-management";
+import {lastUserText} from "./bulbul-conversation";
+import {chatRecommendationInput,chatSalesRequirements} from "./bulbul-intent";
 import {customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
 export async function handleChat(request:Request,audience:Audience){
  try{
@@ -40,22 +42,25 @@ export async function handleChat(request:Request,audience:Audience){
   }else if(!await takeChatAllowance(ownerId,"data",limits,now)){
    ({reply:local,actions,verified,deterministic}=dataLimitReply(input,owner));displayMode="limited";
   }else if(owner){
-   const report=await buildStudioManagerChatReport(control,topics as ManagerTopic[],input.locale);
+   const snapshot=await buildStudioManagerChatSnapshot(control,topics as ManagerTopic[],input.locale,wantsGoalData(managementIntent(lastUserText(input))));
+   const {report}=snapshot;
    facts=[{label:"Report date (Cairo)",value:report.day},...report.alerts.slice(0,6).map(a=>({label:a.severity+" · "+a.title,value:a.reason+" "+a.action})),...report.sections.flatMap(s=>[{label:s.title,value:s.description},...s.metrics.map(m=>({label:s.title+" · "+m.label,value:m.value}))])];
    if(report.unavailable.length)facts.push({label:"Unavailable modules",value:report.unavailable.join(", ")});
-   ({reply:local,actions,verified,deterministic}=managerConversation(input,report));
+   ({reply:local,actions,verified,deterministic}=managementReply(input,snapshot)??managerConversation(input,report));
   }else{
    const rec=chatRecommendationInput(input);
    if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
     const result=await customerRecommendation(rec,control);
-    ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity));
+    ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity,rec.budget));
    }else{
     const answers=await Promise.all(topics.map(topic=>customerAnswer(topic as CustomerTopic,input.locale,control)));
     // Alternate across selected topics so a long catalogue cannot crowd out another.
     facts=answers.map((a,i)=>({label:"Studio information · "+topics[i],value:a.summary}));
     const max=Math.max(0,...answers.map(a=>a.facts.length));
     for(let i=0;i<max;i++)for(const a of answers)if(a.facts[i])facts.push(a.facts[i]);
-    ({reply:local,actions,verified,deterministic}=customerConversation(input,topics as CustomerTopic[],answers));
+    const services=topics.filter(topic=>serviceTopics.includes(topic as CustomerTopic));
+    const requirements=services.length===1?chatSalesRequirements(input,services[0] as import("./sales-assistant-policy").SalesService):undefined;
+    ({reply:local,actions,verified,deterministic}=customerConversation(input,topics as CustomerTopic[],answers,requirements));
    }
   }
   actions=[...new Map(actions.map(a=>[a.href,a])).values()].slice(0,6);

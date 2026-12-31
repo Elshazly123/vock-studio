@@ -73,7 +73,8 @@ test("Bulbul recommends only an explicit quantity and budget from user messages"
  assert.deepEqual(chatRecommendationInput(q("عايز ١٠ ريلز معايا ٦٬٠٠٠ جنيه")),{kind:"recommend",locale:"ar",service:"reels",intent:"reels_count",quantity:10,budget:6000});
  assert.deepEqual(chatRecommendationInput(q("عايز ساعتين إيجار لوكيشن معايا 750 جنيه")),{kind:"recommend",locale:"ar",service:"location",intent:"session",quantity:2,budget:750});
  assert.equal(chatRecommendationInput(q("عايز ريلز")),null);
- assert.equal(chatRecommendationInput(q("عايز 10 ريلز وميزانيتي مش محددة")),null);
+ assert.equal(chatRecommendationInput(q("عايز 10 ريلز وميزانيتي مش محددة"))?.budget,null);
+ assert.equal(chatRecommendationInput(q("عايز 10 ريلز وميزانيتي مبلغ معين")),null);
  assert.equal(chatRecommendationInput(q("عايز 10 ريلز وبودكاست")),null);
  assert.equal(chatRecommendationInput(q("عايز 10 ريلز ومواعيد الحجز")),null);
  const follow=parseChat({locale:"ar",messages:[...raw.messages,{role:"assistant",content:"ميزانيتك 5000؟"},{role:"user",content:"عايز 5 ريلز"}]})!;

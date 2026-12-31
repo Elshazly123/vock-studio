@@ -3,7 +3,8 @@ import {whatsappConfig} from "./whatsapp-config";
 import {formatInTimeZone,fromZonedTime} from "date-fns-tz";
 import type {Language,ManagerTopic} from "./ai-assistant-policy";
 import type {Control} from "./ai-foundation-policy";
-import {makeManagerReport,reportScopes,loadScopedManagerData,type ManagerData,type ManagerModule} from "./studio-manager-policy";
+import {buildGoalViews,goalDefinitions} from "./bulbul-core-policy";
+import {makeManagerReport,reportScopes,loadScopedManagerData,type ManagerState,type ManagerData,type ManagerModule} from "./studio-manager-policy";
 const zone="Africa/Cairo",dayMs=86400000;
 export function managerPeriods(now:Date){
  const day=formatInTimeZone(now,zone,"yyyy-MM-dd");
@@ -140,4 +141,21 @@ export async function loadBulbulSnapshot(control:Control,l:Language,now=new Date
  // Failed/invalid modules must not drive goals or clear existing tasks.
  const data=Object.fromEntries(Object.entries(read).filter(([m])=>report.sections.some(s=>s.module===m))) as typeof read;
  return {scopes,report,data};
+}
+
+// Chat-only read of the same aggregate snapshot; no scans, task writes or data expansion.
+export async function buildStudioManagerChatSnapshot(control:Control,topics:ManagerTopic[],l:Language,includeGoals:boolean,now=new Date()){
+ const scopes=[...new Set(topics.flatMap(topic=>reportScopes(control,topic)))],p=managerPeriods(now);
+ const read=await loadScopedManagerData(scopes,p,queries),report=makeManagerReport(topics[0],l,scopes,read,now,p.day);
+ const valid=report.sections.map(s=>s.module);
+ const data=Object.fromEntries(Object.entries(read).filter(([m])=>valid.includes(m as ManagerModule))) as ManagerState;
+ const keys=goalDefinitions.filter(g=>valid.includes(g.module)).map(g=>g.key);
+ let goals:null|ReturnType<typeof buildGoalViews>=null;
+ if(includeGoals&&keys.length){
+  try{
+   const settings=await prisma.bulbulGoal.findMany({where:{period:p.day.slice(0,7),key:{in:keys}},select:{key:true,target:true,version:true}});
+   goals=buildGoalViews(valid,data,settings,l);
+  }catch{/* Distinguish unavailable targets from unconfigured targets. */}
+ }
+ return {report,data,goals};
 }
