@@ -1,5 +1,5 @@
 import type {ChatInput} from "./chat-policy";
-export type SocialIntent="morning"|"evening"|"peace"|"greeting"|"wellbeing"|"identity"|"thanks"|"acknowledge"|"defer"|"repair"|"reset";
+export type SocialIntent="morning"|"evening"|"peace"|"greeting"|"wellbeing"|"identity"|"identity_detail"|"identity_repair"|"thanks"|"acknowledge"|"defer"|"repair"|"reset";
 
 // Egyptian colloquial spellings are not different intents. Normalize only for
 // matching; the original text is still sent to the optional model verbatim.
@@ -24,12 +24,35 @@ export function socialIntent(s:string):SocialIntent|null{
  if(/^(?:السلام عليكم(?: ورحمه الله(?: وبركاته)?)?|سلام عليكم|وعليكم السلام)$/.test(q))return "peace";
  if(/^(?:اهلا(?: بيك| وسهلا)?|هاي|هلا|مرحبا|هالو|hello|hi|hey|اهلين|ازيك يا صاحبي)$/.test(q))return "greeting";
  if(/^(?:(?:وانت|و انت|انت|انتا|انته|حضرتك) )?(?:عامل (?:ايه|اي|اية|ايه حالك)|ازيك|ازيّك|اخبارك(?: (?:ايه|اي|اية))?|ايه اخبارك|طمني عليك|كيف حالك|كيفك|how are you(?: doing)?|how's it going|what's up)(?: (?:الاول|في الاول|النهارده|اليوم|يا صاحبي|يا عم|يا باشا|يا حبيبي|يا نجم|يا كبير))?$/.test(q))return "wellbeing";
- if(/^(?:انت مين|انتا مين|انت ايه|مين انت|اسمك ايه|ايه اسمك|عرفني بنفسك|عرفني عليك|احكيلي عن نفسك|عايز اتعرف عليك|ممكن اتعرف عليك|انت بني ادم|انت انسان|انت روبوت|انت ai|انت ذكاء اصطناعي|who are you|what are you|what is your name|are you human)$/.test(q))return "identity";
+ const who=q.replace(/^(?:ممكن|معلش|من فضلك|لو سمحت|يا ريت|ياريت|ما|مش ممكن) /,"").replace(/ (?:يا باشا|يا عم|يا صاحبي|يا نجم|لو سمحت|من فضلك|بقي|بقا|الاول|في الاول)$/,"");
+ if(/^(?:(?:انت|انتا|انته) )?(?:مش عارف|مش فاهم|مابتعرفش|ما بتعرفش) (?:انت |انتا )?(?:مين|ايه|اى|اسمك|دورك ايه)$|^(?:you don['’]?t know who you are|don['’]?t you know who you are)$/.test(who))return "identity_repair";
+ const intro=/^(?:(?:عرفني|تعرفني|عرفني انت|عرفني شويه|عرفني شوية) (?:(?:عن |علي |على |ب )?نفسك|بنفسك|عليك|عنك)|(?:احكيلي|احكي لي|كلمني|قوللي|قول لي|قولي) (?:عن نفسك|عنك|مين انت|انت مين)|(?:عايز|عاوز|حابب) (?:اتعرف عليك|اعرفك|اعرف عنك|اعرف انت مين|اعرف عن نفسك)|اتعرف عليك|عرف نفسك|قدم نفسك|tell me about yourself|introduce yourself)(?: (?:اكتر|اكثر|شوية|شويه|بالتفصيل|more|a bit more))?$/;
+ const basic=/^(?:(?:انت|انتا|انته|حضرتك) (?:مين|ايه|اي|اية|انسان|بني ادم|روبوت|ai|ذكاء اصطناعي|شخص حقيقي|بوت)|(?:مين|من) (?:انت|انتا|انته)|انا بكلم مين|اسمك (?:ايه|اي|اية)|(?:ايه|اي|اية) اسمك|who are you|what are you|what is your name|what['’]s your name|are you human)$/;
+ const capability=/^(?:(?:(?:انت|انتا|انته) )?(?:بتعمل (?:ايه|اي|اية)|بتفيدني (?:بايه|باي)|تقدر (?:تعمل (?:ايه|اي)|تساعدني (?:ازاي|في ايه|في اي))|ممكن تساعدني ازاي|دورك (?:ايه|اي)|وظيفتك (?:ايه|اي)|ايه دورك|ايه اللي بتعمله|ايه اللي تقدر تساعدني فيه|اقدر استفيد منك ازاي)|what (?:do you do|can you do|can you help me with)|how can you help me)$/;
+ if(capability.test(who)||/^(?:tell me more about yourself)$/.test(who))return "identity_detail";
+ if(intro.test(who))return / (?:اكتر|اكثر|شوية|شويه|بالتفصيل|more|a bit more)$/.test(who)?"identity_detail":"identity";
+ if(basic.test(who))return "identity";
  if(/^(?:شكرا(?: ليك| جدا)?|الف شكر|تسلم(?: يا باشا| ايدك)?|متشكر|مشكور|thanks(?: a lot)?|thank you)$/.test(q))return "thanks";
  if(/^(?:(?:لا )?تمام(?: يا باشا| كده| كدة| عليك)?|ماشي|اوكي|اوك|حلو(?: جدا)?|جميل|كويس|الحمد لله(?: تمام)?|انا تمام(?: الحمد لله)?|انا كويس(?: الحمد لله)?|الحمدلله|ok(?:ay)?|great|good|i'm good|fine thanks)$/.test(q))return "acknowledge";
  if(/^(?:مش (?:محتاج حاجة|عايز حاجة|عاوز حاجة|عايز احجز|عاوز احجز|هحجز)(?: دلوقتي| حاليا| النهارده)?|لسه بفكر|هفكر(?: وارجعلك)?|مش دلوقتي|بعد اذنك مش دلوقتي|مش مستعجل|not now|not ready(?: yet)?|i'll think about it|just browsing)$/.test(q))return "defer";
  if(/^(?:(?:انا )?(?:مقولتش|ما قولتش|ماقلتش) (?:اني )?(?:عايز|عاوز|هحجز)(?: احجز)?|(?:انا )?بس بسال|انا بسال بس|رد على سؤالي|جاوبني الاول|مش ده قصدي|مش ده اللي بسال عنه|you didn't answer my question|just asking)$/.test(q))return "repair";
  if(/^(?:غير الموضوع|خلينا في موضوع تاني|نغير الموضوع|نبدأ من جديد|نبدا من جديد|انسي اللي فات|start over|new topic|forget that)$/.test(q))return "reset";
+ return null;
+}
+
+export const isIdentityIntent=(kind:SocialIntent|null)=>kind==="identity"||kind==="identity_detail"||kind==="identity_repair";
+const identityFollowup=(text:string)=>/^(?:يعني )?(?:عرفني|احكيلي|احكي لي|قوللي|قول لي|قولي|كلمني|وضحلي|وضح لي) (?:اكتر|اكثر|شوية|شويه|بالتفصيل)$|^(?:كمل|كمل كلامك|ازاي يعني|يعني ازاي|tell me more|go on|elaborate)$/.test(stripped(text));
+// Use only recent, user-authored turns to resolve a dependent introduction.
+// A new business question, reset or unrelated topic terminates identity context.
+export function currentSocialIntent(input:ChatInput):SocialIntent|null{
+ const latest=lastUserText(input),direct=socialIntent(latest);
+ if(direct)return direct;
+ if(!identityFollowup(latest))return null;
+ for(const m of [...input.messages.slice(0,-1)].reverse()){
+  if(m.role!=="user")continue;
+  if(isIdentityIntent(socialIntent(m.content)))return "identity_detail";
+  if(!identityFollowup(m.content))break;
+ }
  return null;
 }
 

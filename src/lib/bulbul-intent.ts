@@ -1,6 +1,6 @@
 import {chatTopics,chatScope,explicitChatTopics,serviceTopics,type ChatInput} from "./chat-policy";
 import type {CustomerTopic} from "./ai-assistant-policy";
-import {asksForRecommendation,socialIntent,lastUserText,explicitlyOutsideStudio} from "./bulbul-conversation";
+import {asksForRecommendation,socialIntent,isIdentityIntent,lastUserText,explicitlyOutsideStudio} from "./bulbul-conversation";
 import type {RecommendationInput,SalesService,SalesIntent} from "./sales-assistant-policy";
 const digits=(s:string)=>s.normalize("NFKC").replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<0x6f0?0x660:0x6f0))).replace(/[,،٬](?=\d{3}(?:\D|$))/g,"");
 export function chatRecommendationInput(input:ChatInput):RecommendationInput|null{
@@ -13,7 +13,7 @@ export function chatRecommendationInput(input:ChatInput):RecommendationInput|nul
  for(const m of [...input.messages].reverse()){
   if(m.role!=="user")continue;
   const social=socialIntent(m.content);
-  if(social==="reset"||social==="defer"||social==="repair")break;
+  if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair")break;
   if(social)continue;
   if(explicitlyOutsideStudio(m.content))break;
   const explicit=explicitChatTopics("customer",m.content);

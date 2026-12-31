@@ -2,7 +2,7 @@ import {AI_MODEL,customerTopics,managerTopics,type CustomerTopic,type ManagerTop
 import type {Audience,Control,Topic} from "./ai-foundation-policy";
 import {allowedTopic} from "./ai-foundation-policy";
 import {leadershipVoice,salesVoice,conciseVoice,groundedShortReply} from "./bulbul-personality";
-import {socialIntent,followsPriorScope,asksForAnalysis,lastUserText,hasCustomerBusinessSignal,explicitlyOutsideStudio,normalizeTurn} from "./bulbul-conversation";
+import {socialIntent,currentSocialIntent,isIdentityIntent,followsPriorScope,asksForAnalysis,lastUserText,hasCustomerBusinessSignal,explicitlyOutsideStudio,normalizeTurn} from "./bulbul-conversation";
 export const CHAT_INPUT_BYTES=12000,CHAT_PAYLOAD_BYTES=10000,CHAT_USER_CHARS=600,CHAT_REPLY_CHARS=1600,CHAT_OUTPUT_TOKENS=512,CHAT_ANALYSIS_TOKENS=1024;
 export type ChatMessage={role:"user"|"assistant";content:string};
 export type ChatInput={locale:Language;messages:ChatMessage[]};
@@ -67,12 +67,13 @@ function directChatScope(audience:Audience,text:string):ChatScope{
  return "neutral";
 }
 export function chatScope(audience:Audience,input:ChatInput):ChatScope{
+ if(currentSocialIntent(input))return "social";
  const latest=lastUserText(input),direct=directChatScope(audience,latest);
  if(direct!=="neutral"||!followsPriorScope(latest))return direct;
  for(const m of [...input.messages.slice(0,-1)].reverse()){
   if(m.role!=="user")continue;
   const social=socialIntent(m.content);
-  if(social==="reset"||social==="defer"||social==="repair")break;
+  if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair")break;
   if(social)continue;
   const previous=directChatScope(audience,m.content);
   if(previous==="business"||previous==="outside")return previous;
@@ -90,7 +91,7 @@ export function chatTopics(audience:Audience,input:ChatInput):Topic[]{
  for(const m of [...input.messages.slice(0,-1)].reverse()){
   if(m.role!=="user")continue;
   const social=socialIntent(m.content);
-  if(social==="reset"||social==="defer"||social==="repair")break;
+  if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair")break;
   if(social)continue;
   if(explicitlyOutsideStudio(m.content))break;
   const topics=explicitChatTopics(audience,m.content);
