@@ -41,6 +41,14 @@ test("greeting loads on motion-enabled surfaces only; static fallback and state-
  assert.match(css,/background-size:1200% 100%/);assert.match(css,/bulbul-wave 1\.8s steps\(11,end\) 1 both/);
  assert.match(css,/visibility:visible!important/);assert.doesNotMatch(css,/\binfinite\b/);
  assert.match(chat,/className="vc-launch-mascot" motion="greet"/);
- assert.match(chat,/motion=\{busy\?"thinking":"still"\}/);
- assert.match(chat,/motion=\{i===turns.length-1&&!busy\?"reply":"still"\}/);
+ assert.match(chat,/motion=\{busy\?"thinking":turns.length\?"reply":"still"\}/);
+ assert.equal([...chat.matchAll(/<BulbulAvatar\b/g)].length,2,"mascot remains in launcher and header, not repeated per message");
+});
+
+test("compact widget keeps an accessible expand control, full details and mobile safe sizing",()=>{
+ const chat=read("src/components/ChatWidget.tsx"),css=read("src/components/chat-widget.css");
+ assert.match(chat,/aria-expanded=\{expanded\}/);assert.match(chat,/className="vc-more"/);
+ assert.match(chat,/className="vc-privacy"/);assert.match(chat,/compactVerifiedFact/);
+ assert.match(css,/55dvh/);assert.match(css,/data-expanded=true/);
+ assert.match(css,/visualViewport|--vc-keyboard/);assert.match(chat,/window.visualViewport/);
 });
