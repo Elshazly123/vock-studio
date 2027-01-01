@@ -208,3 +208,14 @@ test("for a duration is not an or choice",()=>{
  assert.equal(chatRecommendationInput(input)?.quantity,2);
  assert.equal(chatRecommendationInput(q("location for 2 or 4 hours")),null);
 });
+
+test("restaurant sales objective survives the follow-up even when the gateway fails",()=>{
+ const first="عندي مطعم وعايز أزود الطلبات بالريلز، أبدأ بإيه؟";
+ const next="طب اديني مثال عملي لأول فيديو";
+ const a=customerConversation(q(first),["reels"],[catalog]);
+ assert.doesNotMatch(a.reply,/هل الأولوية/);
+ const input=q(first,a.reply,next);
+ assert.match(customerConversation(input,chatTopics("customer",input) as import("../src/lib/ai-assistant-policy").CustomerTopic[],[catalog]).reply,/الطبق/);
+ assert.equal(chatPayload("customer",input,[]).max_completion_tokens,1024);
+ assert.doesNotMatch(customerConversation(q(first,a.reply,"نغير الموضوع","تمام",next),["reels"],[catalog]).reply,/الطبق/);
+});

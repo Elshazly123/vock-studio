@@ -1,3 +1,4 @@
+import {creativeExample} from "./bulbul-conversation";
 import type {ChatFact,ChatInput} from "./chat-policy";
 import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
@@ -123,7 +124,7 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
 function consultationGuidance(input:ChatInput,topics:CustomerTopic[]){
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
  let current=normalizeTurn(lastUserText(input));
- if(followsPriorScope(lastUserText(input))&&!hasCustomerBusinessSignal(current)){
+ if(creativeExample(current)||followsPriorScope(lastUserText(input))&&!hasCustomerBusinessSignal(current)){
   for(const m of [...input.messages.slice(0,-1)].reverse()){
    if(m.role!=="user")continue;
    const social=socialIntent(m.content);
@@ -133,13 +134,19 @@ function consultationGuidance(input:ChatInput,topics:CustomerTopic[]){
    if(!followsPriorScope(m.content))break;
   }
  }
- const sales=/مبيعات|بيع|طلبات شراء|تحويلات|sales|conversions|orders/.test(current);
+ const sales=/مبيعات|بيع|الطلبات|طلبات شراء|تحويلات|sales|conversions|orders/.test(current);
  const awareness=/انتشار|وصول|متابع|وعي|شهرة|awareness|reach|followers/.test(current);
  const trust=/ثقه|ثقة|مصداقيه|مصداقية|trust|credibility/.test(current);
  const clothing=/ملابس|هدوم|ازياء|فاشون|fashion|clothing|apparel/.test(current);
  const product=clothing||/منتج|منتجات|براند|product|brand|متجر|store/.test(current);
  const food=/مطعم|كافيه|كافي|اكل|وجبات|منيو|restaurant|cafe|food|menu/.test(current);
  const realEstate=/عقار|عقاري|شقق|كمبوند|real estate|property/.test(current);
+ if(creativeExample(lastUserText(input))){
+  if(food)return t("افتح بلقطة قريبة للطبق وهو بيتقدّم واسأل «لو جعان دلوقتي، هتبدأ منين؟» بعدها ورّي التحضير، واختم بصورة الطبق كامل وعبارة «ابعتلنا اسم الطبق عشان تطلبه».","Open on the plated dish and ask, ‘Where would you take the first bite?’ Cut to preparation, then show the finished dish and invite viewers to message its name to order.");
+  if(clothing)return t("ابدأ بسؤال «نفس القطعة تنفع للشغل والخروجة؟» صوّر التنسيقين بنفس الكادر، واختم بسؤال عن اللون المفضل.","Ask ‘Can this work for the office and a night out?’ Show both looks in the same frame and ask which color viewers prefer.");
+  if(realEstate)return t("افتح من باب الشقة بسؤال «الريسبشن يشيل سفرة وركنة؟» ورّي توزيع الأثاث في لقطة واسعة واختم بدعوة للمعاينة.","Start at the door and ask whether a sofa and dining table fit. Show the layout in a wide shot and invite viewers to tour.");
+  return t("ابدأ بسؤال عميل حقيقي، ورّي الحل قدام الكاميرا، واختم بالنتيجة. إيه المنتج أو الخدمة عشان أكتبلك افتتاحية مناسبة؟","Start with a real customer question, demonstrate the solution and show the result. What product or service should the opening feature?");
+ }
  const ideas=food?t("ابدأ بريلز بتبين تجربة الأكل من التحضير للتقديم، وركّز كل فيديو على طبق أو سبب واضح للطلب؛ خلّي CTA للحجز أو الأوردر.","Start with reels showing preparation and presentation; focus each video on a dish or a clear reason to order, with a reservation or ordering CTA."):realEstate?t("اعرض جولة فعلية للمكان والمميزات والأسئلة اللي بيسألها العميل، وخلي الدعوة للمعاينة واضحة.","Show real tours, key features and buyer questions, with a clear invitation to arrange a viewing."):clothing?t("ابدأ بريلز بتوضح الخامة واللبس على شخص حقيقي وتنسيقات مختلفة، وخلّي طريقة الطلب واضحة.","Start with reels showing fabric, fit on real people and styling options; make ordering clear."):product?t("ابدأ بمحتوى يوضح فايدة المنتج واستخدامه الحقيقي، ويجاوب عن اعتراض العميل قبل ما يشتري.","Start with content showing the product's benefit, real use and common buying objections."):t("ابدأ بمحتوى بيعرض قيمة الخدمة ومشكلة العميل اللي بتحلها، مع دعوة واضحة للخطوة الجاية.","Start with content showing the service's value and customer problem, plus a clear next step.");
  if(sales)return t("بما إن هدفك زيادة المبيعات، ","Since your goal is sales, ")+ideas+" "+t("قِس الطلبات والاستفسارات المؤهلة الناتجة عن كل فكرة، مش المشاهدات بس.","Measure qualified inquiries and orders from each idea, not views alone.");
  if(awareness)return t("لهدف الانتشار، ريلز قصيرة بأفكار مختلفة وهُوك واضح بداية مناسبة. قِس الوصول لجمهور جديد والحفظ والمشاركة، وكرّر الأفكار اللي بتنجح.","For awareness, short reels with varied concepts and a strong hook are a good start. Track new reach, saves and shares, then repeat what works.");
@@ -225,7 +232,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  // A consultation is not automatically a request to purchase. Let the
  // existing optional bounded model synthesize scoped facts and give advice.
  // The zero-model fallback gives practical advice, without a made-up promise.
- if(asksForAnalysis(lastUserText(input))){
+ if(creativeExample(lastUserText(input))||asksForAnalysis(lastUserText(input))){
   return reply(consultationGuidance(input,topics),[],false);
  }
  if(topics.length===1&&services.includes(topics[0])){

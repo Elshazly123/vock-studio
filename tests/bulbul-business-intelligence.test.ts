@@ -125,3 +125,13 @@ test("manager shows all configured goals, flags excessive delays and prioritizes
  assert.match(answer,/٧٠%/);assert.match(answer,/فوق الحد/);assert.ok(answer.indexOf("الفجوة")<answer.indexOf("محقق"));
  for(const goal of s.goals)assert.ok(answer.includes(goal.label));
 });
+
+test("why this priority uses current evidence and a measurable check",()=>{
+ const s=snapshot(sample,["finance"]);
+ const top=managerDecisions(s,"ar")[0];
+ const input=q("راجع التحصيل","رقم غير موثوق 987654","ليه اخترت ده؟");
+ assert.deepEqual(chatTopics("owner",input),["finance"]);
+ const r=managementReply(input,s)!;
+ assert.ok(r.reply.includes(top.evidence)&&r.reply.includes(top.check));
+ assert.doesNotMatch(r.reply,/987654/);
+});

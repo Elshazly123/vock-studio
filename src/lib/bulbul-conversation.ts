@@ -151,3 +151,8 @@ export function dialogueLanguage(input:ChatInput):ChatInput["locale"]{
  }
  return input.locale;
 }
+
+export function creativeExample(text:string){
+ const q=normalizeTurn(text);
+ return /(?:مثال|فكره|فكرة|سكريبت|سيناريو|نموذج|example|script|storyboard|sample).{0,35}(?:ريل|فيديو|اعلان|محتوي|video|reel|ad spot)|^(?:طب |طيب )?(?:اديني |هات |ممكن |give me )?(?:مثال(?: عملي)?|an example|a sample)$/.test(q);
+}

@@ -91,6 +91,10 @@ export function managementReply(input:ChatInput,s:ManagementSnapshot):Conversati
  const decisions=managerDecisions(s,l);
  const actionFor=(d:Decision)=>({label:d.title,href:d.href});
  const block=(d:Decision,full:boolean)=>d.title+": "+d.evidence+"\n"+d.action+(full?" "+d.check:"");
+ if(decisions.length&&/^(?:طب |طيب )?(?:ليه اخترت|ليه دي|ليه ده|ليه الاول|اشمعن[اه]|why this|why first|why that)/.test(normalizeTurn(lastUserText(input)))){
+  const top=decisions[0];
+  return result(t("الأولوية حسب آخر بيانات متاحة — ","Priority based on current data — ")+block(top,true),[actionFor(top)]);
+ }
  const scopedGoals=(s.goals??[]).filter(g=>modules.includes(goalModule(g.key) as ManagerModule));
  const goalLines=scopedGoals.filter(g=>g.target!==null&&g.actual!==null).filter(g=>mode!=="growth"||g.direction==="min").sort((a,b)=>Number(b.state==="pending")-Number(a.state==="pending")).slice(0,mode==="goals"?5:3).map(g=>g.label+": "+n(g.actual!)+" / "+n(g.target!)+(g.unit==="EGP"?t(" جنيه"," EGP"):"")+" — "+(g.state==="met"?t("محقق","met"):t("الفجوة ","gap ")+(g.gap===null?t("غير متاحة","unavailable"):n(g.gap)))+(g.direction==="min"&&g.target!>0?" ("+n(Math.floor(g.actual!*1000/g.target!)/10)+"%)":g.direction==="max"&&g.state==="pending"?t(" فوق الحد"," above limit"):""));
  const goalAction={label:t("مراجعة أهداف بلبل","Review Bulbul goals"),href:"/admin/bulbul"};
