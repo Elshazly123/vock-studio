@@ -192,6 +192,13 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
  }
  return " Task: "+task+"."+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. End creative examples with a specific action toward that goal.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
 }
+export function salesEnding(input:ChatInput,text:string){
+ const q=normalizeTurn(lastUserText(input));
+ if(!creativeExample(q)||!dialogueBrief("customer",input).includes("goal signal: orders")||/افتتاحيه بس|افتتاحية بس|هوك بس|hook only|بدون دعو|من غير (?:بيع|دعوه|دعوة)|no cta|without a cta|مش عايز (?:بيع|دعوه|دعوة)/.test(q))return text;
+ if(/للطلب|اطلب|اطلبي|للحجز|احجز|راسلنا|ابعت(?:ي)?لنا|place (?:an|your) order|order now|message us|dm us/i.test(normalizeTurn(text)))return text;
+ const line=input.locale==="ar"?"خاتمة للمشاهد: «عجبك اللي شفته؟ ابعتلنا رسالة عشان تعرف تفاصيل الطلب».":"Closing line: “Like what you saw? Message us for ordering details.”";
+ return text.length+line.length+2<=700?text+"\n"+line:text;
+}
 export function responseIssue(text:string,input:ChatInput){
  const answer=normalizeTurn(text);
  const prior=input.messages.at(-2);
@@ -242,6 +249,6 @@ export async function requestChat(audience:Audience,input:ChatInput,facts:ChatFa
   if(explicitlyOutsideStudio(reply))return fail("outside_scope_reply");
   if(!groundedShortReply(reply,supplied,asksForAnalysis(lastUserText(input))?1100:undefined))return fail("grounding_or_length");
   const issue=responseIssue(reply,input);if(issue)return fail(issue);
-  return reply.trim();
+  return audience==="customer"?salesEnding(input,reply.trim()):reply.trim();
  }catch{return fail("transport_or_payload")}
 }

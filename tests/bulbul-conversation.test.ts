@@ -235,3 +235,11 @@ test("review blocks duplicate answers, empty clarification and unsupported actio
  assert.equal(responseIssue("أنا معاك. ممكن توضح قصدك؟",input),"generic_clarification");
  assert.equal(responseIssue("راجع الباقات",q("عايز ريلز","راجع الباقات","كرر")),null);
 });
+import {salesEnding} from "../src/lib/chat-policy";
+test("sales video examples close for the viewer only when requested by the goal",()=>{
+ const first="عندي براند شنط وعايز أزود الطلبات بالريلز";
+ const i=q(first,"رد","طب اديني مثال عملي لأول فيديو من غير ما أظهر بوشي");
+ assert.match(salesEnding(i,"لقطة للشنطة"),/تفاصيل الطلب/);
+ assert.equal(salesEnding(i,"اطلب دلوقتي"),"اطلب دلوقتي");
+ assert.equal(salesEnding(q(first,"رد","مثال فيديو من غير بيع"),"فكرة"),"فكرة");
+});
