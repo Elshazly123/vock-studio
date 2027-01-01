@@ -14,8 +14,14 @@ export const saleText=(s:string)=>s.normalize("NFKC").replace(/[أإآ]/g,"ا").
 
 export type SalesRequirements={quantity:number|null;intent:SalesIntent;budget:number|null;budgetSpecified:boolean;ambiguous:boolean;multiSession:boolean};
 const amountRE=(unit:string)=>new RegExp("(?:^|\\s)("+countToken+")\\s*(?:"+unit+")(?=\\s|$|[.،؟?!])","g");
+// Never round a mixed duration down to a listed session or reuse an old quote.
+export function fractionalDuration(raw:string){
+ const q=saleText(raw);
+ return /(?:\d+[.,]\d+|\d+\/\d+|\d+⁄\d+)\s*(?:ساع|hours?|hrs?\b|h\b)|ساع(?:تين|تان|ات|[ةه])\s*(?:و\s*|الا\s*)(?:نص|ربع|ثلث|تلت|\d+\s*دقيق)|(?:نص|نصف|ربع|ثلث|تلت) ساع|(?:half|quarter) (?:an? )?hour|hours? and (?:a )?(?:half|quarter|\d+ min)/.test(q);
+}
 export function turnQuantity(text:string,service:SalesService):{quantity:number;intent:SalesIntent}|null{
  const q=saleText(text);
+ if(fractionalDuration(text))return null;
  // Exact count and duration are different measures; never equate them.
  const reels=[...q.matchAll(amountRE("ريلز?|reels?"))].map(m=>val(m[1]));
  const hours=[...q.matchAll(amountRE("ساع[ةه]|ساعات|hours?|hrs?|h"))].map(m=>val(m[1]));
@@ -49,6 +55,7 @@ export function salesRequirements(turns:string[],service:SalesService):SalesRequ
   if(b.clear){budgetSpecified=false;budget=null}else if(b.specified){budgetSpecified=true;budget=b.amount}
   if(/(?:علي|على) (?:جلستين|مرتين|كذا جلس[ةه]|اكتر من جلس[ةه]|يومين)|(?:في|خلال) (?:جلستين|يومين)|(?:two|multiple|separate) (?:sessions|days)/.test(q))multiSession=true;
   if(/(?:جلسة|جلسه) واحدة|في نفس الجلس[ةه]|one session|single session/.test(q))multiSession=false;
+  if(fractionalDuration(raw)){quantity=null;ambiguous=true;continue}
   const qt=turnQuantity(raw,service);
   if(!qt&&service==="reels"&&amountRE("ريلز?|reels?").test(q)&&amountRE("ساع[ةه]|ساعات|hours?|hrs?").test(q)){quantity=null;ambiguous=true;continue}
   if(hasNegativeAmount.test(q)&&qt){quantity=null;ambiguous=true;continue}

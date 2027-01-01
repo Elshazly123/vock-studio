@@ -1,3 +1,4 @@
+import {turnQuantity,salesRequirements} from "../src/lib/bulbul-sales-context";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sceneAdvice,weakCreativeReply} from "../src/lib/bulbul-advice";
@@ -30,3 +31,11 @@ for(const [subject,detail] of [["برجر","الحشو"],["ساعات يد","ا�
 test("preserve custom constraints and commercial questions",()=>{
  for(const suffix of ["بكام","واتساب","وبرجر","بالإنجليزي","مع خصم","بميزانية محددة","سكريبت"])assert.equal(sceneAdvice(example+" "+suffix),null);
 });
+for(const duration of ["ساعتين ونص","٢ ساعة وربع","1.5 hours","٢٫٥ ساعة","two hours and a half","ساعة إلا ربع"]){
+ test("no rounded or stale quote for "+duration,()=>{
+  assert.equal(turnQuantity(duration,"reels"),null);
+  const history=["عايز ريلز ساعتين",duration];
+  assert.equal(salesRequirements(history,"reels").quantity,null);
+  assert.equal(salesRequirements([...history,"٤ ساعات"],"reels").quantity,4);
+ });
+}
