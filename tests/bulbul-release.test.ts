@@ -30,3 +30,4 @@ test("cancel and stop",()=>{
  assert.deepEqual(socialReply(q("عايز أحجز ساعتين","طيب","لا خلاص مش هحجز"))?.actions,[]);
 });
 test("one hour at a hard cap",()=>assert.equal(chatRecommendationInput(q("محتاج ساعة ريلز بحد أقصى 1000 جنيه"))?.budget,1000));
+for(const text of ["عربون لوكيشن 1.5 ساعة","عربون لوكيشن ساعة ونص","عربون لوكيشن ساعتين ولا 3 ساعات"])test("avoid partial duration "+text,()=>assert.equal(depositRequest(q(text)),null));

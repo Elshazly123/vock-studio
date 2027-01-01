@@ -127,7 +127,7 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
  const packageInclusions=o.includes.filter(v=>v.length<=100).slice(0,2);
  const value=money(o.price)+(o.deposit!==null&&o.balance!==null?" · "+t("عربون متوقع","Estimated deposit")+": "+money(o.deposit)+" · "+t("متبقي","Balance")+": "+money(o.balance):"")+" · "+o.description+(packageInclusions.length?" · "+t("يشمل حسب الكتالوج: ","Catalogue inclusions: ")+packageInclusions.join("، "):"");
  const askedPrice=priceQuery.test(question(input));
- const directPrice=askedPrice?o.title+" بـ"+money(o.price)+". ":"";
+ const directPrice=askedPrice?o.title+t(" بـ"," — ")+money(o.price)+". ":"";
  const why=o.action.kind==="book"?t("المدة مطابقة لطلبك.","The duration matches your request."):t("الباقة مطابقة لطلبك.","This package matches your request.");
  const next=o.action.kind==="book"?t("اختار السيت وراجع الميعاد والسعر قبل الحجز.","Choose the set and check date and price before booking."):t("الحجز والدفع مع الفريق بعد مراجعة التفاصيل.","Booking and payment are through the team after reviewing details.");
  if(competitor.test(question(input)))return reply(t("خلّينا نقارن نفس المطلوب. السعر التاني لنفس "+(result.intent==="reels_count"?"العدد":"المدة")+" ونفس الخدمات؟","Does the other quote cover the same scope and services?"),[],true,[{label:o.title,value}]);
@@ -216,6 +216,11 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  if(topics.includes("policy")){
   const a=answers[topics.indexOf("policy")];
   const cancel=/الغاء|الغي|تاجيل|استرداد|استرجاع|refund|cancel/.test(q);
+  if(!cancel&&/عربون|deposit/.test(q)){
+   if(/باق[ةه]|رصيد|bundle|package/.test(q))return reply(t("حجز الباقة ودفعها مع الفريق. راجع معاهم قيمة العربون للباقة نفسها قبل الدفع.","Package payments go through the team. Confirm the package deposit with them."),chooseActions(priceAction));
+   if(/نص |نصف|ربع|دقيق|half|minute|خصم|كوبون|discount|coupon/.test(q))return reply(t("محتاجين سعر مؤكد للطلب ده قبل حساب العربون. راجع التفاصيل مع الفريق.","The team needs to confirm the exact price before calculating the deposit."),[quote]);
+   if(selectedService.length)return reply(t("محتاج مدة جلسة واحدة محددة عشان أحسب العربون من سعرها. المدة كام ساعة؟","How many hours is the session? I need one exact duration to calculate the deposit."));
+  }
   const selected=a.facts.filter(f=>cancel?/Cancellation|الإلغاء/.test(f.label):/عربون|deposit/i.test(f.label));
   return reply(selected.map(factLine).join("\n")+"\n"+t("دي شروط الحجز الجديد. لو حجزت قبل كده، الفريق بيراجع شروط حجزك الأصلي.","New booking terms. Existing bookings follow the original agreement."),chooseActions(a.actions.find(a=>a.href.includes("/policy"))));
  }
