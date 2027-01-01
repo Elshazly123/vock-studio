@@ -76,3 +76,16 @@ export function catalogueDialogue(l:Language,intent:CatalogueIntent,topic:Custom
  const picks=diversity(affordable);
  return done(t("دي اختيارات تانية من الكتالوج"+(budget===null?"":" داخل ميزانيتك")+":","Here are other catalogue options"+(budget===null?"":" within your budget")+":")+"\n"+picks.map(line).join("\n")+t("\nأنهي اختيار أقرب لاحتياجك؟","\nWhich works best for you?"));
 }
+
+export function budgetAdvice(l:Language,request:import("./sales-assistant-policy").RecommendationInput,rows:CatalogueChoice[]):string|null{
+ const {service,intent,quantity,budget}=request;
+ if(budget===null||intent==="custom")return null;
+ const options=rows.filter(c=>valid(c)&&c.intent===intent&&c.service===service);
+ const exact=options.filter(c=>c.quantity===quantity).sort((a,b)=>a.price-b.price)[0];
+ if(exact&&exact.price<=budget)return null;
+ const smaller=options.filter(c=>c.quantity<quantity&&c.price<=budget).sort((a,b)=>b.quantity-a.quantity||a.price-b.price)[0];
+ const ar=l==="ar";
+ const first=exact?(exact.title+" "+money(exact.price,l)+(ar?"، أعلى من ميزانيتك بـ ":" exceeds your budget by ")+money(exact.price-budget,l)+"."):(ar?"مش لاقي سعر مسجل لنفس الطلب بالضبط.":"No exact price is listed for this request.");
+ if(!smaller)return first+(ar?" تحب تطلب عرض مخصص؟":" Request a custom quote?");
+ return first+"\n"+(ar?"لو ينفع نقلل "+(intent==="reels_count"?"العدد":"المدة")+"، فيه ":"If a smaller option works, ")+smaller.title+(ar?" بـ ":" for ")+money(smaller.price,l)+(ar?". يناسبك؟":". Would that work?");
+}
