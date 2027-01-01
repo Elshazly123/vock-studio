@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {parseChat,chatScope,chatTopics,chatAllowed,recoverMisunderstoodQuestion,type ChatInput} from "../src/lib/chat-policy";
+import {catalogueIntent,isMisunderstanding} from "../src/lib/bulbul-conversation";
+import {chatRecommendationInput,chatSalesRequirements} from "../src/lib/bulbul-intent";
+import {catalogueDialogue,type CatalogueChoice} from "../src/lib/bulbul-catalogue-dialogue";
+import {socialReply} from "../src/lib/bulbul-personality";
+import {customerTopic,customerTopics,managerTopics} from "../src/lib/ai-assistant-policy";
+const q=(...text:string[]):ChatInput=>parseChat({locale:"ar",messages:text.map((content,i)=>({role:i%2?"assistant":"user",content}))})!;
+const choices:CatalogueChoice[]=[
+ {id:"loc1",service:"location",intent:"session",quantity:1,title:"لوكيشن · ساعة",price:400,original:500},
+ {id:"loc2",service:"location",intent:"session",quantity:2,title:"لوكيشن · ساعتين",price:750,original:750},
+ {id:"loc4",service:"location",intent:"session",quantity:4,title:"لوكيشن · 4 ساعات",price:1450,original:1600},
+ {id:"rc5",service:"reels",intent:"reels_count",quantity:5,title:"ريلز · باقة 5 ريلز",price:3000,original:null},
+ {id:"rc10",service:"reels",intent:"reels_count",quantity:10,title:"ريلز · باقة 10 ريلز",price:5000,original:null},
+ {id:"rh1",service:"reels",intent:"session",quantity:1,title:"ريلز · ساعة",price:1860,original:1860},
+];
+const ctl={managerEnabled:true,customerEnabled:true,managerTopics,customerTopics,version:0,modelMonthlyLimit:0};
+test("reported screenshot: alternatives, current offers, correction and context are understood in one dialogue",()=>{
+ const base=q("عايز ساعتين لوكيشن ومعايا الف جنيه","ساعتين بـ750 جنيه","طيب اى البدائل");
+ assert.equal(catalogueIntent(base.messages.at(-1)!.content),"alternatives");
+ assert.equal(chatScope("customer",base),"business");
+ assert.deepEqual(chatTopics("customer",base),["location"]);
+ assert.equal(chatRecommendationInput(base),null);
+ const alt=catalogueDialogue("ar","alternatives","location",choices,chatSalesRequirements(base,"location"));
+ assert.match(alt.reply,/٤٠٠ جنيه/);assert.match(alt.reply,/داخل ميزانيتك/);assert.match(alt.reply,/تغيير في المدة/);assert.doesNotMatch(alt.reply,/١٬٤٥٠|٣٬٠٠٠|٧٥٠ جنيه/);
+ const offer=q(...base.messages.map(m=>m.content),alt.reply,"اى العروض المتاحة حاليا");
+ assert.deepEqual(chatTopics("customer",offer),["catalog"]);assert.equal(customerTopic("اى العروض المتاحة حاليا"),"catalog");
+ const result=catalogueDialogue("ar","offers","catalog",choices);
+ assert.match(result.reply,/بدل/);assert.match(result.reply,/١٬٤٥٠ جنيه بدل ١٬٦٠٠ جنيه/);assert.doesNotMatch(result.reply,/اختار السيت والميعاد/);
+ const broken=q(...offer.messages.map(m=>m.content),"اختار السيت والميعاد","لا انت مش فاهمنى");
+ assert.equal(isMisunderstanding(broken.messages.at(-1)!.content),true);
+ const recovered=recoverMisunderstoodQuestion("customer",broken);assert.deepEqual(recovered,offer);
+ assert.deepEqual(chatTopics("customer",recovered!),["catalog"]);
+ assert.equal(chatAllowed({...ctl,customerTopics:["booking"]},"customer",recovered!),false);
+});
+test("spoken Egyptian and English requests distinguish offers and schedule questions",()=>{
+ for(const s of ["اى العروض المتاحة حاليا","ايه عروض النهارده","فيه اوفر؟","what offers are available?","ايه الخصومات","ايه الباقات المتاحه"]){
+  assert.ok(catalogueIntent(s),s);assert.deepEqual(chatTopics("customer",q(s)),["catalog"],s);
+ }
+ assert.deepEqual(chatTopics("customer",q("عروض الريلز المتاحة")),["reels"]);
+ assert.deepEqual(chatTopics("customer",q("مواعيد الريلز المتاحة")),["reels","booking"]);
+ assert.deepEqual(chatTopics("customer",q("متاح بكرة؟")),["booking"]);
+ assert.equal(catalogueIntent("عايز عرض سعر مخصص"),null);
+ assert.deepEqual(chatTopics("customer",q("عايز 5 ريلز","رد","فيه خصم؟")),["reels"]);
+});
+test("no false discount: regular current prices and contact packages are distinct",()=>{
+ const r=catalogueDialogue("ar","offers","reels",choices);
+ assert.match(r.reply,/مفيش خصم مؤكد/);
+ assert.match(r.reply,/٣٬٠٠٠ جنيه/);assert.match(r.reply,/مع الفريق/);
+ assert.doesNotMatch(r.reply,/بدل|٤٠٠ جنيه|مواعيد/);
+ assert.ok(r.actions.every(a=>!a.external));
+ const empty=catalogueDialogue("ar","offers","podcast",choices);
+ assert.match(empty.reply,/مش لاقي أسعار مسجلة/);
+ assert.doesNotMatch(empty.reply,/[٠-٩]/);
+});
+test("alternatives never mix reel counts with hours, or go over budget; prior assistant text is not a fact",()=>{
+ const input=q("عايز 10 ريلز ومعايا 4000 جنيه","10 ريلز بـ1000 جنيه","في بديل ارخص؟");
+ const r=catalogueDialogue("ar","alternatives","reels",choices,chatSalesRequirements(input,"reels"));
+ assert.match(r.reply,/٣٬٠٠٠ جنيه/);assert.match(r.reply,/عدد الريلز/);
+ assert.doesNotMatch(r.reply,/١٬٨٦٠|٥٬٠٠٠|١٬٠٠٠ جنيه/);
+ const narrow=q("عايز 10 ريلز ومعايا 1000 جنيه","رد","اي البدائل");
+ assert.match(catalogueDialogue("ar","alternatives","reels",choices,chatSalesRequirements(narrow,"reels")).reply,/مفيش بديل/);
+});
+test("recovery cannot replay a booking or unrelated personal request, and repeated correction doesn't loop",()=>{
+ for(const input of [q("عايز احجز","رد","لا انت مش فاهمني"),q("عايز رسالة اعتذار لخطيبتي","رد","لا انت مش فاهمني"),q("العروض الحالية","رد","لا انت مش فاهمني","حقك عليّ","لا انت مش فاهمني")]){
+  assert.equal(recoverMisunderstoodQuestion("customer",input),null);
+  assert.match(socialReply(input)!.reply,/حقك علي/);
+ }
+ const manager=q("حلل التحصيل","رد","انت مش فاهمني");
+ assert.deepEqual(chatTopics("owner",recoverMisunderstoodQuestion("owner",manager)!),["finance"]);
+});
+
+test("a discount question about an exact package cannot substitute another unit or price",()=>{
+ const input=q("عايز 5 ريلز","رد","فيه خصم؟");
+ const r=catalogueDialogue("ar","offers","reels",choices,chatSalesRequirements(input,"reels"));
+ assert.match(r.reply,/٣٬٠٠٠ جنيه/);assert.doesNotMatch(r.reply,/٥٬٠٠٠|١٬٨٦٠/);
+});

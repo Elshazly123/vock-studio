@@ -13,6 +13,30 @@ export const lastUserText=(input:ChatInput)=>input.messages.at(-1)?.content??"";
 export const currentTurn=(input:ChatInput)=>normalizeTurn(lastUserText(input));
 const stripped=(s:string)=>normalizeTurn(s).replace(/(?:^|\s)يا (?:بلبل|بلبول)(?=\s|$)/g," ").replace(/^(?:بلبل|bulbul)\s+|\s+(?:بلبل|bulbul)$/g,"").replace(/\s+/g," ").trim().replace(/^(?:طب|طيب) /,"");
 
+// Catalogue discovery is different from calendar availability. Explicit
+// dates/slots remain calendar questions even if packages are also mentioned.
+export type CatalogueIntent="offers"|"alternatives"|"packages";
+export function catalogueIntent(text:string):CatalogueIntent|null{
+ const q=normalizeTurn(text);
+ const slots=/مواعيد|موعد|الساعه (?:[0-9]|كام)|الساعة (?:[0-9]|كام)|فاضي|فاضية|slots?|calendar|available times|what time/.test(q);
+ if(slots)return null;
+ const offer=/عروض|(?:^| )عرض(?: |$)|(?:^| )اوفر(?:ات)?(?: |$)|اوفرا?ت|خصم|خصومات|تخفيض|برومو|promotions?|deals?|special offers?|discounts?|(?:^| )offers?(?: |$)/.test(q)&&!/عرض سعر|custom quot|request a quot|price quot/.test(q);
+ if(/ارخص|cheaper|بدائل|بديل|alternatives?/.test(q)&&!slots)return "alternatives";
+ if(offer)return "offers";
+ if(/بكره|بكرة|النهارده|الاسبوع|tomorrow|today at/.test(q)&&!/باقات|packages|bundles/.test(q))return null;
+ if(/بدائل|بديل|اختيارات تاني[ةه]|خيارات تاني[ةه]|حاج[ةه] تاني[ةه]|حل تاني|اختيار تاني|في (?:ارخص|الارخص)|فيه ارخص|حاجة ارخص|حاجه ارخص|alternatives?|other (?:options?|choices?)|cheaper option|anything cheaper/.test(q))return "alternatives";
+ if(/(?:كل|اي|ايه|اى|انهي|اعرض|وريني|شوف|عايز اعرف|عاوز اعرف|متاح|متوفر|عندكم|عندك|current|available|show|list|what).*(?:باقات|الباقات|packages|bundles)|(?:باقات|الباقات|packages|bundles).*(?:متاح|متوفر|عندكم|عندك|ايه|اي |current|available)|^(?:الباقات|باقات|packages|bundles)$/.test(q))return "packages";
+ return null;
+}
+export function dependentOfferQuery(text:string){
+ const q=normalizeTurn(text);
+ return catalogueIntent(text)==="offers"&&!/العروض|عروض|offers|deals|promotions|خصومات/.test(q)&&/خصم|عليه|عليها|عليهم|for that|اوف[ر]?/.test(q);
+}
+export function isMisunderstanding(text:string){
+ const q=stripped(text);
+ return /^(?:لا )?(?:(?:انت|انتا|انته) )?(?:مش فاهمن[يى]|مش فاهم قصد[يى]|فهمتن[يى] غلط|فهمت غلط|مش ده قصدي|مش دا قصدي|مش ده اللي بسال عنه|مش بترد على سؤالي|مش بتجاوب على سؤالي|رد على سؤالي|جاوبني الاول|you (?:misunderstood|don't understand me|didn't answer my question)|that.s not what i meant)(?: يا بلبل)?$/.test(q);
+}
+
 // Match complete conversational turns, not keywords within a business
 // question: "مساء الفل، بكام الريلز؟" still deserves a price answer.
 export function socialIntent(s:string):SocialIntent|null{
@@ -35,6 +59,7 @@ export function socialIntent(s:string):SocialIntent|null{
  if(/^(?:شكرا(?: ليك| جدا)?|الف شكر|تسلم(?: يا باشا| ايدك)?|متشكر|مشكور|thanks(?: a lot)?|thank you)$/.test(q))return "thanks";
  if(/^(?:(?:لا )?تمام(?: يا باشا| كده| كدة| عليك)?|ماشي|اوكي|اوك|حلو(?: جدا)?|جميل|كويس|الحمد لله(?: تمام)?|انا تمام(?: الحمد لله)?|انا كويس(?: الحمد لله)?|الحمدلله|ok(?:ay)?|great|good|i'm good|fine thanks)$/.test(q))return "acknowledge";
  if(/^(?:(?:لا )?مش (?:محتاج حاجة|عايز حاجة|عاوز حاجة|عايز احجز|عاوز احجز|هحجز)(?: دلوقتي| حاليا| النهارده)?|لسه بفكر|هفكر(?: وارجعلك)?|مش دلوقتي|بعد اذنك مش دلوقتي|مش مستعجل|not now|not ready(?: yet)?|i'll think about it|just browsing)$/.test(q))return "defer";
+ if(isMisunderstanding(s))return "repair";
  if(/^(?:(?:انا )?(?:مقولتش|ما قولتش|ماقلتش) (?:اني )?(?:عايز|عاوز|هحجز)(?: احجز)?|(?:انا )?بس بسال|انا بسال بس|رد على سؤالي|جاوبني الاول|مش ده قصدي|مش ده اللي بسال عنه|you didn't answer my question|just asking)$/.test(q))return "repair";
  if(/^(?:غير الموضوع|خلينا في موضوع تاني|نغير الموضوع|نبدأ من جديد|نبدا من جديد|انسي اللي فات|start over|new topic|forget that)$/.test(q))return "reset";
  return null;
@@ -61,6 +86,7 @@ export function currentSocialIntent(input:ChatInput):SocialIntent|null{
 export function followsPriorScope(text:string){
  const q=normalizeTurn(text);
  if(socialIntent(text))return false;
+ if(catalogueIntent(text)==="alternatives"||dependentOfferQuery(text))return true;
  if(/^(?:انا |طب |طيب )?(?:معايا|معاي|ميزانيتي|الميزانيه|الميزانية|ممكن اقل|في ارخص|فيه ارخص|ممكن خصم|غالي علينا|غالية علينا|عايز احجز|عاوز احجز|تمام احجز|احجزلي|احجز لي|احجز|عايز احجزها|عايز احجزه|خلاص موافق|book it|let.s book|ready to book|تلاتة|خمسة|عشرة|خمستاشر|عشرين|ساعتين|ريلين)(?:\s|$)/.test(q))return true;
  if(/^(?:(?:طب|طيب) )?(?:وانت |و انت |انت |انتا |حضرتك )?(?:شايف (?:كده|كدة|كدا|ده|دا)|رايك (?:ايه|اي|في كده|في ده|في دا)|ايه رايك|تفتكر كده|تفتكر ده|what do you think|do you think so)$/.test(q))return true;
  return /^(?:طب |طيب |تمام طب |و |وبالنسبه |وبالنسبة )?(?:بكام|بكم|كام|السعر|سعرها|سعره|الاسعار|تكلفته|تكلفتها|تفاصيل|ايه التفاصيل|ايه النظام|ليه|ازاي|امتي|هل (?:ده|دي|دا)|هو (?:ده|دا)|هي دي|الفرق|انهي|اي واحد|والتاني|و التاني|ودي|وده|و ده|و دي|الباقه|الباقة|العربون|باقي|المتبقي|شامل|بتشمل|يشمل|من غير|معايا|معاي|ميزاني(?:تي|ة)|ميزانيه|حد اقصي|ارخص|غالي|غالية|خصم|price|how much|why|what about|and |details|which one|includes?|is that|does that|cheaper|too expensive|budget|up to)(?:\s|$)/i.test(q)
@@ -78,7 +104,7 @@ export function asksForAnalysis(text:string){
 // Past quantities are not permission to keep selling when the user changes intent.
 export function asksForRecommendation(text:string){
  const q=normalizeTurn(text);
- if(socialIntent(text))return false;
+ if(socialIntent(text)||catalogueIntent(text))return false;
  const transactional=/سعر|اسعار|بكام|بكم|كام جنيه|تكلف|ميزان|معايا|معاي|حد اقصي|خصم|غالي|ارخص|باق[ةه]|احجز|حجز|price|cost|how much|budget|discount|cheaper|expensive|package|bundle|book/i;
  const amount=/\d+\s*(?:ريلز?|ساع[ةه]|ساعات|reels?|hours?|hrs?)|ساعتين|ساعتان|two hours|one hour|ساعة واحدة/i;
  if(asksForAnalysis(text)&&!transactional.test(q))return false;
@@ -87,7 +113,7 @@ export function asksForRecommendation(text:string){
 }
 
 export function hasCustomerBusinessSignal(text:string){
- return /استوديو|ستوديو|vock|فوك|محتوي|براند|منتج|شركة|مشروع|تسويق|مبيعات|تصوير|فيديو|ريلز?|بودكاست|لوكيشن|مونتاج|حجز|احجز|سعر|اسعار|بكام|باق[ةه]|ميزان|قسط|عربون|معدات|مايك|كاميرا|studio|shoot|content|brand|product|marketing|video|reels?|podcast|rental|booking|price|package|budget/i.test(normalizeTurn(text));
+ return catalogueIntent(text)!==null||/استوديو|ستوديو|vock|فوك|محتوي|براند|منتج|شركة|مشروع|تسويق|مبيعات|تصوير|فيديو|ريلز?|بودكاست|لوكيشن|مونتاج|حجز|احجز|سعر|اسعار|بكام|باق[ةه]|ميزان|قسط|عربون|معدات|مايك|كاميرا|studio|shoot|content|brand|product|marketing|video|reels?|podcast|rental|booking|price|package|budget/i.test(normalizeTurn(text));
 }
 
 

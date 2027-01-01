@@ -1,3 +1,4 @@
+import {catalogueIntent} from "./bulbul-conversation";
 // Pure policy: client input is never passed to the model. No tools or mutation commands.
 export type Language="ar"|"en";
 export type CustomerTopic="catalog"|"podcast"|"reels"|"location"|"photography"|"editing"|"booking"|"contact"|"policy";
@@ -12,7 +13,7 @@ export function customerTopic(q:string):CustomerTopic {
  const s=q.toLowerCase().normalize("NFKC");
  if(/الغاء|إلغاء|عربون|deposit|cancel|refund|استرجاع|سياس/.test(s))return "policy";
  if(/عنوان|فين|address|contact|location map|واتساب|whatsapp|تواصل/.test(s))return "contact";
- if(/موعد|متاح|امتى|availability|available|book|حجز|احجز/.test(s))return "booking";
+ if(!catalogueIntent(q)&&/موعد|متاح|امتى|availability|available|book|حجز|احجز/.test(s))return "booking";
  if(/مونتاج|editing|edit|تعديل الفيديو/.test(s))return "editing";
  if(/بودكاست|podcast/.test(s))return "podcast";
  if(/ريل|reels?|shorts/.test(s))return "reels";
@@ -46,3 +47,4 @@ export function parseAssistantInput(value:unknown,mode:"customer"|"manager"){
 export function monthlyBucket(now:Date){return now.getUTCFullYear()*12+now.getUTCMonth()}
 export function monthlyExpiry(now:Date){return new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1))}
 export function gatewayEnabled(env:Record<string,string|undefined>){return env.VOCK_AI_MODEL_ENABLED==="1"&&!!(env.VERCEL_OIDC_TOKEN||env.VERCEL==="1")}
+
