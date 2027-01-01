@@ -74,6 +74,7 @@ export function catalogueDialogue(l:Language,intent:CatalogueIntent,topic:Custom
  }
  if(!affordable.length)return done(t("مفيش بديل مسجل داخل ميزانيتك. نراجع عرض مخصص مع الفريق من غير وعد بخصم؟","No listed alternative fits your budget. Shall we review a custom quote without promising a discount?"),[quote,pricing]);
  const picks=diversity(affordable);
+ if(picks.length===1&&budget!==null)return done(t("الاختيار المتاح داخل ميزانيتك","Within your budget")+"\n"+line(picks[0])+(packageChoice(picks[0])?t("\nالحجز والدفع مع الفريق.","\nBook and pay with the team."):""));
  return done(t("دي اختيارات تانية من الكتالوج"+(budget===null?"":" داخل ميزانيتك")+":","Here are other catalogue options"+(budget===null?"":" within your budget")+":")+"\n"+picks.map(line).join("\n")+t("\nأنهي اختيار أقرب لاحتياجك؟","\nWhich works best for you?"));
 }
 

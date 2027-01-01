@@ -1,5 +1,5 @@
 import {qualityEvent,ticket} from "./bulbul-quality";
-import {salesDialogue} from "./bulbul-intent";
+import {salesDialogue,depositRequest} from "./bulbul-intent";
 import {dialogueLanguage} from "./bulbul-conversation";
 import {takeChatAllowance,retryAfterWindow} from "./chat-rate-policy";
 import {getCurrentUser} from "./session";
@@ -17,7 +17,7 @@ import {lastUserText,catalogueIntent,dependentOfferQuery,repairFollowup} from ".
 import {budgetFromTurn,turnQuantity,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
 import {budgetAdvice,catalogueDialogue} from "./bulbul-catalogue-dialogue";
 import {chatRecommendationInput,chatSalesRequirements,priorCatalogueBudget} from "./bulbul-intent";
-import {customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
+import {depositReply,customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
 export async function handleChat(request:Request,audience:Audience){
  try{
   const owner=audience==="owner";
@@ -61,10 +61,19 @@ export async function handleChat(request:Request,audience:Audience){
    if(report.unavailable.length)facts.push({label:"Unavailable modules",value:report.unavailable.join(", ")});
    ({reply:local,actions,verified,deterministic}=managementReply(input,snapshot)??managerConversation(input,report));
   }else{
-   const catalogue=catalogueIntent(lastUserText(input));
+   const latest=lastUserText(input);
+   const deposit=depositRequest(input);
+   const paid=/دفعت|حولت العربون|paid the deposit/i.test(latest)&&/حجز|عربون|booking|deposit/i.test(latest);
+   const catalogue=topics.includes("policy")?null:catalogueIntent(latest);
    const catalogTopics=topics.filter(t=>t==="catalog"||serviceTopics.includes(t as CustomerTopic));
    const rec=chatRecommendationInput(input);
-   if(catalogue&&catalogTopics.length){
+   if(paid&&!/استرداد|ألغي|الغي|إلغاء|الغاء|refund|cancel/i.test(latest)){
+    local=input.locale==="ar"?"مش قادر أتحقق من الدفع هنا. تابع حجزك من الرابط، والتأكيد بعد مراجعة الفريق.":"I can’t verify payment here. Check your booking for confirmation after team review.";
+    if(control.customerTopics.includes("booking"))actions=[{label:input.locale==="ar"?"متابعة الحجز":"Check booking",href:"/book/access"}];
+   }else if(deposit){
+    const result=await customerRecommendation(deposit,control);
+    ({reply:local,actions}=depositReply(input,result,deposit.quantity));
+   }else if(catalogue&&catalogTopics.length){
     const choices=(await Promise.all(catalogTopics.map(t=>customerCatalogueChoices(t as CustomerTopic,input.locale,control)))).flat();
     const selection=catalogTopics.length===1?catalogTopics[0] as CustomerTopic:"catalog";
     const latestText=lastUserText(input);
@@ -74,7 +83,11 @@ export async function handleChat(request:Request,audience:Audience){
     // A broad query with an explicit cap still respects it, without inferring
     // a particular service or duration from an unrelated previous subject.
     if(!requirements&&directBudget.specified)requirements={quantity:null,intent:"session",budget:directBudget.amount,budgetSpecified:true,ambiguous:false,multiSession:false};
-    ({reply:local,actions,verified,deterministic}=catalogueDialogue(input.locale,catalogue,selection,latestText==="cheaper option smaller"&&requirements?.quantity?choices.filter(c=>c.quantity<requirements!.quantity!):choices,requirements,catalogue==="offers"&&selection==="catalog"&&!directBudget.specified?priorCatalogueBudget(input):null));
+    const previous=input.messages.at(-2)?.content??"";
+    const unseen=catalogue==="alternatives"&&!requirements?.quantity?choices.filter(c=>!previous.includes("• "+c.title+":")):choices;
+    if(!unseen.length&&choices.length){
+     local=input.locale==="ar"?"دي كل الاختيارات اللي لقيتها. تحب نقلل المدة ولا نراجع عرض مخصص؟":"No further options found. Shorter session or a custom quote?";
+    }else ({reply:local,actions,verified,deterministic}=catalogueDialogue(input.locale,catalogue,selection,latestText==="cheaper option smaller"&&requirements?.quantity?unseen.filter(c=>c.quantity<requirements!.quantity!):unseen,requirements,catalogue==="offers"&&selection==="catalog"&&!directBudget.specified?priorCatalogueBudget(input):null));
    }else if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
     const result=await customerRecommendation(rec,control);
     ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity,rec.budget));
@@ -93,7 +106,10 @@ export async function handleChat(request:Request,audience:Audience){
     for(let i=0;i<max;i++)for(const a of answers)if(a.facts[i])facts.push(a.facts[i]);
     const services=topics.filter(topic=>serviceTopics.includes(topic as CustomerTopic));
     const requirements=services.length===1?chatSalesRequirements(input,services[0] as import("./sales-assistant-policy").SalesService):undefined;
-    ({reply:local,actions,verified,deterministic}=customerConversation(input,topics as CustomerTopic[],answers,requirements));
+    if(requirements?.budget!=null&&!requirements.quantity&&/^budget [0-9]+$/.test(latest)){
+     const service=services[0] as import("./sales-assistant-policy").SalesService;
+     ({reply:local,actions}=catalogueDialogue(input.locale,"alternatives",service,await customerCatalogueChoices(service,input.locale,control),requirements));
+    }else ({reply:local,actions,verified,deterministic}=customerConversation(input,topics as CustomerTopic[],answers,requirements));
    }
   }
   actions=[...new Map(actions.map(a=>[a.href,a])).values()].slice(0,6);

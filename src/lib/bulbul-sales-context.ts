@@ -23,9 +23,10 @@ export function turnQuantity(text:string,service:SalesService):{quantity:number;
  if(/(?:^|\s)(?:ريل واحد|ريل واحدة|one reel)(?=\s|$)/.test(q))reels.push(1);
  if(/(?:^|\s)(?:ساعتين|ساعتان)(?=\s|$)/.test(q))hours.push(2);
  if(/(?:^|\s)ساعة واحدة(?=\s|$)/.test(q))hours.push(1);
+ if(!hours.length&&!reels.length&&/(?:^| )(?:(?:ل|ب)?ساع[ةه]|an hour)(?: |$)/.test(q)&&!/[0-9]|نص|نصف|ربع|(?:^| )كام ساع|كل ساع|الساع|ولا| الا |دقيق|half|minute|ونص|وثلث/.test(q.replace(/(?:بحد اقصي|معايا|ميزانيتي) [0-9]+(?: جنيه)?/g,"")))hours.push(1);
  if(reels.some(x=>x!==reels[0])||hours.some(x=>x!==hours[0])||reels.length&&hours.length)return null;
  if(reels.length&&service==="reels")return {quantity:reels[0],intent:"reels_count"};
- if(hours.length&&!reels.length)return {quantity:hours[0],intent:/باق[ةه]|رصيد|package|bundle|على كذا جلس[ةه]|علي كذا جلس[ةه]/.test(q)&&service!=="photography"?"hours_package":"session"};
+ if(hours.length&&!reels.length)return {quantity:hours[0],intent:/باق[ةه]|رصيد|package|bundle|على كذا جلس[ةه]|علي كذا جلس[ةه]|علي كذا يوم/.test(q)&&service!=="photography"?"hours_package":"session"};
  return null;
 }
 const budgetRE=new RegExp("(?:ميزاني(?:تي|ة|ه)|ميزانيه|معايا|معاي|حد اقصي|حدود|budget|up to|no more than)(?:\\s+(?:هي|عندي|حوالي|في حدود|is|of|around|max))?\\s*("+numberToken+")\\s*(الف|الاف|الفين|thousand|k)?(?=\\s|$|[.،؟?!])");
@@ -62,5 +63,5 @@ export function salesRequirements(turns:string[],service:SalesService):SalesRequ
  return {quantity,intent,budget,budgetSpecified,ambiguous,multiSession};
 }
 export function isAvailabilityQuestion(text:string){return !catalogueIntent(text)&&/متاح|فاضي|فاضية|فاضى|امتي|مواعيد|فيه وقت|availability|available|free slot|what time/i.test(normalizeTurn(text))}
-export function isClosingRequest(text:string){if(/(?:مش|لسه مش|لا مش) (?:عايز|عاوز|محتاج|هحجز)|not ready|don.t want to book/.test(normalizeTurn(text)))return false;return /(?:عايز|عاوز|عايزة|محتاج|حابب|يلا|تمام|طيب|خلينا|هن|ه)\s*(?:احجز|نحجز|نأكد|ناكد|اكد|ندفع|ادفع)|^(?:احجزلي|احجز لي|احجز|نحجز|اكد|أكد|خلاص موافق|تمام هحجز|book it|let's book|ready to book|i want to book)$/i.test(normalizeTurn(text))}
+export function isClosingRequest(text:string){if(/(?:مش|لسه مش|لا مش) (?:عايز|عاوز|محتاج|هحجز)|not ready|don.t want to book/.test(normalizeTurn(text)))return false;return /(?:عايز|عاوز|عايزة|محتاج|حابب|يلا|تمام|طيب|خلينا|هن|ه)\s*(?:احجز|نحجز|نأكد|ناكد|اكد|ندفع|ادفع)|^(?:احجزلي|احجز لي|احجز|نحجز|اكد|أكد|خلاص موافق|تمام هحجز|book it|let's book|ready to book|i want to book)$|^i want to book (?:[0-9]+|one|two|four|six) hours? of /i.test(normalizeTurn(text))}
 export function requiresProof(text:string){return /ليه (?:اختاركم|اجيلكم|احجز عندكم|اصور عندكم)|ايه (?:اللي )?(?:يميزكم|بيميزكم|مميز عندكم)|اشوف (?:شغلكم|اعمالكم|شغل سابق)|عين[ةه] من الشغل|شغل سابق|اعمال سابق[ةه]|بورتفوليو|portfolio|why (?:choose you|book with you)|show me (?:your|previous) work/.test(normalizeTurn(text))}

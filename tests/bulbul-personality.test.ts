@@ -86,7 +86,7 @@ test("count comparison does not mix reel-count packages with session rates",()=>
 test("larger duration is not sold as best fit when a customer asks for an exact shorter session",()=>{
  const larger={...opt,quantity:8,title:"لوكيشن 8 ساعات",price:3200,action:{kind:"book" as const,label:"Book",href:"/ar/sets",external:false}};
  const r=recommendationReply(q("عايز ساعتين لوكيشن"),{...result,service:"location",intent:"session",options:[larger]},2);
- assert.match(r.reply,/٨ ساعات بدل ساعتين/);
+ assert.match(r.reply,/ساعتين/);assert.doesNotMatch(r.reply,/٨ ساعات|8 ساعات/);
  assert.doesNotMatch(r.reply,/الأنسب|3200/);assert.deepEqual(r.verified,[]);
  assert.equal(r.actions.length,1);assert.equal(r.actions[0].kind,"quote");
 });
