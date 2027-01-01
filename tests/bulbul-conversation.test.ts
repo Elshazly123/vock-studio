@@ -266,3 +266,15 @@ test("preserve the actual keyword and avoid duplicating the invitation",()=>{
  const i=q("اقترح فكرة ريلز تجيب طلبات");
  assert.equal(salesEnding(i,"صوّر الكوب. ابعت كلمة بن"),"صوّر الكوب. ابعت كلمة بن");
 });
+import {catalogueIntent,lastUserText} from "../src/lib/bulbul-conversation";
+import {salesDialogue as routeDialogue} from "../src/lib/bulbul-intent";
+test("route competitor followup before catalogue, preserve explicit alternative requests",()=>{
+ const i=routeDialogue(q("عايز أصور ريلز لبيع القهوة بس مش عايز أظهر، اقترح فكرة قصيرة تجيب طلبات","صوّر البن","لقيت استوديو تاني أرخص في تصوير الريلز"));
+ assert.equal(chatScope("customer",i),"business");
+ assert.equal(catalogueIntent(lastUserText(i)),null);
+ assert.equal(catalogueIntent("لقيت استوديو تاني أرخص وريني بدائل"),"alternatives");
+ assert.equal(catalogueIntent("إيه أرخص باقة عندكم"),"alternatives");
+});
+test("remove model preamble and character limits",()=>{
+ assert.equal(salesEnding(q("اقترح فكرة ريلز تجيب طلبات"),"إعلان جاهز (أقل من مئة وتسعين حرف): صوّر البن. ابعت كلمة بن"),"صوّر البن. ابعت كلمة بن");
+});

@@ -1,4 +1,4 @@
-import {creativeExample} from "./bulbul-conversation";
+import {creativeExample,competitor} from "./bulbul-conversation";
 import type {ChatFact,ChatInput} from "./chat-policy";
 import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
@@ -22,7 +22,7 @@ export type ConversationReply={reply:string;actions:Action[];verified:ChatFact[]
 const reply=(text:string,actions:Action[]=[],deterministic=true,verified:ChatFact[]=[]):ConversationReply=>({reply:text,actions,verified,deterministic});
 const priceQuery=/سعر|اسعار|بكام|بكم|تكلف|فلوس|كام جنيه|price|cost|how much|rates?/i;
 const inclusionsQuery=/شامل|يشمل|تشمل|بتشمل|بيشمل|ايه مع|معاه|معدات|كاميرا|سكريبت|اضاءة|مايك|تسليم|ملفات|هل فيه|includes?|included|equipment|camera|script|lighting|microphone|deliverables?/i;
-const competitor=/ارخص (?:عند غيركم|بره|برا)|(?:لقيت |في |عند )(?:مكان|استوديو|ستوديو|حد).{0,30}ارخص|(?:غيركم|منافس|مكان تاني|ستوديو تاني).{0,25}ارخص|cheaper elsewhere|another studio.{0,30}cheaper/i;
+
 const objection=/غالي|غالية|غاليه|غالى|السعر عالي|سعره عالي|سعرها عالي|فوق الميزانيه|فوق الميزانية|ارخص|خصم|فصال|discount|too expensive|cheaper|lower price|offer me a deal|over budget/i;
 const detailRequest=/كل الاسعار|كل الباقات|تفاصيل|قارن|الفرق|ولا|compare|all (?:prices|packages)|details/i;
 export const isInclusionQuestion=(input:ChatInput)=>inclusionsQuery.test(question(input));

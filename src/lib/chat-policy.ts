@@ -199,13 +199,13 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
  const camera=cameraPreference(input);
  const constraint=camera==="faceless"?" Keep the customer off camera. Suggest a concrete shot sequence using their subject and goal.":camera==="presenter"?" On-camera presentation is now possible.":"";
  const repair=isMisunderstanding(current)?" Correct the last misunderstanding using the prior customer request. Give a different answer, never repeat the pitch.":"";
- const closing=skipClose.test(current)?" No sales close.":goal==="orders"&&creativeSalesRequest(current)?" Write a ready-to-use ad under 190 characters. Show the product in action and finish with the exact words viewers should send to order. Never say CTA or invent a deal.":"";
+ const closing=skipClose.test(current)?" No sales close.":goal==="orders"&&creativeSalesRequest(current)?" Answer in just two short natural sentences. First describe one specific shot of the product in use. Then quote the exact words inviting orders using a product keyword. No headings, production jargon, CTA labels, commentary, or invented offers.":"";
  return " Task: "+task+"."+closing+constraint+repair+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. Respect any limits on the closing line.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
 }
 export function salesEnding(input:ChatInput,text:string){
  const q=normalizeTurn(lastUserText(input));
  if(!creativeSalesRequest(q)||!dialogueBrief("customer",input).includes("goal signal: orders")||skipClose.test(q))return text;
- text=text.replace(/(?:^|[،, ]+)و?\s*(?:add (?:a )?)?\bCTA\b(?: بسيط| واضح| قوي)?/gi,"").trim()||text;
+ text=text.replace(/^إعلان جاهز(?:\s*\([^)]*\))?\s*[:：]\s*/,"").replace(/(?:^|[،, ]+)و?\s*(?:add (?:a )?)?\bCTA\b(?: بسيط| واضح| قوي)?/gi,"").trim()||text;
  if(/للطلب|اطلب|اطلبي|للحجز|احجز|راسلنا|ابعت(?:ي)?(?:لنا| لنا| كلمة)|place (?:an|your) order|order now|message us|dm us/i.test(normalizeTurn(text)))return text;
  const line=input.locale==="ar"?"«ابعتلنا رسالة بكلمة مهتم عشان توصلك تفاصيل الطلب».":"“Message us ORDER for ordering details.”";
  return text.length+line.length+2<=700?text+"\n"+line:text;
