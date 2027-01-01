@@ -39,3 +39,10 @@ for(const duration of ["ساعتين ونص","٢ ساعة وربع","1.5 hours",
   assert.equal(salesRequirements([...history,"٤ ساعات"],"reels").quantity,4);
  });
 }
+test("do not publish unverified product longevity or conversion promises",async()=>{
+ for(const content of ["صوّر الورد عشان تبرز الطراوة والريحة اللي بتدوم يومين. ابعتلنا العدد.","صوّر البوكيه. مبيعات مضمونة، ابعتلنا.","Show a flower that stays fresh for two days."]){
+  const reasons:string[]=[];
+  assert.equal(await requestChat("customer",input,[],"mock",async()=>Response.json({choices:[{finish_reason:"stop",message:{content}}]}),reason=>reasons.push(reason)),null);
+  assert.deepEqual(reasons,["creative_claim"]);
+ }
+});

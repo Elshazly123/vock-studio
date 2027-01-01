@@ -1,4 +1,4 @@
-import {noPitch as skipClose,orderGoal,weakCreativeReply} from "./bulbul-advice";
+import {noPitch as skipClose,orderGoal,weakCreativeReply,unsupportedPitch} from "./bulbul-advice";
 import {creativeExample} from "./bulbul-conversation";
 import {AI_MODEL,customerTopics,managerTopics,type CustomerTopic,type ManagerTopic,type Language} from "./ai-assistant-policy";
 import type {Audience,Control,Topic} from "./ai-foundation-policy";
@@ -201,7 +201,7 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
  const constraint=camera==="faceless"?" Keep the customer off camera. Suggest a concrete shot sequence using their subject and goal.":camera==="presenter"?" On-camera presentation is now possible.":"";
  const repair=isMisunderstanding(current)?" Correct the last misunderstanding using the prior customer request. Give a different answer, never repeat the pitch.":"";
  const closing=skipClose.test(current)?" No sales close.":goal==="orders"&&creativeSalesRequest(current)?" Answer in just two short natural sentences. Use spoken Egyptian Arabic for Arabic. Show one physically plausible detail a buyer cares about. Then quote the exact words inviting orders: a useful choice and one simple action. Example for clothing: «محتار في المقاس؟ ابعتلنا مقاسك ونساعدك تختار». Adapt to the product. Never ask for an address, phone or personal data. Avoid formal plurals, slogans and filler like تواصلوا للحصول عليها. No headings, production jargon, CTA labels, commentary, or invented offers.":"";
- return " Task: "+task+"."+closing+constraint+repair+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. Respect any limits on the closing line.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
+ return " Task: "+task+"."+closing+constraint+repair+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. Respect any limits on the closing line.":"")+" Avoid slogans. For creative copy describe only visible details. Never invent product properties, freshness, longevity, performance or guaranteed results. For a hook only, give one line with no explanation. Use the customer's actual product or ask for the single missing detail. ";
 }
 export function salesEnding(input:ChatInput,text:string){
  const q=normalizeTurn(lastUserText(input));
@@ -289,6 +289,7 @@ export async function requestChat(audience:Audience,input:ChatInput,facts:ChatFa
   if(explicitlyOutsideStudio(reply))return fail("outside_scope_reply");
   if(!groundedShortReply(reply,supplied,asksForAnalysis(lastUserText(input))?1100:undefined))return fail("grounding_or_length");
   const issue=responseIssue(reply,input);if(issue)return fail(issue);
+  if(audience==="customer"&&creativeSalesRequest(normalizeTurn(lastUserText(input)))&&unsupportedPitch(reply))return fail("creative_claim");
   if(audience==="customer"&&input.locale==="ar"&&weakCreativeReply(lastUserText(input),reply))return fail("creative_quality");
   return audience==="customer"?salesEnding(input,reply.trim()):reply.trim();
  }catch{return fail("transport_or_payload")}
