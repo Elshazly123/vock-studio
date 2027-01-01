@@ -3,7 +3,7 @@ import {allowedTopic,type Control} from "./ai-foundation-policy";
 export const managerModules=["bookings","finance","quotations","editing","marketing","health"] as const;
 export type ManagerModule=typeof managerModules[number];
 export type ManagerData={
- bookings:{todayCount:number;nextSevenCount:number;nextSevenHours:number;previousWeek:number;recentWeek:number;pendingReview:number;pendingDeposit:number;stalePending:number},
+ bookings:{reels30?:number;podcast30?:number;photo30?:number;location30?:number;editing30?:number;other30?:number;yesterdayCount?:number;priorWeekdayCount?:number;elapsedMonth?:number;priorElapsedMonth?:number;comparisonDays?:number;daysWithoutConfirmed?:number;todayCount:number;nextSevenCount:number;nextSevenHours:number;previousWeek:number;recentWeek:number;pendingReview:number;pendingDeposit:number;stalePending:number},
  finance:{monthSessions:number;monthValue:number;pastDueCount:number;pastDueAmount:number;bookingReceived:number;bookingRefunded:number;walletReceived:number;walletRefunded:number},
  quotations:{validOpen:number;expiring:number;expiredOpen:number;acceptedThisMonth:number},
  editing:{leadToday:number;leadLate:number;leadUnassigned:number;editToday:number;editLate:number;editUnassigned:number;rebookCandidates:number},
@@ -44,6 +44,19 @@ export function makeManagerReport(topic:ManagerTopic,l:Language,scopes:readonly 
    section(m,t("الجلسات المؤكدة غير المؤرشفة فقط. الأسبوع المقارن آخر 7 أيام مكتملة مقابل الـ7 السابقة.","Confirmed, non-archived sessions only. Compare the last seven complete days with the preceding seven."),[
     metric("مؤكد اليوم","Confirmed today",b.todayCount),metric("مؤكد من اليوم لـ7 أيام","Confirmed over next 7 days",b.nextSevenCount),metric("ساعات الفترة القادمة","Upcoming confirmed hours",b.nextSevenHours),metric("آخر 7 أيام مكتملة","Last 7 complete days",b.recentWeek),metric("الأسبوع السابق","Previous 7 days",b.previousWeek),metric("طلبات مراجعة من اليوم","Pending review (upcoming)",b.pendingReview),metric("عربون منتظر من اليوم","Pending deposit (upcoming)",b.pendingDeposit),metric("طلبات بتاريخ سابق","Past-date pending requests",b.stalePending)
    ]);
+   const metrics=sections[sections.length-1].metrics;
+   const mix=serviceMix(b,l);
+   if(mix)metrics.push(metric("جلسات مؤكدة حسب الخدمة · آخر ٣٠ يوم مكتمل","Confirmed sessions by service · last 30 complete days",mix));
+   if(b.yesterdayCount!=null&&b.priorWeekdayCount!=null)metrics.push(metric("أمس مقابل نفس اليوم الأسبوع الماضي","Yesterday vs same weekday last week",n(b.yesterdayCount)+" / "+n(b.priorWeekdayCount)));
+   if(b.comparisonDays&&b.elapsedMonth!=null&&b.priorElapsedMonth!=null){
+    metrics.push(metric("أول "+n(b.comparisonDays)+" يوم مكتمل من الشهر مقابل السابق","First "+n(b.comparisonDays)+" complete days vs prior month",n(b.elapsedMonth)+" / "+n(b.priorElapsedMonth)));
+    if(b.comparisonDays>=7&&b.priorElapsedMonth>=10&&b.elapsedMonth<b.priorElapsedMonth*.75)
+     add(m,"monthly-slowdown","watch",t("تراجع الجلسات الشهرية","Monthly session decline"),t(n(b.elapsedMonth)+" مقابل "+n(b.priorElapsedMonth)+" في أول "+n(b.comparisonDays)+" يوم من الشهرين.",n(b.elapsedMonth)+" vs "+n(b.priorElapsedMonth)+" in the first "+n(b.comparisonDays)+" days of each month."),t("راجع طلبات الحجز المعلقة قبل تعديل الأسعار","Review pending requests before changing prices"));
+   }
+   if(b.daysWithoutConfirmed!=null&&b.daysWithoutConfirmed<=7){
+    metrics.push(metric("أيام بلا جلسات مؤكدة خلال أسبوع من اليوم","Days without confirmed sessions in next 7 days",b.daysWithoutConfirmed));
+    if(b.daysWithoutConfirmed>=3)add(m,"schedule-review","watch",t("راجع فرص ملء الجدول","Review schedule gaps"),t(n(b.daysWithoutConfirmed)+" أيام بلا جلسات مؤكدة من السبعة القادمة. التوافر غير مضمون.",n(b.daysWithoutConfirmed)+" of the next seven days have no confirmed sessions. Availability is unverified."),t("راجع الإغلاقات ومواعيد السيتات قبل عرض أي موعد","Check closures and set calendars before offering times"));
+   }
    if(b.pendingReview>0)add(m,"booking-review","today",t("راجع طلبات التأكيد","Review confirmation requests"),t(n(b.pendingReview)+" طلب مراجعة بتاريخ اليوم أو بعده.",n(b.pendingReview)+" requests awaiting review, dated today or later."),t("فتح الطلبات لتدقيقها يدويًا","Review requests manually"),"/admin?section=bookings&task=review");
    if(b.pendingDeposit>0)add(m,"booking-deposit","today",t("تابع العربون المعلق","Follow up pending deposits"),t(n(b.pendingDeposit)+" طلب لم يصل لتأكيد الحجز.",n(b.pendingDeposit)+" requests are not yet confirmed."),t("راجع حالة العربون","Review deposit queue"),"/admin?section=bookings&task=deposit");
    if(b.stalePending>0)add(m,"booking-stale","watch",t("طلبات قديمة تحتاج مراجعة","Past-date pending requests"),t(n(b.stalePending)+" طلب بتاريخ سابق ما زال معلقًا.",n(b.stalePending)+" past-date requests remain pending."),t("راجع الحالة؛ لا تلغِ تلقائيًا","Review status; do not cancel automatically"));
@@ -107,4 +120,12 @@ export async function loadScopedManagerData<P>(scopes:readonly ManagerModule[],p
  const values=await Promise.allSettled(scopes.map(m=>readers[m](period)));
  for(let i=0;i<scopes.length;i++){const v=values[i];if(v.status==="fulfilled"&&v.value)Object.assign(result,{[scopes[i]]:v.value})}
  return result;
+}
+
+
+export function serviceMix(b:ManagerData["bookings"],l:Language){
+ const values=[b.reels30,b.podcast30,b.photo30,b.location30,b.editing30,b.other30];
+ if(values.some(x=>x==null||!Number.isSafeInteger(x)||x<0))return "";
+ const names=l==="ar"?["ريلز","بودكاست","فوتوغرافي","لوكيشن","مونتاج","غير مصنف"]:["Reels","Podcast","Photography","Location","Editing","Unclassified"];
+ return values.map((v,i)=>({v:v!,name:names[i]})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).map(x=>x.name+" "+new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG").format(x.v)).join(l==="ar"?"، ":", ")||(l==="ar"?"لا توجد جلسات مؤكدة":"No confirmed sessions");
 }

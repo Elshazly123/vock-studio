@@ -135,3 +135,30 @@ test("why this priority uses current evidence and a measurable check",()=>{
  assert.ok(r.reply.includes(top.evidence)&&r.reply.includes(top.check));
  assert.doesNotMatch(r.reply,/987654/);
 });
+
+test("calendar review ties scoped quotes and rebooking to gaps without exposing restricted signals",()=>{
+ const data={...sample,bookings:{...sample.bookings,daysWithoutConfirmed:4,comparisonDays:10,elapsedMonth:4,priorElapsedMonth:12,yesterdayCount:2,priorWeekdayCount:3}};
+ const full=snapshot(data);
+ assert.ok(full.report.alerts.some(a=>a.id==="monthly-slowdown"));
+ const plan=managerDecisions(full,"en").find(d=>d.id==="schedule-pipeline")!;
+ assert.match(plan.evidence,/Expiring quotes: 2.*Rebooking candidates: 3/);
+ assert.match(plan.action,/editing capacity/);
+ const limited=snapshot(data,["bookings"]);
+ const solo=managerDecisions(limited,"en").find(d=>d.id==="schedule-pipeline")!;
+ assert.doesNotMatch(JSON.stringify(solo),/quotes|editing|clients/i);
+ assert.match(managementReply(q("حلل الحجوزات"),limited)!.reply,/أمس.*٤ \/ ١٢/);
+ assert.match(managerDecisions(full,"en").find(d=>d.id==="collect")!.check,/2 pending deposits/);
+ assert.equal(chatScope("owner",q("فين الفرص الضايعة")),"business");
+});
+test("early month and missing calendar data do not trigger speculative alerts",()=>{
+ const s=snapshot({...sample,bookings:{...sample.bookings,comparisonDays:0,elapsedMonth:0,priorElapsedMonth:50}});
+ assert.ok(!s.report.alerts.some(a=>["monthly-slowdown","schedule-review"].includes(a.id)));
+ assert.match(managementReply(q("حلل الحجوزات"),s)!.reply,/اكتمال أول يوم/);
+});
+test("service ranking counts confirmed sessions, with no implied profit or hidden module access",()=>{
+ const data={...sample,bookings:{...sample.bookings,reels30:7,photo30:0,podcast30:2,location30:4,other30:0,editing30:0}};
+ const i=q("إيه أكتر خدمة مربحة؟");
+ assert.deepEqual(chatTopics("owner",i),["bookings"]);
+ assert.match(managementReply(i,snapshot(data))!.reply,/ريلز ٧.*لوكيشن ٤.*بودكاست ٢.*تكلفة/);
+ assert.doesNotMatch(managementReply(i,snapshot(data,["finance"]))!.reply,/ريلز/);
+});

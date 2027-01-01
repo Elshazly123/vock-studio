@@ -15,8 +15,16 @@ export function managerPeriods(now:Date){
 }
 type Periods=ReturnType<typeof managerPeriods>;
 async function bookings(p:Periods):Promise<ManagerData["bookings"]>{
+ const priorMonth=new Date(Date.UTC(p.month.getUTCFullYear(),p.month.getUTCMonth()-1,1));
+ const days=Math.min(p.today.getUTCDate()-1,(p.month.getTime()-priorMonth.getTime())/dayMs);
  const [r]=await prisma.$queryRaw<ManagerData["bookings"][]>`
- SELECT count(*) FILTER(WHERE status='confirmed' AND date=${p.today})::int "todayCount",
+ SELECT count(*) FILTER(WHERE status='confirmed' AND date=${new Date(p.today.getTime()-dayMs)})::int "yesterdayCount",
+ count(*) FILTER(WHERE status='confirmed' AND date=${new Date(p.today.getTime()-8*dayMs)})::int "priorWeekdayCount",
+ count(*) FILTER(WHERE status='confirmed' AND date>=${p.month} AND date<${new Date(p.month.getTime()+days*dayMs)})::int "elapsedMonth",
+ count(*) FILTER(WHERE status='confirmed' AND date>=${priorMonth} AND date<${new Date(priorMonth.getTime()+days*dayMs)})::int "priorElapsedMonth",
+ ${days}::int "comparisonDays",
+ (7-count(DISTINCT date) FILTER(WHERE status='confirmed' AND date>=${p.today} AND date<${p.nextSeven}))::int "daysWithoutConfirmed",
+ count(*) FILTER(WHERE status='confirmed' AND date=${p.today})::int "todayCount",
  count(*) FILTER(WHERE status='confirmed' AND date>=${p.today} AND date<${p.nextSeven})::int "nextSevenCount",
  coalesce(sum("tierHours") FILTER(WHERE status='confirmed' AND date>=${p.today} AND date<${p.nextSeven}),0)::int "nextSevenHours",
  count(*) FILTER(WHERE status='confirmed' AND date>=${p.priorWeek} AND date<${p.recentWeek})::int "previousWeek",
@@ -24,8 +32,19 @@ async function bookings(p:Periods):Promise<ManagerData["bookings"]>{
  count(*) FILTER(WHERE status='pending_verification' AND date>=${p.today})::int "pendingReview",
  count(*) FILTER(WHERE status='pending_deposit' AND date>=${p.today})::int "pendingDeposit",
  count(*) FILTER(WHERE status IN ('pending_verification','pending_deposit') AND date<${p.today})::int "stalePending"
- FROM public."Booking" WHERE "archivedAt" IS NULL AND ((status='confirmed' AND date>=${p.priorWeek} AND date<${p.nextSeven}) OR status IN ('pending_verification','pending_deposit'))`;
- return r;
+ FROM public."Booking" WHERE "archivedAt" IS NULL AND ((status='confirmed' AND date>=${priorMonth} AND date<${p.nextSeven}) OR status IN ('pending_verification','pending_deposit'))`;
+ const mix=await prisma.$queryRaw<{kind:string;total:number}[]>`
+ SELECT c.key AS kind,count(*)::int AS total FROM public."Booking" b
+ JOIN public."PricingCategory" c ON c.id=b."categoryId"
+ WHERE b.status='confirmed' AND b."archivedAt" IS NULL
+ AND b.date>=${new Date(p.today.getTime()-30*dayMs)} AND b.date<${p.today}
+ GROUP BY c.key`;
+ const counts={reels30:0,podcast30:0,photo30:0,location30:0,editing30:0,other30:0};
+ for(const {kind,total} of mix){
+  const key=kind==="reels"?"reels30":kind==="podcast"?"podcast30":kind==="location"?"location30":/^(photo|photography)([-_]|$)/.test(kind)?"photo30":/^(editing|edit)([-_]|$)/.test(kind)?"editing30":"other30";
+  counts[key]+=total;
+ }
+ return {...r,...counts};
 }
 async function finance(p:Periods):Promise<ManagerData["finance"]>{
  // Booking value, actual movements and historical balances are separate measures.

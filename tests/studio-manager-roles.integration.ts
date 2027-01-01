@@ -41,6 +41,8 @@ async function main(){
  const a=await report(owner,"overview");assert.equal(a.status,200);const o=await a.json();
  assert.deepEqual(modules(o),["bookings","finance","quotations","editing","marketing","health"]);
  assert.equal(o.modelCalls,0);assert.equal(metric(o,"editing","Repeat-booking candidates"),"1");assert.equal(metric(o,"bookings","Confirmed today"),"2");
+ assert.equal(metric(o,"bookings","Days without confirmed sessions in next 7 days"),"6");assert.ok(o.alerts.some((x:any)=>x.id==="schedule-review"));
+ assert.equal(metric(o,"bookings","Confirmed sessions by service · last 30 complete days"),"Unclassified 2");
  assert.equal(metric(o,"health","Confirmations delivered/read this month"),"1");assert.equal(metric(o,"health","Failed/rejected confirmations this month"),"0");assert.equal(metric(o,"health","Uncertain confirmations"),"1");
  assert.equal(metric(o,"health","Estimated WhatsApp cost · includes tests"),"USD 0.0120");
  assert.ok(o.alerts.some((x:any)=>x.id==="crm-repeat")&&o.alerts.some((x:any)=>x.id==="whatsapp-review"));pass("real repeat-candidate and WhatsApp aggregate measures");
