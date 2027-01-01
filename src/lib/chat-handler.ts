@@ -10,7 +10,7 @@ import {customerAnswer,customerRecommendation,customerCatalogueChoices,type Acti
 import {buildStudioManagerChatSnapshot} from "./studio-manager-data";
 import {limitIp,takePublicLimit,PUBLIC_WINDOW_MS} from "./public-limits";
 import {reserveModelCall} from "./ai-assistant-gateway";
-import {parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,recoverMisunderstoodQuestion,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
+import {responseIssue,parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,recoverMisunderstoodQuestion,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
 import {managementIntent,managementReply,wantsGoalData} from "./bulbul-management";
 import {lastUserText,catalogueIntent,dependentOfferQuery,repairFollowup} from "./bulbul-conversation";
 import {budgetFromTurn,turnQuantity,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
@@ -121,7 +121,8 @@ export async function handleChat(request:Request,audience:Audience){
   }
   if(!await valid())return assistantJson({error:"settings_changed"},409);
   await recordAiUsage(audience,topic,mode);
-  const resolved=answer??local;
+  const weak=!answer&&scope==="business"&&!deterministic?responseIssue(local,input):null;
+  const resolved=weak?(owner?(input.locale==="ar"?"تحب أراجع سبب التغيّر ولا أحدد أول خطوة للفريق؟":"Should I examine the change or identify the first team action?"):(input.locale==="ar"?"محتاج مقارنة في السعر، ولا ترشيح يناسب هدف التصوير؟":"Would a price comparison or a recommendation for your shoot help?")):answer??local;
   const followup=recovered?repairFollowup(input,owner,originalPreviousReply,resolved):null;
   const finalReply=followup??((recovered?(input.locale==="ar"?"حقك عليّ. ":"Sorry, I misunderstood. "):"")+resolved);
   return assistantJson({mode:followup?"conversation":displayMode??mode,reply:finalReply.slice(0,1600),actions:followup?[]:actions,verified:followup?[]:verified,model:mode==="ai"?"GPT-5 mini":null});

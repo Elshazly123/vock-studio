@@ -61,8 +61,8 @@ export function salesDialogue(input:ChatInput):ChatInput{
   const service=topics[0] as SalesService;
   const req=chatSalesRequirements(previous,service);
   const q=saleText(m.content);
-  const cap=q.match(/^(?:طب |طيب |لا )?(?:اخري |اقصي حاجه |حدي |my limit is |i can do )?(\d+)(?: جنيه| egp| ج)(?: بس| only)?$/)
-   ??q.match(/^(?:طب |طيب )?(?:اخري|حدي|اقصي حاج[هة]|my limit is|i can do) (\d+)$/);
+  const cap=q.match(/^(?:طب |طيب |لا )?(?:اخري|حدي|اقصي حاج[هة]|السقف|سقف الميزاني[هة]|ب?حد اقصي|مش هقدر (?:ادفع|ازود) (?:اكتر من|عن)|my (?:limit|budget) is|i can do|i can spend|i can only spend|at most|no more than) (\d+)(?: جنيه| egp| ج)?(?: بس| only)?$/)
+   ??q.match(/^(\d+)(?: جنيه| egp| ج)(?: بس| only)?$/);
   const edit=q.match(/^(?:طب |طيب |لا )?(?:خليهم|خليها|قصدي|اقصد|make it|i meant) (\d{1,3})(?: بس| only)?$/);
   let content=m.content;
   if(req.quantity&&!req.ambiguous&&/^(?:طب |طيب |اه |ايوه )?(?:نقلل|نقلله|نقلل العدد|نقلل المده|نقلل المدة|ينفع نقلل|reduce it|reduce the count|reduce the duration)$/.test(q))content="cheaper option smaller";

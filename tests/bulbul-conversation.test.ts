@@ -219,3 +219,19 @@ test("restaurant sales objective survives the follow-up even when the gateway fa
  assert.equal(chatPayload("customer",input,[]).max_completion_tokens,1024);
  assert.doesNotMatch(customerConversation(q(first,a.reply,"نغير الموضوع","تمام",next),["reels"],[catalog]).reply,/الطبق/);
 });
+
+import {dialogueBrief,responseIssue} from "../src/lib/chat-policy";
+test("brief tracks user goals only, including replacement, reset and negation",()=>{
+ assert.match(dialogueBrief("customer",q("عايز أزود الطلبات","هدفك انتشار","اديني مثال")),/goal signal: orders/);
+ assert.match(dialogueBrief("customer",q("عايز أزود الطلبات","رد","هدفي الانتشار")),/goal signal: awareness/);
+ assert.doesNotMatch(dialogueBrief("customer",q("عايز مبيعات","رد","نغير الموضوع","تمام","اديني مثال")),/goal signal/);
+ assert.doesNotMatch(dialogueBrief("customer",q("مش عايز انتشار")),/goal signal/);
+ assert.match(dialogueBrief("owner",q("ليه التحصيل قل")),/evidence/);
+});
+test("review blocks duplicate answers, empty clarification and unsupported action claims",()=>{
+ const input=q("عايز ريلز","راجع الباقات","طب ليه");
+ assert.equal(responseIssue("راجع الباقات!",input),"duplicate");
+ assert.equal(responseIssue("تم تأكيد حجزك",input),"unverified_action");
+ assert.equal(responseIssue("أنا معاك. ممكن توضح قصدك؟",input),"generic_clarification");
+ assert.equal(responseIssue("راجع الباقات",q("عايز ريلز","راجع الباقات","كرر")),null);
+});

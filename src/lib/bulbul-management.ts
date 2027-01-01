@@ -7,10 +7,10 @@ import {lastUserText,normalizeTurn,asksForAnalysis} from "./bulbul-conversation"
 export type ManagementIntent="direct"|"diagnosis"|"priority"|"plan"|"growth"|"goals";
 export function managementIntent(text:string):ManagementIntent{
  const q=normalizeTurn(text);
- if(/تارجت|تار?جيت|هدف الشهر|اهداف الشهر|الهدف الشهري|تحقيق الهدف|ناقصنا كام.*هدف|monthly target|monthly goal|target gap|goal progress/.test(q))return "goals";
- if(/(?:زود|ازود|نزيد|ازيد|نعلي|اعلي|زياد[ةه]|نرفع|ارفع|تحسين|حسن|نحسن|نطور|اطور|نضاعف|ننمي|نمو|boost|grow|increase|improve|more|growth).{0,45}(?:مبيعات|سيلز|حجوزات|ايراد|التحصيل|العملاء|sales|bookings|revenue|collections|clients)|(?:خط[ةه]|استراتيجي[ةه]|plan|strategy).{0,40}(?:مبيعات|سيلز|sales|growth|نمو)|ازاي نبيع اكتر|ازاي ابيع اكتر/.test(q))return "growth";
- if(/خط[ةه]|برنامج عمل|رتب.*(?:الشغل|اليوم|الاولويات)|خريطة طريق|اعمل ايه النهارده|اعمل ايه دلوقتي|نبدأ بايه|نشتغل علي ايه|action plan|daily plan|prioritize today|prioritise today|what should we do|roadmap/.test(q))return "plan";
- if(/اولوي|اهم (?:حاج[ةه]|مشكل[ةه]|قرار)|ابدأ بايه|اول حاج[ةه]|priority|priorities|top issue|first step|daily briefing/.test(q))return /اولويات|priorities|briefing/.test(q)?"plan":"priority";
+ if(/المستهدف|تارجت|تار?جيت|هدف الشهر|اهداف الشهر|الهدف الشهري|تحقيق الهدف|ناقصنا كام.*هدف|monthly target|monthly goal|target gap|goal progress/.test(q))return "goals";
+ if(/(?:مبيعات|حجوزات|عملاء) اكتر|(?:اكبر|نزود|نكبر) (?:ال)?(?:مبيعات|حجوزات)|(?:زود|ازود|نزيد|ازيد|نعلي|اعلي|زياد[ةه]|نرفع|ارفع|تحسين|حسن|نحسن|نطور|اطور|نضاعف|ننمي|نمو|boost|grow|increase|improve|more|growth).{0,45}(?:مبيعات|سيلز|حجوزات|ايراد|التحصيل|العملاء|sales|bookings|revenue|collections|clients)|(?:خط[ةه]|استراتيجي[ةه]|plan|strategy).{0,40}(?:مبيعات|سيلز|sales|growth|نمو)|ازاي نبيع اكتر|ازاي ابيع اكتر/.test(q))return "growth";
+ if(/رتب يومي|قسم(?:لي| لي)? (?:ال)?شغل|خط[ةه]|برنامج عمل|رتب.*(?:الشغل|اليوم|الاولويات)|خريطة طريق|اعمل ايه النهارده|اعمل ايه دلوقتي|نبدأ بايه|نشتغل علي ايه|action plan|daily plan|prioritize today|prioritise today|what should we do|roadmap/.test(q))return "plan";
+ if(/اولوي|اهم (?:حاج[ةه]|مشكل[ةه]|قرار)|ابدا بايه|اول حاج[ةه]|priority|priorities|top issue|first step|daily briefing/.test(q))return /اولويات|priorities|briefing/.test(q)?"plan":"priority";
  if(asksForAnalysis(q)||/موقفنا ايه|وضعنا ايه|نقط الضعف|نقاط الضعف|فين الخلل|ايه اللي ناقص|ازاي نصلح|diagnos|bottleneck|weakness/.test(q))return "diagnosis";
  return "direct";
 }
