@@ -3,7 +3,7 @@ import {AI_MODEL,customerTopics,managerTopics,type CustomerTopic,type ManagerTop
 import type {Audience,Control,Topic} from "./ai-foundation-policy";
 import {allowedTopic} from "./ai-foundation-policy";
 import {isClosingRequest,isAvailabilityQuestion,requiresProof} from "./bulbul-sales-context";
-import {managementIntent,isCrossFunctionalGrowth,isSalesAnalysis} from "./bulbul-management";
+import {serviceDemand,managementIntent,isCrossFunctionalGrowth,isSalesAnalysis} from "./bulbul-management";
 import {leadershipVoice,salesVoice,conciseVoice,groundedShortReply} from "./bulbul-personality";
 import {socialIntent,currentSocialIntent,isIdentityIntent,followsPriorScope,asksForAnalysis,lastUserText,hasCustomerBusinessSignal,explicitlyOutsideStudio,normalizeTurn,catalogueIntent,isMisunderstanding,dependentOfferQuery} from "./bulbul-conversation";
 export const CHAT_INPUT_BYTES=12000,CHAT_PAYLOAD_BYTES=10000,CHAT_USER_CHARS=600,CHAT_REPLY_CHARS=1600,CHAT_OUTPUT_TOKENS=512,CHAT_ANALYSIS_TOKENS=1024;
@@ -52,6 +52,7 @@ export const serviceTopics:CustomerTopic[]=["podcast","reels","location","photog
 export function explicitChatTopics(audience:Audience,q:string):Topic[]{
  if(socialIntent(q)||explicitlyOutsideStudio(q))return [];
  const s=q.normalize("NFKC").toLowerCase();
+ if(audience==="owner"&&serviceDemand(q))return ["bookings"];
  const matches=(audience==="owner"?ownerPatterns:customerPatterns).filter(([,r])=>r.test(s)).map(([topic])=>topic);
  if(audience==="owner"&&(isCrossFunctionalGrowth(q)||isSalesAnalysis(q)))return ["overview"];
  if(audience==="owner")return matches.length?matches:/ملخص|أولويات|اولويات|أهم حاجة|اهم حاجة|overview|priorities|review today|daily briefing/.test(s)?["overview"]:[];

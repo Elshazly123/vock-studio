@@ -1,3 +1,4 @@
+import {serviceMix} from "./studio-manager-policy";
 import type {ChatInput} from "./chat-policy";
 import type {ConversationReply} from "./bulbul-personality";
 import type {ManagerModule,ManagerReport,ManagerState} from "./studio-manager-policy";
@@ -5,11 +6,13 @@ import {goalModule,type GoalView} from "./bulbul-core-policy";
 import {lastUserText,normalizeTurn,asksForAnalysis} from "./bulbul-conversation";
 
 export type ManagementIntent="direct"|"diagnosis"|"priority"|"plan"|"growth"|"goals";
+export const serviceDemand=(text:string)=>/اكتر خدم|اكثر خدم|اعلي خدم|ترتيب الخدمات|اداء الخدمات|حسب الخدم|most (?:booked|popular|profitable) service|service mix|top service/.test(normalizeTurn(text));
 export function managementIntent(text:string):ManagementIntent{
  const q=normalizeTurn(text);
+ if(serviceDemand(text))return "diagnosis";
  if(/المستهدف|تارجت|تار?جيت|هدف الشهر|اهداف الشهر|الهدف الشهري|تحقيق الهدف|ناقصنا كام.*هدف|monthly target|monthly goal|target gap|goal progress/.test(q))return "goals";
  if(/(?:مبيعات|حجوزات|عملاء) اكتر|(?:اكبر|نزود|نكبر) (?:ال)?(?:مبيعات|حجوزات)|(?:زود|ازود|نزيد|ازيد|نعلي|اعلي|زياد[ةه]|نرفع|ارفع|تحسين|حسن|نحسن|نطور|اطور|نضاعف|ننمي|نمو|boost|grow|increase|improve|more|growth).{0,45}(?:مبيعات|سيلز|حجوزات|ايراد|التحصيل|العملاء|sales|bookings|revenue|collections|clients)|(?:خط[ةه]|استراتيجي[ةه]|plan|strategy).{0,40}(?:مبيعات|سيلز|sales|growth|نمو)|ازاي نبيع اكتر|ازاي ابيع اكتر/.test(q))return "growth";
- if(/رتب يومي|قسم(?:لي| لي)? (?:ال)?شغل|خط[ةه]|برنامج عمل|رتب.*(?:الشغل|اليوم|الاولويات)|خريطة طريق|اعمل ايه النهارده|اعمل ايه دلوقتي|نبدأ بايه|نشتغل علي ايه|action plan|daily plan|prioritize today|prioritise today|what should we do|roadmap/.test(q))return "plan";
+ if(/فرص (?:ضايعه|ضائعة|ضايعة|اعاده الحجز|اعادة الحجز)|فين الفرص|missed opportunities|رتب يومي|قسم(?:لي| لي)? (?:ال)?شغل|خط[ةه]|برنامج عمل|رتب.*(?:الشغل|اليوم|الاولويات)|خريطة طريق|اعمل ايه النهارده|اعمل ايه دلوقتي|نبدأ بايه|نشتغل علي ايه|action plan|daily plan|prioritize today|prioritise today|what should we do|roadmap/.test(q))return "plan";
  if(/اولوي|اهم (?:حاج[ةه]|مشكل[ةه]|قرار)|ابدا بايه|اول حاج[ةه]|priority|priorities|top issue|first step|daily briefing/.test(q))return /اولويات|priorities|briefing/.test(q)?"plan":"priority";
  if(asksForAnalysis(q)||/موقفنا ايه|وضعنا ايه|نقط الضعف|نقاط الضعف|فين الخلل|ايه اللي ناقص|ازاي نصلح|diagnos|bottleneck|weakness/.test(q))return "diagnosis";
  return "direct";
@@ -59,6 +62,22 @@ export function managerDecisions(snapshot:ManagementSnapshot,locale:ChatInput["l
  if(d.marketing){const v=d.marketing;
   if(v.visits>=20&&v.priorVisits>=20&&v.converted<=v.visits&&v.priorConverted<=v.priorVisits&&v.priorConverted/v.priorVisits-v.converted/v.visits>=.05)add("marketing","funnel-check",12,true,t("راجع التحويل قبل شراء زيارات أكتر","Review conversion before buying more visits"),t("نسبة الزيارات المرتبطة بحجز مؤكد "+n(100*v.converted/v.visits)+"% مقابل "+n(100*v.priorConverted/v.priorVisits)+"% في الفترة السابقة (زيارات بموافقة التتبع).",n(100*v.converted/v.visits)+"% of consenting visits linked to confirmed bookings vs "+n(100*v.priorConverted/v.priorVisits)+"% previously."),t("مسؤول التسويق يراجع مصادر الزيارات وتجربة فتح الحجز وسلوك التحويل؛ الارتباط مش دليل على السبب.","Marketing should review traffic sources, booking-flow openings and conversion; correlation is not causation."),t("المقياس: نسبة الزيارات المرتبطة بحجز مؤكد في فترة قابلة للمقارنة.","Measure linked confirmed-booking rate in a comparable window."));
  }
+ const gaps=d.bookings?.daysWithoutConfirmed;
+ if(gaps!=null&&gaps>=3&&gaps<=7){
+  const leads=d.editing?.rebookCandidates??0,offers=d.quotations?.expiring??0;
+  const pressure=d.editing?.editLate??0;
+  add("bookings","schedule-pipeline",offers||leads?4.5:9,true,t("استغلال فجوات الجدول","Review schedule opportunities"),
+   t(n(gaps)+" أيام بلا جلسات مؤكدة خلال أسبوع من اليوم.",n(gaps)+" days without confirmed sessions in the next week.")+
+   (offers?t(" عروض قرب الانتهاء: "," Expiring quotes: ")+n(offers)+".":"")+
+   (leads?t(" مرشحين لإعادة الحجز: "," Rebooking candidates: ")+n(leads)+".":""),
+   t("تحقق من التوافر والإغلاقات. ","Verify availability and closures. ")+(pressure?t("راجع قدرة المونتاج قبل وعد التسليم. ","Check editing capacity before promising delivery. "):"")+
+   (offers?t("راجع العروض الأقرب للانتهاء أولًا.","Review quotes nearest expiry first."):leads?t("راجع العملاء المناسبين لإعادة الحجز.","Review suitable repeat clients."):t("حدد السيتات القابلة للحجز.","Identify bookable sets.")),
+   t("المقياس: ساعات مؤكدة جديدة لنفس الفترة.","Measure new confirmed hours in that window."));
+ }
+ if(d.finance?.pastDueCount&&d.bookings?.pendingDeposit){
+  const collect=decisions.find(x=>x.id==="collect");
+  if(collect)collect.check+=t(" افصل المتأخر عن "+n(d.bookings.pendingDeposit)+" طلب مستني عربون؛ ما تحسبش العربون كتحصيل قبل تسجيله."," Separate overdue balances from "+n(d.bookings.pendingDeposit)+" pending deposits. Count only recorded receipts.");
+ }
  return decisions.sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id));
 }
 
@@ -66,7 +85,8 @@ function diagnosis(module:ManagerModule,data:ManagerState,l:ChatInput["locale"])
  const t=(a:string,b:string)=>l==="ar"?a:b,n=(v:number)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:1}).format(v),money=(v:number)=>n(v)+t(" جنيه"," EGP");
  if(module==="bookings"&&data.bookings){const b=data.bookings;
   const change=b.previousWeek>=5?t(" ("+(b.recentWeek>=b.previousWeek?"+":"")+n(100*(b.recentWeek-b.previousWeek)/b.previousWeek)+"%)."," ("+(b.recentWeek>=b.previousWeek?"+":"")+n(100*(b.recentWeek-b.previousWeek)/b.previousWeek)+"%)."):t("؛ الأساس صغير للحكم على اتجاه ثابت.","; baseline too small for a reliable trend.");
-  return t("الحجوزات: "+n(b.recentWeek)+" جلسة مؤكدة في آخر 7 أيام مكتملة مقابل "+n(b.previousWeek)+change+" القادم: "+n(b.nextSevenCount)+" جلسة مؤكدة، "+n(b.nextSevenHours)+" ساعة؛ مش نسبة إشغال.","Bookings: "+n(b.recentWeek)+" confirmed sessions vs "+n(b.previousWeek)+" in comparable seven-day windows"+change+" Upcoming: "+n(b.nextSevenCount)+" confirmed sessions, "+n(b.nextSevenHours)+" hours; not occupancy.");
+  return t("الحجوزات: "+n(b.recentWeek)+" جلسة مؤكدة في آخر 7 أيام مكتملة مقابل "+n(b.previousWeek)+change+" القادم: "+n(b.nextSevenCount)+" جلسة مؤكدة، "+n(b.nextSevenHours)+" ساعة؛ مش نسبة إشغال.","Bookings: "+n(b.recentWeek)+" confirmed sessions vs "+n(b.previousWeek)+" in comparable seven-day windows"+change+" Upcoming: "+n(b.nextSevenCount)+" confirmed sessions, "+n(b.nextSevenHours)+" hours; not occupancy.")+(b.yesterdayCount!=null&&b.priorWeekdayCount!=null?t(" أمس مقابل نفس اليوم الأسبوع الماضي: "," Yesterday vs same weekday last week: ")+n(b.yesterdayCount)+" / "+n(b.priorWeekdayCount)+".":"")+
+   (b.comparisonDays&&b.elapsedMonth!=null&&b.priorElapsedMonth!=null?t(" أول "+n(b.comparisonDays)+" يوم مكتمل من الشهر مقابل السابق: "," First "+n(b.comparisonDays)+" complete days vs prior month: ")+n(b.elapsedMonth)+" / "+n(b.priorElapsedMonth)+".":b.comparisonDays===0?t(" المقارنة الشهرية تبدأ بعد اكتمال أول يوم."," Monthly comparison starts after the first complete day."):"");
  }
  if(module==="finance"&&data.finance){const f=data.finance,net=f.bookingReceived+f.walletReceived-f.bookingRefunded-f.walletRefunded;
   return t("التحصيل: "+money(net)+" صافي حركة التحصيل هذا الشهر؛ قيمة الجلسات "+money(f.monthValue)+" تشمل المستقبل. المتبقي السابق "+money(f.pastDueAmount)+". الربح الفعلي يحتاج التكاليف.","Collections: "+money(net)+" recorded net cash this month; session value "+money(f.monthValue)+" includes future sessions. Past balances "+money(f.pastDueAmount)+". Actual profit requires costs.");
@@ -88,6 +108,10 @@ export function managementReply(input:ChatInput,s:ManagementSnapshot):Conversati
  const missing=s.report.unavailable.length?"\n"+t("بيانات مش متاحة: ","Unavailable: ")+s.report.unavailable.map(m=>moduleNames[m][l==="ar"?0:1]).join("، ")+".":"";
  const result=(reply:string,actions:ConversationReply["actions"]=[]):ConversationReply=>({reply:reply+missing,actions,verified:[],deterministic:true});
  if(!modules.length)return result(t("مش هقدر أبني قرار موثوق من غير بيانات متاحة. راجع الأقسام المطلوبة الأول.","No reliable decision is possible without available data. Check the requested sections."));
+ if(serviceDemand(lastUserText(input))){
+  const mix=data.bookings&&serviceMix(data.bookings,l);
+  return result((mix?t("الجلسات المؤكدة في آخر ٣٠ يوم مكتمل: ","Confirmed sessions in the last 30 complete days: ")+mix+". ":t("توزيع الجلسات مش متاح. ","Service breakdown unavailable. "))+t("تحديد الربحية محتاج تكلفة وإيراد كل خدمة.","Profitability requires costs and revenue per service."));
+ }
  const decisions=managerDecisions(s,l);
  const actionFor=(d:Decision)=>({label:d.title,href:d.href});
  const block=(d:Decision,full:boolean)=>d.title+": "+d.evidence+"\n"+d.action+(full?" "+d.check:"");
@@ -123,7 +147,8 @@ export function managementReply(input:ChatInput,s:ManagementSnapshot):Conversati
   const top=(cause?relevantDecisions.find(d=>d.id==="demand-drop"||d.id==="funnel-check"):undefined)??relevantDecisions[0];
   return result((facts.length?facts.join("\n"):t("المؤشرات المطلوبة مش متاحة في الأقسام المسموح بيها.","Requested indicators are not available in the permitted modules."))+(top?"\n"+t("قراري المقترح: ","Recommended decision: ")+top.action+" "+top.check:"\n"+t("مفيش مؤشر عاجل مثبت في الأقسام المقروءة. راجع الاتجاه في فترة مماثلة.","No verified urgent signal in the modules read. Review comparable periods."))+t("\nالأرقام لا تثبت السبب؛ نحتاج بيانات مسار الطلب والتشغيل المناسبة.","\nFigures do not establish causation; inspect the relevant request and operations records."),top?[actionFor(top)]:[]);
  }
- const chosen=decisions.slice(0,mode==="priority"?1:3);
+ const opportunities=/فرص|opportunities/.test(normalizeTurn(lastUserText(input)));
+ const chosen=(opportunities?decisions.filter(x=>x.growth&&x.id!=="collect"):decisions).slice(0,mode==="priority"?1:3);
  if(!chosen.length)return result(t("مفيش حالة عاجلة مثبتة في البيانات المتاحة. حافظ على المتابعة اليومية للحجوزات والتسليمات، وراجع أهداف الشهر.","No verified urgent condition in available data. Maintain daily booking and delivery checks and review monthly goals."),[goalAction]);
  return result(t(mode==="priority"?"أهم قرار دلوقتي:":"خطة العمل بالترتيب:",mode==="priority"?"Top decision now:":"Prioritized action plan:")+"\n"+chosen.map(d=>block(d,true)).join("\n")+(mode==="plan"?t("\nدي توصيات للتنفيذ بموافقة الإدارة، مش مهام اتنفذت.","\nThese are recommendations for management approval, not completed tasks."):""),chosen.map(actionFor));
 }
