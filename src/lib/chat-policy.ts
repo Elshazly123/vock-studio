@@ -1,3 +1,4 @@
+import {noPitch as skipClose,orderGoal,weakCreativeReply} from "./bulbul-advice";
 import {creativeExample} from "./bulbul-conversation";
 import {AI_MODEL,customerTopics,managerTopics,type CustomerTopic,type ManagerTopic,type Language} from "./ai-assistant-policy";
 import type {Audience,Control,Topic} from "./ai-foundation-policy";
@@ -174,13 +175,12 @@ const size=(v:unknown)=>new TextEncoder().encode(JSON.stringify(v)).byteLength;
 // Derive a short task brief from permission-filtered user turns only.
 // No free-form history is interpolated into system instructions.
 function creativeSalesRequest(q:string){
- return creativeExample(q)||/اقترح (?:لي )?فكر[هة]|اديني فكر[هة]|سكريبت|reel idea|write a script/.test(q);
+ return creativeExample(q)||/اقترح (?:لي )?فكر[هة]|اديني فكر[هة]|فكر[هة] ريلز?|هوك|افتتاحي[هة]|سكريبت|reel idea|write a script/.test(q);
 }
-const skipClose=/افتتاحي[هة] بس|هوك بس|hook only|(?:بدون|من غير|بلاش|مش عايز) (?:بيع|دعو[هة]?|cta|طلب شراء)|no cta|without a cta|no selling/i;
 export function dialogueBrief(audience:Audience,input:ChatInput){
  const current=normalizeTurn(lastUserText(input));
  const goals=[
-  [/طلبات|اوردر|مبيعات|ابيع|orders|sales|conversion/,"orders"],
+  [orderGoal,"orders"],
   [/وعي|انتشار|مشاهدات|awareness|reach/,"awareness"],
   [/ثقه|ثقة|مصداقي|trust|credibility/,"trust"],
  ] as const;
@@ -193,7 +193,7 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
   if(socialIntent(q)==="reset"||explicitlyOutsideStudio(q))break;
   const matches=goals.filter(([pattern])=>pattern.test(q));
   if(!matches.length)continue;
-  const intent=q.replace(/مش (?:عايز|عاوز|حابب) اظهر|without showing my face|don't want to appear/g,"");
+  const intent=q.replace(/مش (?:عايز|عاوز|حابب) اظهر|بدون ظهور|without showing my face|don't want to appear/g,"");
   if(matches.length===1&&!/مش |بلاش |not |don't |بدون /.test(intent))goal=matches[0][1];
   break;
  }
@@ -289,6 +289,7 @@ export async function requestChat(audience:Audience,input:ChatInput,facts:ChatFa
   if(explicitlyOutsideStudio(reply))return fail("outside_scope_reply");
   if(!groundedShortReply(reply,supplied,asksForAnalysis(lastUserText(input))?1100:undefined))return fail("grounding_or_length");
   const issue=responseIssue(reply,input);if(issue)return fail(issue);
+  if(audience==="customer"&&input.locale==="ar"&&weakCreativeReply(lastUserText(input),reply))return fail("creative_quality");
   return audience==="customer"?salesEnding(input,reply.trim()):reply.trim();
  }catch{return fail("transport_or_payload")}
 }
