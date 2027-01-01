@@ -189,3 +189,22 @@ test("a repeated generic clarification changes into useful domain guidance, with
  const second=conversationBoundaryReply(q("كلام غير واضح",first.reply,"كلام غير مفهوم"),false,"neutral");
  assert.notEqual(first.reply,second.reply);assert.match(second.reply,/أنا بلبل/);assert.deepEqual(second.actions,[]);assert.deepEqual(second.verified,[]);
 });
+
+import {dialogueLanguage} from "../src/lib/bulbul-conversation";
+test("language follows the user across numeric, mixed and corrective turns",()=>{
+ assert.equal(dialogueLanguage(q("How much for reels?","سعر","5000")),"en");
+ assert.equal(dialogueLanguage(q("How much?","ok","عايز Reels")),"ar");
+ assert.equal(dialogueLanguage(q("بالعربي","English","10")),"ar");
+ assert.equal(dialogueLanguage(q("بالانجليزي لو سمحت")),"en");
+});
+test("uncertain conversations surface one role-specific decision without fetching private facts",()=>{
+ const input=q("أنا محتار");
+ assert.match(conversationBoundaryReply(input,true,"neutral").reply,/الشغل المتأخر/);
+ assert.match(conversationBoundaryReply(input,false,"neutral").reply,/الهدف/);
+ assert.match(conversationBoundaryReply({...q("I am not sure"),locale:"en"},false,"neutral").reply,/goal/);
+});
+test("for a duration is not an or choice",()=>{
+ const input=q("I need a location for 2 hours with a budget of 1000 EGP");
+ assert.equal(chatRecommendationInput(input)?.quantity,2);
+ assert.equal(chatRecommendationInput(q("location for 2 or 4 hours")),null);
+});

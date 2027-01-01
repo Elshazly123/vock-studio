@@ -138,3 +138,16 @@ export function repairFollowup(input:ChatInput,owner:boolean,previousReply:strin
  if(intent==="alternatives")return ar?"حقك عليّ. محتاج بديل بنفس العدد والمدة، ولا ممكن نغيرهم عشان نوصل لسعر أقل؟":"Sorry. Do you need the same quantity and duration, or can we change them to lower the price?";
  return ar?"حقك عليّ. تقصد السعر نفسه، ولا تفاصيل الخدمة والترشيح الأنسب؟":"Sorry. Do you mean the price itself, or the service details and best fit?";
 }
+
+// Follow the user's language, ignoring assistant messages, short numbers and brand names.
+export function dialogueLanguage(input:ChatInput):ChatInput["locale"]{
+ for(const m of [...input.messages].reverse()){
+  if(m.role!=="user")continue;
+  const q=normalizeTurn(m.content);
+  if(/^(?:بالانجليزي|انجليزي|in english|english)(?: please| لو سمحت)?$/.test(q))return "en";
+  if(/^(?:بالعربي|بالمصري|عربي|in arabic|arabic)(?: please| لو سمحت)?$/.test(q))return "ar";
+  if(/[ء-ي]/.test(q))return "ar";
+  if(/\b(?:i|we|can|could|is|are|do|does|what|why|which|when|where|how|please|hello|hi|thanks|need|want|my|your|show|tell|give|help|compare|cheaper|alternatives|offers|prices|recommend|explain|yes|no)\b/.test(q))return "en";
+ }
+ return input.locale;
+}

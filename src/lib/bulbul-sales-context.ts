@@ -30,7 +30,7 @@ export function turnQuantity(text:string,service:SalesService):{quantity:number;
 }
 const budgetRE=new RegExp("(?:ميزاني(?:تي|ة|ه)|ميزانيه|معايا|معاي|حد اقصي|حدود|budget|up to|no more than)(?:\\s+(?:هي|عندي|حوالي|في حدود|is|of|around|max))?\\s*("+numberToken+")\\s*(الف|الاف|الفين|thousand|k)?(?=\\s|$|[.،؟?!])");
 const budgetSignal=/ميزان|معايا|معاي|حد اقصي|budget|up to|no more than/;
-const hasNegativeAmount=/مش (?:عايز|عاوز|محتاج|عايزة|اكتر من|اقل من|[0-9])|(?:ولا|or)\s+(?:[0-9]|خمسة|عشرة|five|ten)|(?:بين|from)\s+[0-9]+\s+(?:و|to|ل)\s*[0-9]+/;
+const hasNegativeAmount=/مش (?:عايز|عاوز|محتاج|عايزة|اكتر من|اقل من|[0-9])|(?:ولا|\bor)\s+(?:[0-9]|خمسة|عشرة|five|ten)|(?:بين|from)\s+[0-9]+\s+(?:و|to|ل)\s*[0-9]+/;
 export function budgetFromTurn(text:string):{specified:boolean;amount:number|null;clear?:boolean}{
  const q=saleText(text),m=q.match(budgetRE);
  if(/مش محدد ميزاني[ةه]|ميزاني[ةه] مفتوح[ةه]|ميزانيتي (?:لسه )?مش محدد[ةه]|مفيش ميزاني[ةه] محدد[ةه]|no (?:fixed )?budget/.test(q))return {specified:false,amount:null,clear:true};

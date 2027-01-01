@@ -90,12 +90,12 @@ async function main(){
  await db.depositPolicy.upsert({where:{id:"main"},update:{},create:{id:"main",standardPercent:20,lowLocationPercent:50,locationThreshold:1000,minimumAmount:0}});
  await db.pricingCategory.create({data:{id:"qa-sales-location",key:"location",label:"لوكيشن",labelEn:"Studio rental",includes:"[]",tiers:{create:[{id:"qa-sales-tier",hours:2,price:750,original:750},{id:"qa-sales-tier-1",hours:1,price:400,original:500},{id:"qa-sales-tier-4",hours:4,price:1450,original:1600}]}}});
  await db.aiControl.update({where:{id:"main"},data:{customerEnabled:true,customerTopics:["catalog","location","booking"],version:{increment:1}}});
- const saleInput={locale:"en",messages:[{role:"user",content:"عايز ساعتين لوكيشن معايا الف جنيه"}]};
+ const saleInput={locale:"en",messages:[{role:"user",content:"I need a location for 2 hours with a budget of 1000 EGP"}]};
  const saleReply=await request("/api/assistant/chat",undefined,saleInput);
  const sale=await saleReply.json();assert.equal(saleReply.status,200,"Synthetic sales response: "+String(sale.error??"unexpected"));
  assert.match(sale.reply,/duration matches/);assert.match(sale.verified[0].value,/750 EGP/);assert.equal(sale.model,null);assert.equal(sale.actions[0].kind,"book");
  const close=await request("/api/assistant/chat",undefined,{...saleInput,messages:[...saleInput.messages,{role:"assistant",content:sale.reply},{role:"user",content:"تمام احجز"}]});
- const closeAnswer=await close.json();assert.equal(close.status,200,"Synthetic closing response: "+String(closeAnswer.error??"unexpected"));assert.equal(closeAnswer.actions[0].kind,"book");assert.match(closeAnswer.verified[0].value,/750 EGP/);assert.equal(closeAnswer.model,null);
+ const closeAnswer=await close.json();assert.equal(close.status,200,"Synthetic closing response: "+String(closeAnswer.error??"unexpected"));assert.equal(closeAnswer.actions[0].kind,"book");assert.match(closeAnswer.verified[0].value,/٧٥٠ جنيه/);assert.equal(closeAnswer.model,null);
  // Regression from the actual customer screenshot: alternatives, offers,
  // and a correction in the SAME conversation. Real active catalogue prices.
  const dialogue:{role:"user"|"assistant";content:string}[]=[{role:"user",content:"عايز ساعتين لوكيشن ومعايا الف جنيه"},{role:"assistant",content:sale.reply}];
