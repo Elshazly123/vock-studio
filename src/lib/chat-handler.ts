@@ -1,3 +1,4 @@
+import {salesPlan} from "./bulbul-mind";
 import {qualityEvent,ticket} from "./bulbul-quality";
 import {salesDialogue,depositRequest} from "./bulbul-intent";
 import {dialogueLanguage} from "./bulbul-conversation";
@@ -113,7 +114,13 @@ export async function handleChat(request:Request,audience:Audience){
     if(requirements?.budget!=null&&!requirements.quantity&&/^budget [0-9]+$/.test(latest)){
      const service=services[0] as import("./sales-assistant-policy").SalesService;
      ({reply:local,actions}=catalogueDialogue(input.locale,"alternatives",service,await customerCatalogueChoices(service,input.locale,control),requirements));
-    }else ({reply:local,actions,verified,deterministic}=customerConversation(input,topics as CustomerTopic[],answers,requirements));
+    }else {
+     ({reply:local,actions,verified,deterministic}=customerConversation(input,topics as CustomerTopic[],answers,requirements));
+     // Model leads open consultations. Keep commercial answers and actions authoritative.
+     if(deterministic&&!actions.length&&!verified.length&&!rec&&!deposit&&!catalogue&&
+        !requirements?.quantity&&!requirements?.budgetSpecified&&services.length===1&&topics.length===1&&
+        salesPlan(scopedHistory(control,audience,input)).advice)deterministic=false;
+    }
    }
   }
   actions=[...new Map(actions.map(a=>[a.href,a])).values()].slice(0,6);

@@ -1,3 +1,4 @@
+import {biography} from "./bulbul-profile";
 import {sceneAdvice} from "./bulbul-advice";
 import {creativeExample,competitor} from "./bulbul-conversation";
 import type {ChatFact,ChatInput} from "./chat-policy";
@@ -40,6 +41,12 @@ function qualify(topic:CustomerTopic,l:Language){
  }
 }
 export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
+ const story=biography(question(input),input.locale==="ar");
+ if(story)return reply(story);
+ if(currentSocialIntent(input)==="identity_detail"&&/^(?:احكيلي اكتر|كمل|tell me more|go on)$/.test(question(input))){
+  const prev=input.messages.at(-3);
+  if(prev?.role==="user"&&biography(normalizeTurn(prev.content),true))return reply(biography("احكيلي قصتك",input.locale==="ar"));
+ }
  const kind=currentSocialIntent(input),l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
  if(!owner){
   const q=question(input);
