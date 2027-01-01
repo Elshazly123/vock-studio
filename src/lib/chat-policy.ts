@@ -4,7 +4,7 @@ import {allowedTopic} from "./ai-foundation-policy";
 import {isClosingRequest,isAvailabilityQuestion,requiresProof} from "./bulbul-sales-context";
 import {managementIntent,isCrossFunctionalGrowth,isSalesAnalysis} from "./bulbul-management";
 import {leadershipVoice,salesVoice,conciseVoice,groundedShortReply} from "./bulbul-personality";
-import {socialIntent,currentSocialIntent,isIdentityIntent,followsPriorScope,asksForAnalysis,lastUserText,hasCustomerBusinessSignal,explicitlyOutsideStudio,normalizeTurn} from "./bulbul-conversation";
+import {socialIntent,currentSocialIntent,isIdentityIntent,followsPriorScope,asksForAnalysis,lastUserText,hasCustomerBusinessSignal,explicitlyOutsideStudio,normalizeTurn,catalogueIntent,isMisunderstanding,dependentOfferQuery} from "./bulbul-conversation";
 export const CHAT_INPUT_BYTES=12000,CHAT_PAYLOAD_BYTES=10000,CHAT_USER_CHARS=600,CHAT_REPLY_CHARS=1600,CHAT_OUTPUT_TOKENS=512,CHAT_ANALYSIS_TOKENS=1024;
 export type ChatMessage={role:"user"|"assistant";content:string};
 export type ChatInput={locale:Language;messages:ChatMessage[]};
@@ -54,6 +54,14 @@ export function explicitChatTopics(audience:Audience,q:string):Topic[]{
  const matches=(audience==="owner"?ownerPatterns:customerPatterns).filter(([,r])=>r.test(s)).map(([topic])=>topic);
  if(audience==="owner"&&(isCrossFunctionalGrowth(q)||isSalesAnalysis(q)))return ["overview"];
  if(audience==="owner")return matches.length?matches:/ملخص|أولويات|اولويات|أهم حاجة|اهم حاجة|overview|priorities|review today|daily briefing/.test(s)?["overview"]:[];
+ const discovery=catalogueIntent(q);
+ if(discovery){
+  const services=matches.filter(t=>serviceTopics.includes(t as CustomerTopic));
+  if(services.length)return services;
+  if(discovery!=="alternatives"&&!dependentOfferQuery(q))return ["catalog"];
+  // Alternatives depend on the preceding request, not the word "available".
+  return [];
+ }
  const broad=/كل (?:الخدمات|الباقات)|إيه خدمات|ايه خدمات|خدمات الاستوديو|all (?:services|packages)|what services/.test(s);
  if(broad)return ["catalog",...matches.filter(t=>!serviceTopics.includes(t as CustomerTopic))];
  if(matches.length)return matches;
@@ -77,6 +85,7 @@ export function chatScope(audience:Audience,input:ChatInput):ChatScope{
  for(const m of [...input.messages.slice(0,-1)].reverse()){
   if(m.role!=="user")continue;
   const social=socialIntent(m.content);
+  if(social==="repair"&&isMisunderstanding(m.content))continue;
   if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair")break;
   if(social)continue;
   const previous=directChatScope(audience,m.content);
@@ -96,6 +105,7 @@ export function chatTopics(audience:Audience,input:ChatInput):Topic[]{
   for(const m of [...input.messages.slice(0,-1)].reverse()){
    if(m.role!=="user")continue;
    const social=socialIntent(m.content);
+   if(social==="repair"&&isMisunderstanding(m.content))continue;
    if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair"||explicitlyOutsideStudio(m.content))break;
    if(social)continue;
    const previous=explicitChatTopics("customer",m.content).filter(t=>serviceTopics.includes(t as CustomerTopic));
@@ -108,6 +118,7 @@ export function chatTopics(audience:Audience,input:ChatInput):Topic[]{
  for(const m of [...input.messages.slice(0,-1)].reverse()){
   if(m.role!=="user")continue;
   const social=socialIntent(m.content);
+  if(social==="repair"&&isMisunderstanding(m.content))continue;
   if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair")break;
   if(social)continue;
   if(explicitlyOutsideStudio(m.content))break;
@@ -116,6 +127,14 @@ export function chatTopics(audience:Audience,input:ChatInput):Topic[]{
   if(!followsPriorScope(m.content))break;
  }
  return fallback;
+}
+export function recoverMisunderstoodQuestion(audience:Audience,input:ChatInput):ChatInput|null{
+ if(!isMisunderstanding(lastUserText(input))||input.messages.length<3)return null;
+ const prior={...input,messages:input.messages.slice(0,-2)};
+ const request=lastUserText(prior);
+ if(socialIntent(request)||explicitlyOutsideStudio(request)||chatScope(audience,prior)!=="business")return null;
+ if(audience==="customer"&&(isClosingRequest(request)||chatTopics(audience,prior).includes("booking")))return null;
+ return prior;
 }
 export function chatTopic(audience:Audience,input:ChatInput):Topic{return chatTopics(audience,input)[0]}
 export function chatNeedsCustomerData(input:ChatInput){return chatScope("customer",input)==="business"}

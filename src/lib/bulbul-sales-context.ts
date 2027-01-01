@@ -1,5 +1,5 @@
 import type {SalesIntent,SalesService} from "./sales-assistant-policy";
-import {normalizeTurn} from "./bulbul-conversation";
+import {normalizeTurn,catalogueIntent} from "./bulbul-conversation";
 
 const words:Record<string,number>={
  "واحد":1,"واحدة":1,"اتنين":2,"اثنين":2,"تلاتة":3,"تلات":3,"ثلاثة":3,"ثلاث":3,"اربعة":4,"اربع":4,"خمسة":5,"خمس":5,"ستة":6,"ست":6,"سبعة":7,"سبع":7,"تمانية":8,"تماني":8,"ثمانية":8,"ثمان":8,"تسعة":9,"تسع":9,"عشرة":10,"عشر":10,"عشرين":20,"عشرون":20,"تلاتين":30,"ثلاثين":30,"خمسين":50,"مية":100,"مائة":100,
@@ -61,6 +61,6 @@ export function salesRequirements(turns:string[],service:SalesService):SalesRequ
  if(multiSession&&intent==="reels_count")ambiguous=true;
  return {quantity,intent,budget,budgetSpecified,ambiguous,multiSession};
 }
-export function isAvailabilityQuestion(text:string){return /متاح|فاضي|فاضية|فاضى|امتي|مواعيد|فيه وقت|availability|available|free slot|what time/i.test(normalizeTurn(text))}
+export function isAvailabilityQuestion(text:string){return !catalogueIntent(text)&&/متاح|فاضي|فاضية|فاضى|امتي|مواعيد|فيه وقت|availability|available|free slot|what time/i.test(normalizeTurn(text))}
 export function isClosingRequest(text:string){if(/(?:مش|لسه مش|لا مش) (?:عايز|عاوز|محتاج|هحجز)|not ready|don.t want to book/.test(normalizeTurn(text)))return false;return /(?:عايز|عاوز|عايزة|محتاج|حابب|يلا|تمام|طيب|خلينا|هن|ه)\s*(?:احجز|نحجز|نأكد|ناكد|اكد|ندفع|ادفع)|^(?:احجزلي|احجز لي|احجز|نحجز|اكد|أكد|خلاص موافق|تمام هحجز|book it|let's book|ready to book|i want to book)$/i.test(normalizeTurn(text))}
 export function requiresProof(text:string){return /ليه (?:اختاركم|اجيلكم|احجز عندكم|اصور عندكم)|ايه (?:اللي )?(?:يميزكم|بيميزكم|مميز عندكم)|اشوف (?:شغلكم|اعمالكم|شغل سابق)|عين[ةه] من الشغل|شغل سابق|اعمال سابق[ةه]|بورتفوليو|portfolio|why (?:choose you|book with you)|show me (?:your|previous) work/.test(normalizeTurn(text))}

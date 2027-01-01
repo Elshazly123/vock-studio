@@ -1,6 +1,6 @@
 import {chatTopics,chatScope,explicitChatTopics,serviceTopics,type ChatInput} from "./chat-policy";
 import type {CustomerTopic} from "./ai-assistant-policy";
-import {asksForRecommendation,socialIntent,isIdentityIntent,lastUserText,explicitlyOutsideStudio,followsPriorScope,asksForAnalysis,hasCustomerBusinessSignal} from "./bulbul-conversation";
+import {asksForRecommendation,socialIntent,isIdentityIntent,lastUserText,explicitlyOutsideStudio,followsPriorScope,asksForAnalysis,hasCustomerBusinessSignal,isMisunderstanding,catalogueIntent} from "./bulbul-conversation";
 import type {RecommendationInput,SalesService} from "./sales-assistant-policy";
 import {salesRequirements,turnQuantity,isAvailabilityQuestion,isClosingRequest} from "./bulbul-sales-context";
 export function chatSalesRequirements(input:ChatInput,service:SalesService){
@@ -8,6 +8,7 @@ export function chatSalesRequirements(input:ChatInput,service:SalesService){
  for(const m of [...input.messages].reverse()){
   if(m.role!=="user")continue;
   const social=socialIntent(m.content);
+  if(social==="repair"&&isMisunderstanding(m.content))continue;
   if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair")break;
   if(social)continue;
   if(explicitlyOutsideStudio(m.content))break;
@@ -20,7 +21,7 @@ export function chatSalesRequirements(input:ChatInput,service:SalesService){
 }
 export function chatRecommendationInput(input:ChatInput):RecommendationInput|null{
  const latest=lastUserText(input);
- if(chatScope("customer",input)!=="business")return null;
+ if(chatScope("customer",input)!=="business"||catalogueIntent(latest))return null;
  const all=chatTopics("customer",input),topics=all.filter(t=>serviceTopics.includes(t as CustomerTopic));
  if(topics.length!==1||all.some(t=>!serviceTopics.includes(t as CustomerTopic)&&t!=="booking")||all.includes("booking")&&(!isClosingRequest(latest)||isAvailabilityQuestion(latest)))return null;
  const service=topics[0] as SalesService;

@@ -88,7 +88,7 @@ async function main(){
  for(const answer of [targetAnswer,planAnswer])for(const privateValue of [fakeName,fakePhone,fakeEmail,"201000001111","qa-past"])assert.ok(!JSON.stringify(answer).includes(privateValue));
  // Exercise conversational selling against the synthetic live public catalogue.
  await db.depositPolicy.upsert({where:{id:"main"},update:{},create:{id:"main",standardPercent:20,lowLocationPercent:50,locationThreshold:1000,minimumAmount:0}});
- await db.pricingCategory.create({data:{id:"qa-sales-location",key:"location",label:"لوكيشن",labelEn:"Studio rental",includes:"[]",tiers:{create:{id:"qa-sales-tier",hours:2,price:750,original:750}}}});
+ await db.pricingCategory.create({data:{id:"qa-sales-location",key:"location",label:"لوكيشن",labelEn:"Studio rental",includes:"[]",tiers:{create:[{id:"qa-sales-tier",hours:2,price:750,original:750},{id:"qa-sales-tier-1",hours:1,price:400,original:500},{id:"qa-sales-tier-4",hours:4,price:1450,original:1600}]}}});
  await db.aiControl.update({where:{id:"main"},data:{customerEnabled:true,customerTopics:["catalog","location","booking"],version:{increment:1}}});
  const saleInput={locale:"en",messages:[{role:"user",content:"عايز ساعتين لوكيشن معايا الف جنيه"}]};
  const saleReply=await request("/api/assistant/chat",undefined,saleInput);
@@ -96,6 +96,27 @@ async function main(){
  assert.match(sale.reply,/duration matches/);assert.match(sale.verified[0].value,/750 EGP/);assert.equal(sale.model,null);assert.equal(sale.actions[0].kind,"book");
  const close=await request("/api/assistant/chat",undefined,{...saleInput,messages:[...saleInput.messages,{role:"assistant",content:sale.reply},{role:"user",content:"تمام احجز"}]});
  const closeAnswer=await close.json();assert.equal(close.status,200,"Synthetic closing response: "+String(closeAnswer.error??"unexpected"));assert.equal(closeAnswer.actions[0].kind,"book");assert.match(closeAnswer.verified[0].value,/750 EGP/);assert.equal(closeAnswer.model,null);
+ // Regression from the actual customer screenshot: alternatives, offers,
+ // and a correction in the SAME conversation. Real active catalogue prices.
+ const dialogue:{role:"user"|"assistant";content:string}[]=[{role:"user",content:"عايز ساعتين لوكيشن ومعايا الف جنيه"},{role:"assistant",content:sale.reply}];
+ const ask=async(content:string)=>{
+  dialogue.push({role:"user",content});
+  const r=await request("/api/assistant/chat",undefined,{locale:"ar",messages:[...dialogue]});
+  const answer=await r.json();assert.equal(r.status,200,"Customer conversation: "+String(answer.error??"unexpected"));
+  dialogue.push({role:"assistant",content:answer.reply});
+  return answer;
+ };
+ const alternatives=await ask("طيب اى البدائل");
+ assert.match(alternatives.reply,/٤٠٠ جنيه/);assert.match(alternatives.reply,/تغيير في المدة/);assert.doesNotMatch(alternatives.reply,/١٬٤٥٠ جنيه|ممكن توضح قصدك/);
+ const offers=await ask("اى العروض المتاحة حاليا");
+ assert.match(offers.reply,/٤٠٠ جنيه بدل ٥٠٠ جنيه/);assert.match(offers.reply,/١٬٤٥٠ جنيه بدل ١٬٦٠٠ جنيه/);assert.doesNotMatch(offers.reply,/التوافر بيتأكد من شاشة الحجز/);
+ // Simulate the prior broken reply to ensure recovery uses the USER question.
+ dialogue[dialogue.length-1].content="التوافر بيتأكد من شاشة الحجز.";
+ const repaired=await ask("لا انت مش فاهمنى");
+ assert.match(repaired.reply,/حقك عليّ/);assert.match(repaired.reply,/٤٠٠ جنيه بدل ٥٠٠ جنيه/);assert.doesNotMatch(repaired.reply,/ممكن توضح قصدك/);
+ assert.equal(repaired.model,null);
+ assert.ok(repaired.actions.every((a:any)=>!a.external));
+ console.log("PASS screenshot sales dialogue: contextual alternatives, current promotions from live test catalogue, correction and no fabricated discounts.");
  await db.aiControl.update({where:{id:"main"},data:{customerEnabled:false,customerTopics:[],version:{increment:1}}});
  console.log("PASS business intelligence: scoped owner goals and prioritized plan; natural-language customer quotation and closing against disposable live DB, no actions executed.");
 

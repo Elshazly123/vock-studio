@@ -53,7 +53,7 @@ export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
   case "thanks":return reply(t("تحت أمرك.","Anytime."));
   case "acknowledge":return reply(t("تمام يا فندم.","Sounds good."));
   case "defer":return reply(t("خد وقتك براحتك، أنا موجود لو احتجتني.","Take your time. I'm here if you need me."));
-  case "repair":return reply(t("معاك حق، خلّينا نرجع لسؤالك. قولّي قصدك إيه؟","You're right. Let's return to your question. What did you mean?"));
+  case "repair":return reply(owner?t("حقك عليّ. محتاج قرار، تحليل رقم معين، ولا مراجعة مشكلة في الشغل؟","Sorry about that. Do you need a decision, a specific metric, or help reviewing an operational issue?"):t("حقك عليّ. تقصد العروض والأسعار، ولا المقارنة بين الاختيارات؟","Sorry about that. Do you mean current offers and prices, or a comparison of options?"));
   case "reset":return reply(t("تمام، نتكلم في حاجة تانية.","Of course, let's start fresh."));
   default:return null;
  }

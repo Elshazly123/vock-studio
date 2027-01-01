@@ -6,9 +6,10 @@ import {readContactPackages} from "./contact-package-catalog";
 import {parseCategory,localizeCategory,cancellationPolicy,hasStudioWhatsApp,toWhatsappLink} from "./types";
 import {sessionTiers,sessionDuration} from "./public-package-catalog";
 import {localizedPublicPath} from "./public-language";
-import {permittedCategories,recommendSales,validPublicPrice,type RecommendationInput} from "./sales-assistant-policy";
+import {permittedCategories,recommendSales,validPublicPrice,serviceForCategory,type RecommendationInput} from "./sales-assistant-policy";
 import type {Control} from "./ai-foundation-policy";
 import type {CustomerTopic,Language} from "./ai-assistant-policy";
+import type {CatalogueChoice} from "./bulbul-catalogue-dialogue";
 export type Fact={label:string;value:string};
 export type Action={label:string;href:string;kind?:"book"|"contact"|"quote";external?:boolean};
 export type Answer={summary:string;facts:Fact[];actions:Action[]};
@@ -19,6 +20,28 @@ async function catalog(control:Control,topic:CustomerTopic){
  const keys=new Set(categories.map(c=>c.key));
  const offers=(await readContactPackages(prisma)).filter(o=>keys.has(o.serviceKey)&&validPublicPrice(o.price));
  return {categories,offers};
+}
+// Read the same active public catalogue as the website, without the FAQ's
+// 18-fact truncation or assuming an active package is a discounted promo.
+export async function customerCatalogueChoices(topic:CustomerTopic,l:Language,control:Control):Promise<CatalogueChoice[]>{
+ const {categories,offers}=await catalog(control,topic);
+ const result:CatalogueChoice[]=[];
+ for(const c of categories){
+  const service=serviceForCategory(c.key);if(!service)continue;
+  const label=localizeCategory(c,l).label;
+  for(const tier of sessionTiers(c))if(validPublicPrice(tier.price)){
+   result.push({id:"session:"+tier.id,service,intent:"session",quantity:tier.hours,title:label+" · "+sessionDuration(tier.hours,l),price:tier.price,original:validPublicPrice(tier.original)&&tier.original>tier.price?tier.original:null});
+  }
+ }
+ for(const offer of offers){
+  const c=categories.find(c=>c.key===offer.serviceKey),service=serviceForCategory(offer.serviceKey);
+  if(!c||!service||!Number.isSafeInteger(offer.quantity)||offer.quantity<1)continue;
+  const label=localizeCategory(c,l).label;
+  const unit=offer.unit==="reels"?offer.quantity+(l==="ar"?" ريلز":" reels"):sessionDuration(offer.quantity,l);
+  const title=label+" · "+(l==="ar"?"باقة ":"package ")+unit;
+  result.push({id:offer.id,service,intent:offer.unit==="reels"?"reels_count":"hours_package",quantity:offer.quantity,title:offer.name?title+" ("+offer.name.slice(0,60)+")":title,price:offer.price,original:null});
+ }
+ return result;
 }
 export async function customerRecommendation(input:RecommendationInput,control:Control){
  const [{categories,offers},policy,settings]=await Promise.all([catalog(control,input.service),getDepositPolicy(),getContactSettings()]);
@@ -46,3 +69,4 @@ export async function customerAnswer(topic:CustomerTopic,l:Language,control:Cont
  for(const o of offers.slice(0,8))facts.push({label:(o.name||localizeCategory(categories.find(c=>c.key===o.serviceKey)!,l).label)+" · "+o.quantity+(o.unit==="reels"?t(" ريلز"," reels"):t(" ساعة"," h"))+t(" · الحجز والدفع مع الفريق"," · booking/payment via studio team"),value:money(o.price,l)});
  return {summary:facts.length?t("دي الأسعار الحالية من الكتالوج. الباقات الخاصة والدفع الخاص بها مع فريق الاستوديو، والجلسات العادية من صفحة الحجز.","These are current catalogue prices. Custom packages and their payments are handled by the studio team; regular sessions use the booking page."):t("لا توجد أسعار متاحة لهذا الاختيار في المساعد حاليًا. راجع الكتالوج أو تواصل مع الفريق لعرض سعر.","No prices are currently available for this selection in the assistant. Review the catalogue or contact the team for a quote."),facts:facts.slice(0,18),actions};
 }
+

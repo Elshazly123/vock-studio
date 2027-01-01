@@ -4,13 +4,15 @@ import {managerAllowed,MONTHLY_MODEL_CALLS,type ManagerTopic,type CustomerTopic}
 import {assistantJson,readAssistantInput} from "./ai-assistant-http";
 import {getAiControl,recordAiUsage} from "./ai-foundation-store";
 import {type Audience} from "./ai-foundation-policy";
-import {customerAnswer,customerRecommendation,type Action} from "./ai-assistant-data";
+import {customerAnswer,customerRecommendation,customerCatalogueChoices,type Action} from "./ai-assistant-data";
 import {buildStudioManagerChatSnapshot} from "./studio-manager-data";
 import {limitIp,takePublicLimit,PUBLIC_WINDOW_MS} from "./public-limits";
 import {reserveModelCall} from "./ai-assistant-gateway";
-import {parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
+import {parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,recoverMisunderstoodQuestion,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
 import {managementIntent,managementReply,wantsGoalData} from "./bulbul-management";
-import {lastUserText} from "./bulbul-conversation";
+import {lastUserText,catalogueIntent,dependentOfferQuery} from "./bulbul-conversation";
+import {budgetFromTurn,turnQuantity,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
+import {catalogueDialogue} from "./bulbul-catalogue-dialogue";
 import {chatRecommendationInput,chatSalesRequirements} from "./bulbul-intent";
 import {customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
 export async function handleChat(request:Request,audience:Audience){
@@ -21,6 +23,11 @@ export async function handleChat(request:Request,audience:Audience){
   let input;try{input=parseChat(await readAssistantInput(request,CHAT_INPUT_BYTES))}catch{return assistantJson({error:"invalid_request"},400)}
   if(!input)return assistantJson({error:"invalid_request"},400);
   if(input.messages.some(m=>privateText(m.content)))return assistantJson({error:"privacy"},400);
+  // A correction asks us to re-answer the preceding question, not to ask
+  // the customer to repeat the same information. No prior assistant figures
+  // are trusted and every recovered question is permission/rate checked.
+  const recovered=recoverMisunderstoodQuestion(audience,input);
+  if(recovered)input=recovered;
   const now=new Date(),limits={ip:limitIp,key:takePublicLimit},ownerId=owner?user!.id:null;
   if(!await takeChatAllowance(ownerId,"total",limits,now)){
    const retryAfter=retryAfterWindow(now,PUBLIC_WINDOW_MS);
@@ -48,8 +55,21 @@ export async function handleChat(request:Request,audience:Audience){
    if(report.unavailable.length)facts.push({label:"Unavailable modules",value:report.unavailable.join(", ")});
    ({reply:local,actions,verified,deterministic}=managementReply(input,snapshot)??managerConversation(input,report));
   }else{
+   const catalogue=catalogueIntent(lastUserText(input));
+   const catalogTopics=topics.filter(t=>t==="catalog"||serviceTopics.includes(t as CustomerTopic));
    const rec=chatRecommendationInput(input);
-   if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
+   if(catalogue&&catalogTopics.length){
+    const choices=(await Promise.all(catalogTopics.map(t=>customerCatalogueChoices(t as CustomerTopic,input.locale,control)))).flat();
+    const selection=catalogTopics.length===1?catalogTopics[0] as CustomerTopic:"catalog";
+    const latestText=lastUserText(input);
+    const service=selection==="catalog"?null:selection as import("./sales-assistant-policy").SalesService;
+    const directBudget=budgetFromTurn(latestText);
+    let requirements:SalesRequirements|undefined=service&&(catalogue==="alternatives"||dependentOfferQuery(latestText)||turnQuantity(latestText,service))?chatSalesRequirements(input,service):service?salesRequirements([latestText],service):undefined;
+    // A broad query with an explicit cap still respects it, without inferring
+    // a particular service or duration from an unrelated previous subject.
+    if(!requirements&&directBudget.specified)requirements={quantity:null,intent:"session",budget:directBudget.amount,budgetSpecified:true,ambiguous:false,multiSession:false};
+    ({reply:local,actions,verified,deterministic}=catalogueDialogue(input.locale,catalogue,selection,choices,requirements));
+   }else if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
     const result=await customerRecommendation(rec,control);
     ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity,rec.budget));
    }else{
@@ -89,7 +109,8 @@ export async function handleChat(request:Request,audience:Audience){
   }
   if(!await valid())return assistantJson({error:"settings_changed"},409);
   await recordAiUsage(audience,topic,mode);
-  return assistantJson({mode:displayMode??mode,reply:answer??local.slice(0,1600),actions,verified,model:mode==="ai"?"GPT-5 mini":null});
+  const finalReply=(recovered?(input.locale==="ar"?"حقك عليّ. ":"Sorry, I misunderstood. "):"")+(answer??local);
+  return assistantJson({mode:displayMode??mode,reply:finalReply.slice(0,1600),actions,verified,model:mode==="ai"?"GPT-5 mini":null});
  }catch{return assistantJson({error:"unavailable"},503)}
 }
 
