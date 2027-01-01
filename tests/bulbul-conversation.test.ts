@@ -278,3 +278,27 @@ test("route competitor followup before catalogue, preserve explicit alternative 
 test("remove model preamble and character limits",()=>{
  assert.equal(salesEnding(q("اقترح فكرة ريلز تجيب طلبات"),"إعلان جاهز (أقل من مئة وتسعين حرف): صوّر البن. ابعت كلمة بن"),"صوّر البن. ابعت كلمة بن");
 });
+const weakAd="لقطة قريبة جداً لكوب قهوة وبخار نازل وإيد برا الكادر. اطلبوا القهوة بتاعتنا واتواصلوا للحصول عليها";
+for(const [product,detail] of [["القهوة","البن"],["الشنط","المقاس"],["العطور","ريحة"],["الكنب","الحيطة"]])test("replace generic plural sales filler with a useful buyer choice: "+product,()=>{
+ const i=q("عايز أصور ريلز لبيع "+product+" بس مش عايز أظهر، اقترح فكرة قصيرة تجيب طلبات");
+ const out=salesEnding(i,weakAd);
+ assert.ok(out.includes(detail));assert.doesNotMatch(out,/للحصول|بخار نازل|خصم|CTA/);assert.ok(out.length<170);
+ assert.equal(salesEnding(i,out),out);
+});
+test("retain a specific customer keyword and avoid imposing a product style",()=>{
+ const i=q("اقترح فكرة ريلز للقهوة تجيب طلبات");
+ const ad="صب القهوة في الفنجان. ابعتلنا كلمة مزاج";
+ assert.equal(salesEnding(i,ad),ad);
+ assert.doesNotMatch(salesEnding(q("اقترح فكرة ريلز لاتيه تجيب طلبات"),"اطلبوا الآن"),/طحن البن/);
+});
+for(const turn of ["هفكر","مش دلوقتي","مش عايز أحجز دلوقتي","خليني أفكر","هفكر وارجعلك"])test("no pressure after "+turn,()=>{
+ const r=socialReply(q("عايز 5 ريلز","تمام",turn))!;
+ assert.equal(r.actions.length,0);assert.doesNotMatch(r.reply,/حجز|خصم|؟/);
+});
+for(const [decision,expected] of [["اه","الملفات الخام"],["لا","المونتاج"]])test("competing shoot-only quote follow-up "+decision,()=>{
+ const i=q("لقيت استوديو تاني أرخص في تصوير الريلز","شامل إيه؟","تصوير بس");
+ const r=socialReply(i)!;
+ assert.match(r.reply,/هتمنتج بنفسك/);assert.equal(r.actions.length,0);
+ const follow=socialReply(q(...i.messages.map(m=>m.content),r.reply,decision))!;
+ assert.ok(follow.reply.includes(expected));assert.doesNotMatch(follow.reply,/جنيه|خصم|مضمون/);
+});
