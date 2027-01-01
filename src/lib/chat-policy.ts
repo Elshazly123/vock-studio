@@ -4,7 +4,7 @@ import type {Audience,Control,Topic} from "./ai-foundation-policy";
 import {allowedTopic} from "./ai-foundation-policy";
 import {isClosingRequest,isAvailabilityQuestion,requiresProof} from "./bulbul-sales-context";
 import {serviceDemand,managementIntent,isCrossFunctionalGrowth,isSalesAnalysis} from "./bulbul-management";
-import {leadershipVoice,salesVoice,conciseVoice,groundedShortReply} from "./bulbul-personality";
+import {cameraPreference,leadershipVoice,salesVoice,conciseVoice,groundedShortReply} from "./bulbul-personality";
 import {socialIntent,currentSocialIntent,isIdentityIntent,followsPriorScope,asksForAnalysis,lastUserText,hasCustomerBusinessSignal,explicitlyOutsideStudio,normalizeTurn,catalogueIntent,isMisunderstanding,dependentOfferQuery} from "./bulbul-conversation";
 export const CHAT_INPUT_BYTES=12000,CHAT_PAYLOAD_BYTES=10000,CHAT_USER_CHARS=600,CHAT_REPLY_CHARS=1600,CHAT_OUTPUT_TOKENS=512,CHAT_ANALYSIS_TOKENS=1024;
 export type ChatMessage={role:"user"|"assistant";content:string};
@@ -191,7 +191,10 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
   if(matches.length===1&&!/مش |بلاش |not |don't |بدون /.test(q))goal=matches[0][1];
   break;
  }
- return " Task: "+task+"."+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. End creative examples with a specific action toward that goal.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
+ const camera=cameraPreference(input);
+ const constraint=camera==="faceless"?" Keep the customer off camera. Suggest a concrete shot sequence using their subject and goal.":camera==="presenter"?" On-camera presentation is now possible.":"";
+ const repair=isMisunderstanding(current)?" Correct the last misunderstanding using the prior customer request. Give a different answer, never repeat the pitch.":"";
+ return " Task: "+task+"."+constraint+repair+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. End creative examples with a specific action toward that goal.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
 }
 export function salesEnding(input:ChatInput,text:string){
  const q=normalizeTurn(lastUserText(input));

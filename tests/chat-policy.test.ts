@@ -98,3 +98,26 @@ test("owner conversation routes WhatsApp and returning-client analysis to establ
  assert.ok(chatTopics("owner",q("فرص إعادة الحجز إيه؟")).includes("editing"));
  assert.equal(chatAllowed({...control,managerTopics:["overview","bookings"]},"owner",q("حالة واتساب إيه؟")),false);
 });
+test("sales brief retains the customer's camera constraint, ignores assistant guesses and accepts corrections",()=>{
+ const messages=[{role:"user",content:"عايز أصور ريلز لمنتجاتي بس مش عايز أظهر"},{role:"assistant",content:"ممكن تظهر"},{role:"user",content:"اقترح فكرة"}];
+ const brief=()=>chatPayload("customer",parseChat({locale:"ar",messages})!,[]).messages[0].content;
+ assert.match(brief(),/Keep the customer off camera/);
+ messages[2].content="غيرت رأيي ممكن أظهر";
+ assert.doesNotMatch(brief(),/Keep the customer off camera/);
+ assert.match(brief(),/On-camera presentation/);
+});
+import {customerConversation} from "../src/lib/bulbul-personality";
+test("faceless reel consultation reaches the model once and has a usable offline answer",async()=>{
+ const chat=parseChat({locale:"ar",messages:[{role:"user",content:"عايز أصور ريلز لمنتجاتي بس مش عايز أظهر"}]})!;
+ const local=customerConversation(chat,["reels"],[{summary:"",facts:[],actions:[]}]);
+ assert.equal(local.deterministic,false);
+ assert.match(local.reply,/من غير ما تظهر/);
+ let calls=0;
+ const answer="صوّر المنتج وهو بيتستخدم بلقطات قريبة من غير ما وشك يظهر.";
+ assert.equal(await requestChat("customer",chat,[],"mock",async(_,init)=>{
+  calls++;
+  assert.match(String(init?.body),/Keep the customer off camera/);
+  return Response.json({choices:[{finish_reason:"stop",message:{content:answer}}]});
+ }),answer);
+ assert.equal(calls,1);
+});
