@@ -203,3 +203,8 @@ test("uncertain conversations surface one role-specific decision without fetchin
  assert.match(conversationBoundaryReply(input,false,"neutral").reply,/الهدف/);
  assert.match(conversationBoundaryReply({...q("I am not sure"),locale:"en"},false,"neutral").reply,/goal/);
 });
+test("for a duration is not an or choice",()=>{
+ const input=q("I need a location for 2 hours with a budget of 1000 EGP");
+ assert.equal(chatRecommendationInput(input)?.quantity,2);
+ assert.equal(chatRecommendationInput(q("location for 2 or 4 hours")),null);
+});
