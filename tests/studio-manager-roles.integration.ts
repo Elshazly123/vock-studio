@@ -95,6 +95,16 @@ async function main(){
  const saleInput={locale:"en",messages:[{role:"user",content:"I need a location for 2 hours with a budget of 1000 EGP"}]};
  const saleReply=await request("/api/assistant/chat",undefined,saleInput);
  const sale=await saleReply.json();assert.equal(saleReply.status,200,"Synthetic sales response: "+String(sale.error??"unexpected"));
+ const feedbackPath="/api/assistant/feedback";
+ const vote={token:sale.feedback,vote:"misread"};
+ assert.equal((await request(feedbackPath,undefined,{...vote,text:"not allowed"})).status,400);
+ assert.equal((await request(feedbackPath,undefined,{...vote,token:vote.token+"x"})).status,403);
+ assert.equal((await request(feedbackPath,undefined,{...vote,token:targetAnswer.feedback})).status,403);
+ assert.equal((await request(feedbackPath,owner,{token:targetAnswer.feedback,vote:"helpful"})).status,200);
+ const codes=await Promise.all([1,2].map(async()=> (await request(feedbackPath,undefined,vote)).status));
+ assert.deepEqual(codes.sort(),[200,409]);
+ assert.equal((await db.aiUsageHour.aggregate({_sum:{hits:true},where:{audience:"customer",outcome:"quality_misread"}}))._sum.hits,1);
+ pass("anonymous feedback, signed receipt, concurrent replay and owner isolation");
  assert.match(sale.reply,/duration matches/);assert.match(sale.verified[0].value,/750 EGP/);assert.equal(sale.model,null);assert.equal(sale.actions[0].kind,"book");
  const close=await request("/api/assistant/chat",undefined,{...saleInput,messages:[...saleInput.messages,{role:"assistant",content:sale.reply},{role:"user",content:"تمام احجز"}]});
  const closeAnswer=await close.json();assert.equal(close.status,200,"Synthetic closing response: "+String(closeAnswer.error??"unexpected"));assert.equal(closeAnswer.actions[0].kind,"book");assert.match(closeAnswer.verified[0].value,/٧٥٠ جنيه/);assert.equal(closeAnswer.model,null);

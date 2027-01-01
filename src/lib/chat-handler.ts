@@ -1,3 +1,4 @@
+import {qualityEvent,ticket} from "./bulbul-quality";
 import {salesDialogue} from "./bulbul-intent";
 import {dialogueLanguage} from "./bulbul-conversation";
 import {takeChatAllowance,retryAfterWindow} from "./chat-rate-policy";
@@ -103,6 +104,7 @@ export async function handleChat(request:Request,audience:Audience){
    return latest.version===control.version&&chatAllowed(latest,audience,input)&&latest.modelMonthlyLimit===control.modelMonthlyLimit;
   };
   if(!await valid())return assistantJson({error:"settings_changed"},409);
+  let failure="";
   let answer:string|null=null,mode:"local"|"ai"|"unavailable"="local";
   // Monthly reservations and the request size ceiling are unchanged. Analysis may
   // use 1024 completion tokens instead of 512 to leave room for final text. At the
@@ -115,7 +117,7 @@ export async function handleChat(request:Request,audience:Audience){
    if(token&&await reserveModelCall(limit)){
     await recordAiUsage(audience,topic,"model_reserved");
     if(!await valid())return assistantJson({error:"settings_changed"},409);
-    answer=await requestChat(audience,scopedHistory(control,audience,input),facts,token,fetch,reason=>console.warn("[bulbul] model fallback:",reason));
+    answer=await requestChat(audience,scopedHistory(control,audience,input),facts,token,fetch,reason=>{failure=reason;console.warn("[bulbul] model fallback:",reason)});
     if(answer)mode="ai";
    }else console.warn("[bulbul] model fallback:",token?"quota_unavailable":"project_token_unavailable");
   }
@@ -125,7 +127,11 @@ export async function handleChat(request:Request,audience:Audience){
   const resolved=weak?(owner?(input.locale==="ar"?"تحب أراجع سبب التغيّر ولا أحدد أول خطوة للفريق؟":"Should I examine the change or identify the first team action?"):(input.locale==="ar"?"محتاج مقارنة في السعر، ولا ترشيح يناسب هدف التصوير؟":"Would a price comparison or a recommendation for your shoot help?")):answer??local;
   const followup=recovered?repairFollowup(input,owner,originalPreviousReply,resolved):null;
   const finalReply=followup??((recovered?(input.locale==="ar"?"حقك عليّ. ":"Sorry, I misunderstood. "):"")+resolved);
-  return assistantJson({mode:followup?"conversation":displayMode??mode,reply:finalReply.slice(0,1600),actions:followup?[]:actions,verified:followup?[]:verified,model:mode==="ai"?"GPT-5 mini":null});
+  const signal=failure||weak||(followup?"duplicate":recovered?"repair":mode==="unavailable"?"gateway":displayMode==="limited"?"limited":"");
+  const category=["duplicate","repair","unverified_action","generic_clarification","grounding_or_length","completion_limit","limited"].includes(signal)?signal:signal?"gateway":"";
+  const label=scope==="business"?topic:owner?"overview":"catalog";
+  await Promise.all(["reply",...(category?[category]:[])].map(k=>qualityEvent(audience,label,k))).catch(()=>console.warn("[bulbul] quality counters unavailable"));
+  return assistantJson({feedback:ticket(audience,label),mode:followup?"conversation":displayMode??mode,reply:finalReply.slice(0,1600),actions:followup?[]:actions,verified:followup?[]:verified,model:mode==="ai"?"GPT-5 mini":null});
  }catch{return assistantJson({error:"unavailable"},503)}
 }
 

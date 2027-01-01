@@ -9,7 +9,7 @@ import "./chat-widget.css";
 type Action={label:string;href:string;kind?:string;external?:boolean};
 type Verified={label:string;value:string};
 type Brief={day:string;sections:unknown[];unavailable:string[];alerts:{title:string;reason:string;href:string;action:string;severity:string}[]};
-type Turn=ChatMessage&{verified?:Verified[];mode?:"ai"|"local"|"unavailable"|"conversation"|"limited";actions?:Action[];error?:boolean};
+type Turn=ChatMessage&{feedback?:string;verified?:Verified[];mode?:"ai"|"local"|"unavailable"|"conversation"|"limited";actions?:Action[];error?:boolean};
 export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean}){
  const t=(a:string,b:string)=>ar?a:b,id=useId();
  const [open,setOpen]=useState(false),[expanded,setExpanded]=useState(false),[turns,setTurns]=useState<Turn[]>([]),[draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -80,7 +80,7 @@ export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean})
     if(r.status===403)throw Error(t("المساعد أو القسم ده مش متاح حاليًا.","This assistant or topic is currently unavailable."));
     throw Error(t("تعذر الرد. جرّب مرة تانية.","Couldn't respond. Please retry."));
    }
-   if(active.current===controller)setTurns([...next,{role:"assistant",content:j.reply,mode:j.mode,actions:Array.isArray(j.actions)?j.actions:[],verified:Array.isArray(j.verified)?j.verified:[]}]);
+   if(active.current===controller)setTurns([...next,{role:"assistant",content:j.reply,feedback:j.feedback,mode:j.mode,actions:Array.isArray(j.actions)?j.actions:[],verified:Array.isArray(j.verified)?j.verified:[]}]);
   }catch(e){
    if(active.current===controller&&!controller.signal.aborted){setTurns(turns);setDraft(value);setError(e instanceof Error?e.message:t("تعذر الرد مؤقتًا.","Temporarily unavailable."))}
   }finally{if(active.current===controller){active.current=null;setBusy(false)}}
@@ -114,6 +114,7 @@ export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean})
       </div>
      })}</div>:null}
      {m.actions?.length? <div className="vc-actions">{m.actions.filter(a=>typeof a.href==="string"&&(a.external?/^https:\/\/wa\.me\/[0-9]+(?:\?.*)?$/.test(a.href):/^\/(?!\/)/.test(a.href))).map((a,n)=>a.external?<a key={n} href={a.href} target="_blank" rel="noopener noreferrer" onClick={()=>track("assistant_quote")}>{a.label}</a>:<Link key={n} href={a.href} onClick={()=>{if(a.kind==="book")track("assistant_booking");if(a.kind==="quote")track("assistant_quote");close()}}>{a.label}</Link>)}</div>:null}
+     {m.feedback&&<Rating key={m.feedback} token={m.feedback} ar={ar}/>}
     </div>})}
     {busy&&<div className="vc-msg vc-assistant vc-thinking">{t("ثواني وبراجع التفاصيل…","Checking the details…")}<span className="vc-dots" aria-hidden="true"><i/><i/><i/></span></div>}
     {retryAt>0?<p role="status" className="vc-error">{t("تقدر تكمل المحادثة بعد ","You can continue in ")}{Math.floor(retrySeconds/60)}:{String(retrySeconds%60).padStart(2,"0")}{t(" دقيقة. رسالتك محفوظة، وتقدر تستخدم روابط الموقع دلوقتي."," min. Your message is preserved; the website links are still available.")}</p>:error&&<p role="alert" className="vc-error">{error}</p>}
@@ -129,4 +130,22 @@ export default function ChatWidget({ar,owner=false}:{ar:boolean;owner?:boolean})
  </div>
 }
 
-
+function Rating({token,ar}:{token:string;ar:boolean}){
+ const [state,set]=useState("idle");
+ const t=(a:string,b:string)=>ar?a:b;
+ async function rate(vote:string){
+  set("busy");
+  try{
+   const r=await fetch("/api/assistant/feedback",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,vote})});
+   set(r.ok||r.status===409?"done":r.status===403?"expired":"error");
+  }catch{set("error")}
+ }
+ const button=(label:string,run:()=>void)=><button key={label} type="button" onClick={run} style={{background:"transparent",border:"1px solid currentColor",borderRadius:12,padding:"4px 9px",color:"inherit",fontSize:12,minHeight:30,cursor:"pointer"}}>{label}</button>;
+ return <div aria-live="polite" style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:6,fontSize:12}}>
+ {state==="done"?t("شكرًا لتقييمك","Thanks for rating"):state==="expired"?t("انتهت مهلة التقييم","Rating expired"):state==="busy"?"…":state==="reason"?<>
+ {([["misread","فهم غلط","Misunderstood"],["incorrect","معلومة غلط","Incorrect"],["repeated","مكرر","Repeated"],["verbose","طويل","Too long"],["other","غير كده","Other"]] as const).map(([v,a,b])=>button(t(a,b),()=>rate(v)))}
+ {button(t("رجوع","Back"),()=>set("idle"))}</>:<>
+ {state==="error"&&t("تعذّر الحفظ، حاول تاني","Could not save, retry")}
+ {button(t("مفيد","Helpful"),()=>rate("helpful"))}{button(t("مش مفيد","Not helpful"),()=>set("reason"))}</>}
+ </div>;
+}
