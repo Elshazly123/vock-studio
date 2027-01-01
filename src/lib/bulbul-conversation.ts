@@ -126,3 +126,15 @@ export function explicitlyOutsideStudio(text:string){
  const creative=/استوديو|ستوديو|vock|فوك|تصوير|اصور|صوّر|فيديو|ريلز?|بودكاست|لوكيشن|مونتاج|سكريبت|محتوي|حمله تسويقيه|حملة تسويقية|براند|جلسه تصوير|جلسة تصوير|مبيعات|حجوزات|تحصيل|كوتيشن|عميل|موظف|فريق العمل|ادار[ةه] الشغل|crm|studio|shoot|video|reels?|podcast|content|brand|campaign|sales|customers|staff|collections/.test(q);
  return off&&!creative;
 }
+
+// If a correction follows an answer that is already the current verified
+// answer, repeating it word-for-word is not a correction. The prior assistant
+// text is used solely for equality, never as a source of business facts.
+export function repairFollowup(input:ChatInput,owner:boolean,previousReply:string,currentReply:string):string|null{
+ if(previousReply.trim()!==currentReply.trim())return null;
+ const ar=input.locale==="ar",intent=catalogueIntent(lastUserText(input));
+ if(owner)return ar?"حقك عليّ. محتاج قرار عملي من الأرقام دي، ولا تفسير مؤشر محدد؟":"Sorry. Do you need a concrete decision from those figures or an explanation of a specific metric?";
+ if(intent==="offers"||intent==="packages")return ar?"حقك عليّ. تقصد عروض نفس الخدمة في حدود ميزانيتك، ولا كل عروض الاستوديو؟":"Sorry. Do you mean offers for the same service within your budget, or all studio offers?";
+ if(intent==="alternatives")return ar?"حقك عليّ. محتاج بديل بنفس العدد والمدة، ولا ممكن نغيرهم عشان نوصل لسعر أقل؟":"Sorry. Do you need the same quantity and duration, or can we change them to lower the price?";
+ return ar?"حقك عليّ. تقصد السعر نفسه، ولا تفاصيل الخدمة والترشيح الأنسب؟":"Sorry. Do you mean the price itself, or the service details and best fit?";
+}

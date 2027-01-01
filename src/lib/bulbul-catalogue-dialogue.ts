@@ -19,13 +19,13 @@ const diversity=(rows:CatalogueChoice[],limit=3)=>{
  for(const row of rows)if(!picked.some(p=>p.id===row.id)){picked.push(row);if(picked.length===limit)break}
  return picked;
 };
-export function catalogueDialogue(l:Language,intent:CatalogueIntent,topic:CustomerTopic,raw:CatalogueChoice[],req?:SalesRequirements):ConversationReply{
+export function catalogueDialogue(l:Language,intent:CatalogueIntent,topic:CustomerTopic,raw:CatalogueChoice[],req?:SalesRequirements,priorBudget:number|null=null):ConversationReply{
  const t=(a:string,b:string)=>l==="ar"?a:b,prefix=l==="ar"?"/ar":"";
  const pricing:Action={label:t("كل الأسعار والباقات","All pricing & packages"),href:prefix+"/pricing"+(topic==="catalog"?"":"?service="+encodeURIComponent(topic))+"#prices"};
  const quote:Action={label:t("اطلب عرض سعر مخصص","Request a custom quote"),href:prefix+"/pricing#custom",kind:"quote"};
  let rows=[...new Map(raw.filter(c=>valid(c)&&(topic==="catalog"||c.service===topic)).map(c=>[c.id,c])).values()];
  const done=(reply:string,actions:Action[]=[pricing]):ConversationReply=>({reply,actions,verified:[],deterministic:true});
- const line=(c:CatalogueChoice)=>"• "+c.title+": "+money(c.price,l)+(discounted(c)?t(" بدل "," instead of ")+money(c.original!,l):"");
+ const line=(c:CatalogueChoice)=>"• "+c.title+": "+money(c.price,l)+(discounted(c)?t(" بدل "," instead of ")+money(c.original!,l):"")+(intent==="offers"&&priorBudget!==null&&c.price>priorBudget?t(" (فوق ميزانيتك)"," (over your budget)"):"");
  if(!rows.length)return done(t("مش لاقي أسعار مسجلة للاختيار ده في الكتالوج الحالي. نقدر نراجع عرض سعر مخصص مع الفريق.","No current catalogue prices are listed for that selection. The team can review a custom quote."),[quote,pricing]);
  if(intent==="offers"||intent==="packages"){
   if(req?.quantity&&!req.ambiguous)rows=rows.filter(c=>c.intent===req.intent&&c.quantity===req.quantity);
@@ -40,9 +40,10 @@ export function catalogueDialogue(l:Language,intent:CatalogueIntent,topic:Custom
   const sessions=rows.filter(c=>!packageChoice(c)).sort((a,b)=>a.quantity-b.quantity||a.price-b.price);
   let picks:CatalogueChoice[],lead:string;
   if(intent==="offers"&&sale.length){
-   const ranked=sale.sort((a,b)=>(b.original!-b.price)-(a.original!-a.price)||a.price-b.price);
-   picks=diversity(ranked.concat(packages.filter(c=>!discounted(c))));
-   lead=t("دي بعض العروض والباقات الحالية المسجلة عندنا:","Here are some current listed offers and packages:");
+   // Prefer attainable starting prices over the biggest nominal discount.
+   const ranked=sale.sort((a,b)=>a.price-b.price||(b.original!-b.price)-(a.original!-a.price));
+   picks=diversity(ranked.concat(packages.filter(c=>!discounted(c)))).sort((a,b)=>a.price-b.price);
+   lead=priorBudget!==null?t("دي عروض حالية، مرتبة بالأقل سعرًا مع توضيح اللي فوق ميزانيتك:","Current offers, lower prices first; options above your budget are marked:"):t("دي بعض العروض والباقات الحالية، من الأقل سعرًا:","Here are some current offers and packages, lower prices first:");
   }else if(packages.length){
    picks=diversity(packages);
    lead=intent==="offers"?t("مفيش خصم مؤكد مسجل للاختيار ده؛ دي الباقات الحالية:","No confirmed discount is listed for that selection; here are current packages:"):t("دي بعض الباقات الحالية:","Here are some current packages:");
