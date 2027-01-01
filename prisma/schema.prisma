@@ -555,6 +555,37 @@ model WhatsAppOptOut {
 }
 
 
+// AI foundation: private controls, anonymous aggregated telemetry, manual review only.
+model AiControl {
+  id String @id
+  managerEnabled Boolean @default(true)
+  customerEnabled Boolean @default(true)
+  managerTopics String[]
+  customerTopics String[]
+  modelMonthlyLimit Int @default(0)
+  version Int @default(0)
+  updatedAt DateTime @default(now())
+  updatedBy String?
+}
+model AiUsageHour {
+  hour DateTime
+  audience String
+  topic String
+  outcome String
+  hits Int @default(1)
+  @@id([hour,audience,topic,outcome])
+}
+model AiApproval {
+  id String @id
+  kind String
+  status String @default("pending")
+  requestedBy String
+  requestedAt DateTime @default(now())
+  decidedBy String?
+  decidedAt DateTime?
+  @@index([status,requestedAt])
+}
+
 
 model WhatsAppControl {
  id String @id
@@ -577,4 +608,87 @@ model WhatsAppJob {
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@index([state,createdAt])
+}
+
+
+// General Manager: fixed monthly objectives, reconciled recommendations and Cairo-day summaries.
+model BulbulGoal {
+  period String
+  key String
+  target Int
+  version Int @default(0)
+  updatedAt DateTime @default(now())
+  updatedBy String
+  @@id([period,key])
+}
+model BulbulTask {
+  key String @id
+  module String
+  severity String
+  status String @default("open")
+  occurrences Int @default(1)
+  firstSeen DateTime
+  lastSeen DateTime
+  lastChecked DateTime
+  reviewedAt DateTime?
+  reviewedBy String?
+  clearedAt DateTime?
+  version Int @default(0)
+  @@index([module,status])
+}
+model BulbulDaily {
+  day String
+  module String
+  checkedAt DateTime
+  urgent Int
+  today Int
+  watch Int
+  cleared Int
+  @@id([day,module])
+}
+
+// Autonomous management scheduling & approved internal work. No operational records are mutated.
+model BulbulScheduleControl {
+  id String @id
+  enabled Boolean @default(false)
+  version Int @default(0)
+  updatedAt DateTime @default(now())
+  updatedBy String?
+}
+model BulbulScheduleRun {
+  slot Int @id
+  startedAt DateTime
+  finishedAt DateTime?
+  status String
+  available Int @default(0)
+  unavailable Int @default(0)
+}
+model BulbulAssignment {
+  id String @id
+  taskKey String
+  occurrence Int
+  module String
+  assigneeId String
+  dueDay String
+  status String
+  createdAt DateTime
+  approvedBy String
+  updatedAt DateTime
+  submittedAt DateTime?
+  decidedAt DateTime?
+  decidedBy String?
+  version Int @default(0)
+  @@unique([taskKey,occurrence])
+  @@index([assigneeId,status])
+  @@index([status,createdAt])
+}
+model BulbulAssignmentEvent {
+  id String @id
+  assignmentId String
+  actorId String
+  event String
+  assigneeId String
+  dueDay String
+  createdAt DateTime
+  @@index([assignmentId,createdAt])
 }
