@@ -114,10 +114,16 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
  const directPrice=askedPrice?o.title+" بـ"+money(o.price)+". ":"";
  const why=o.action.kind==="book"?t("المدة مطابقة لطلبك.","The duration matches your request."):t("الباقة مطابقة لطلبك.","This package matches your request.");
  const next=o.action.kind==="book"?t("اختار السيت وراجع الميعاد والسعر قبل الحجز.","Choose the set and check date and price before booking."):t("الحجز والدفع مع الفريق بعد مراجعة التفاصيل.","Booking and payment are through the team after reviewing details.");
- const text=objection.test(question(input))?requestedBudget!=null?t("ده اختيار مطابق وداخل الميزانية اللي قلتها. لو لسه السعر مش مناسب، نراجع نطاق الشغل مع الفريق من غير وعد بخصم.","This matches your requirements and stated budget. If it is still too expensive, review the scope with the team without promising a discount."):t("فاهمك، خلّينا نوصل لاختيار يناسبك من غير ما نقلل المطلوب. إيه الحد الأقصى لميزانيتك؟","Understood. Let's find a fit without reducing your requirements. What's your maximum budget?"):askedPrice?directPrice+next:why+" "+next;
- // A price objection gets a direct custom quote action rather than a repeat upsell.
- const actions=objection.test(question(input))?[quote,o.action]:[o.action,quote];
- return reply(text,actions,true,[{label:o.title,value}]);
+ if(objection.test(question(input))){
+  const fixed=result.intent==="reels_count"?t("العدد","count"):t("المدة","duration");
+  const ask=requestedBudget!=null?t("نحافظ على "+fixed+" ونطلب تسعير مخصص، ولا ينفع نقلله عشان نوفر؟","Keep the "+fixed+" and request a quote, or reduce it to save?"):t("إيه أقصى مبلغ مناسب ليك؟","What spending limit works for you?");
+  return reply(o.title+" — "+money(o.price)+". "+ask,[quote],true,[{label:o.title,value}]);
+ }
+ if(isClosingRequest(question(input))){
+  const close=o.action.kind==="book"?t("اختار السيت والميعاد لمراجعة التوافر. الحجز لسه مش مؤكد.","Choose the set and time to check availability. Booking is not confirmed."):t("راجع الباقة مع الفريق لإتمام الحجز والدفع.","Review the package with the team for booking and payment.");
+  return reply(o.title+" — "+money(o.price)+". "+close,[o.action],true,[{label:o.title,value}]);
+ }
+ return reply(askedPrice?directPrice+next:why+" "+next,[o.action,quote],true,[{label:o.title,value}]);
 }
 // Advice synthesizes the goal and subject the client actually gave instead of
 // treating every open question as qualification. No business outcome is promised.

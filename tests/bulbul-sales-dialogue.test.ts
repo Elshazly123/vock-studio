@@ -99,3 +99,31 @@ test("budget advice distinguishes exact price gaps from missing tiers and never 
  assert.equal(budgetAdvice("ar",{...request,budget:1000},choices),null);
  assert.match(budgetAdvice("ar",request,choices.filter(c=>c.id!=="loc2"))!,/مش لاقي سعر/);
 });
+
+import {salesDialogue} from "../src/lib/bulbul-intent";
+test("Egyptian and English edits preserve the requested unit and new budget through closing",()=>{
+ for(const [first,unit] of [["عايز 10 ريلز ومعايا 6000 جنيه","reels_count"],["عايز لوكيشن 4 ساعات ومعايا 2000 جنيه","session"]]){
+  const i=salesDialogue(q(first,"رد","ده غالي","السعر 1","آخري ١٥٠٠ جنيه","رد","خليهم 2","رد","تمام يلا نحجز"));
+  const rec=chatRecommendationInput(i)!;
+  assert.equal(rec.intent,unit);assert.equal(rec.quantity,2);assert.equal(rec.budget,1500);
+ }
+ const en=salesDialogue(q("I need location rental for 4 hours","ok","my limit is 900","ok","make it 2","ok","let's book it"));
+ assert.equal(chatRecommendationInput(en)?.budget,900);assert.equal(chatRecommendationInput(en)?.quantity,2);
+});
+test("do not infer purchases from reset, questions or a pause",()=>{
+ const start="عايز 10 ريلز";
+ for(const text of ["خليني أفكر","محتاج أفكر شوية","let me think"]){
+  const i=salesDialogue(q(start,"رد",text));
+  assert.deepEqual(socialReply(i)?.actions,[]);assert.equal(chatRecommendationInput(i),null);
+ }
+ assert.equal(salesDialogue(q(start,"رد","نغير الموضوع","رد","خليهم 5")).messages.at(-1)?.content,"خليهم 5");
+ assert.equal(salesDialogue(q(start,"رد","500 جنيه؟")).messages.at(-1)?.content,"500 جنيه؟");
+});
+test("negotiation branches keep scope and the original service",()=>{
+ for(const text of ["نقلل العدد","نفس العدد"]){
+ const input=salesDialogue(q("عايز 10 ريلز ومعايا 6000 جنيه","رد","ده غالي","رد",text));
+ assert.deepEqual(chatTopics("customer",input),["reels"]);
+ if(text==="نفس العدد")assert.equal(chatRecommendationInput(input)?.quantity,10);
+ else assert.equal(catalogueIntent(input.messages.at(-1)!.content),"alternatives");
+ }
+});

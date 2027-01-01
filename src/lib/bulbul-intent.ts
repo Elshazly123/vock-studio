@@ -1,3 +1,4 @@
+import {saleText} from "./bulbul-sales-context";
 import {chatTopics,chatScope,explicitChatTopics,serviceTopics,type ChatInput} from "./chat-policy";
 import type {CustomerTopic} from "./ai-assistant-policy";
 import {asksForRecommendation,socialIntent,isIdentityIntent,lastUserText,explicitlyOutsideStudio,followsPriorScope,asksForAnalysis,hasCustomerBusinessSignal,isMisunderstanding,catalogueIntent} from "./bulbul-conversation";
@@ -46,4 +47,33 @@ export function priorCatalogueBudget(input:ChatInput){
   if(!hasCustomerBusinessSignal(m.content)&&!followsPriorScope(m.content))break;
  }
  return null;
+}
+
+// Resolve short edits only from the user's earlier requirements. Rebuild the
+// bounded window each turn, so a later closing request retains each correction.
+export function salesDialogue(input:ChatInput):ChatInput{
+ const messages:ChatInput["messages"]=[];
+ for(const m of input.messages){
+  if(m.role!=="user"||messages.length<2){messages.push(m);continue}
+  const previous={...input,messages:messages.slice(0,-1)};
+  const topics=chatTopics("customer",previous).filter(t=>serviceTopics.includes(t as CustomerTopic));
+  if(topics.length!==1||chatScope("customer",previous)!=="business"){messages.push(m);continue}
+  const service=topics[0] as SalesService;
+  const req=chatSalesRequirements(previous,service);
+  const q=saleText(m.content);
+  const cap=q.match(/^(?:طب |طيب |لا )?(?:اخري |اقصي حاجه |حدي |my limit is |i can do )?(\d+)(?: جنيه| egp| ج)(?: بس| only)?$/)
+   ??q.match(/^(?:طب |طيب )?(?:اخري|حدي|اقصي حاج[هة]|my limit is|i can do) (\d+)$/);
+  const edit=q.match(/^(?:طب |طيب |لا )?(?:خليهم|خليها|قصدي|اقصد|make it|i meant) (\d{1,3})(?: بس| only)?$/);
+  let content=m.content;
+  if(req.quantity&&!req.ambiguous&&/^(?:طب |طيب |اه |ايوه )?(?:نقلل|نقلله|نقلل العدد|نقلل المده|نقلل المدة|ينفع نقلل|reduce it|reduce the count|reduce the duration)$/.test(q))content="cheaper option smaller";
+  else if(req.quantity&&!req.ambiguous&&/^(?:لا |خلي |نحافظ علي )?(?:نفس العدد|نفس المده|نفس المدة|نفس الطلب|keep the count|keep the duration|same count|same duration)$/.test(q))content="price unchanged scope";
+  else if(cap&&!/[?؟]/.test(m.content)&&Number(cap[1])>0)content="budget "+cap[1];
+  else if(edit&&req.quantity&&!req.ambiguous&&Number(edit[1])>0){
+   const unit=req.intent==="reels_count"?" reels":req.intent==="hours_package"?" hours package":" hours";
+   content=edit[1]+unit;
+  }else if(/^(?:طب |طيب )?(?:السعر عالي|كده غالي|غالي اوي|غالي عليا|ده كتير|ده غالي|that.s too expensive|over my budget)$/.test(q))content="too expensive";
+  else if(/^(?:تمام |خلاص |طيب )?(?:يلا نحجز|احجزها|احجزه|احجزلي كده|موافق احجز|عايز اكمل الحجز|let.s book it|go ahead and book it)$/.test(q))content="book it";
+  messages.push({...m,content});
+ }
+ return {...input,messages};
 }
