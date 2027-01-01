@@ -87,6 +87,7 @@ export function currentSocialIntent(input:ChatInput):SocialIntent|null{
 export function followsPriorScope(text:string){
  const q=normalizeTurn(text);
  if(socialIntent(text))return false;
+ if(/^(?:(?:طب|طيب|تمام|لا) )?(?:(?:لو|خليها|عايز|عاوز) )?(?:ساع[ةه](?: واحد[ةه])?|ساعتين|[0-9]+ ?(?:ساع[ةه]|ساعات|hours?)|one hour|two hours)(?: بس)?(?: بكام| بكام بقي| سعرها كام| هتبقي بكام| بكم)?$/.test(q))return true;
  if(catalogueIntent(text)==="alternatives"||dependentOfferQuery(text))return true;
  if(/^(?:انا |طب |طيب )?(?:معايا|معاي|ميزانيتي|الميزانيه|الميزانية|ممكن اقل|في ارخص|فيه ارخص|ممكن خصم|غالي علينا|غالية علينا|عايز احجز|عاوز احجز|تمام احجز|احجزلي|احجز لي|احجز|عايز احجزها|عايز احجزه|خلاص موافق|book it|let.s book|ready to book|تلاتة|خمسة|عشرة|خمستاشر|عشرين|ساعتين|ريلين)(?:\s|$)/.test(q))return true;
  if(/^(?:(?:طب|طيب) )?(?:وانت |و انت |انت |انتا |حضرتك )?(?:شايف (?:كده|كدة|كدا|ده|دا)|رايك (?:ايه|اي|في كده|في ده|في دا)|ايه رايك|تفتكر كده|تفتكر ده|what do you think|do you think so)$/.test(q))return true;
@@ -97,7 +98,7 @@ export function followsPriorScope(text:string){
 
 export function asksForAnalysis(text:string){
  const q=normalizeTurn(text);
- return /شايف (?:كده|كدة|كدا|ده|دا)|حلل|تحليل|قارن|الفرق|تنصحني|تنصحني بايه|تنصحني باي|رايك|تقييم|قيم|محتار|افضل|انسب|اقتراح|اقترح|استراتيجي|خطة|خطه|ازاي احسن|ازاي ازود|ازاي اكبر|عايز ازود|عاوز ازود|عايز احسن|عايز اعمل محتوي|عاوز اعمل محتوي|هل (?:ده|دا|دي) مناسب|ايه السبب|سبب|ليه|compare|analysis|analy[sz]e|recommend|advice|strategy|what should|best|why|how (?:can|should) i|pros and cons/i.test(q);
+ return /شايف (?:كده|كدة|كدا|ده|دا)|حلل|تحليل|قارن|الفرق|تنصحني|تنصحني بايه|تنصحني باي|رايك|تقييم|قيم|محتار|افضل|انسب|اقتراح|اقترح|استراتيجي|خطة|خطه|ازاي احسن|ازاي ازود|ازاي اكبر|عايز ازود|عاوز ازود|عايز احسن|عايز اعمل محتوي|عاوز اعمل محتوي|هل (?:ده|دا|دي) مناسب|ايه السبب|سبب|(?:^| )و?ليه(?= |$)|compare|analysis|analy[sz]e|recommend|advice|strategy|what should|best|why|how (?:can|should) i|pros and cons/i.test(q);
 }
 
 // A quote request is eligible only when the *latest* user turn is asking

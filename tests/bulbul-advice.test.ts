@@ -1,3 +1,4 @@
+import {depositRequest,chatRecommendationInput} from "../src/lib/bulbul-intent";
 import {turnQuantity,salesRequirements} from "../src/lib/bulbul-sales-context";
 import {test} from "node:test";
 import assert from "node:assert/strict";
@@ -67,3 +68,13 @@ test("limited consultation uses no model, pricing links or manager data",()=>{
  assert.doesNotMatch(dataLimitReply(chat,true).reply,/سوارين/);
  assert.doesNotMatch(dataLimitReply(parseChat({locale:"ar",messages:[{role:"user",content:"بكام تصوير فكرة ريلز ساعات يد"}]})!,false).reply,/سوارين/);
 });
+for(const [correction,quantity] of [["طيب لو ساعة واحدة بكام؟",1],["طب خليها ٤ ساعات",4]] as const){
+ test("preserve location through price correction and deposit "+correction,()=>{
+ const turns=["بكام لوكيشن ساعتين ونص؟","اطلب عرض سعر",correction,"السعر حسب المدة","العربون كام؟"];
+ const chat=(n:number)=>parseChat({locale:"ar",messages:turns.slice(0,n).map((content,i)=>({role:i%2?"assistant":"user",content}))})!;
+ assert.equal(chatRecommendationInput(chat(1)),null);
+ assert.equal(chatRecommendationInput(chat(3))?.quantity,quantity);
+ assert.equal(depositRequest(chat(5))?.service,"location");
+ assert.equal(depositRequest(chat(5))?.quantity,quantity);
+ });
+}
