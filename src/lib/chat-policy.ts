@@ -36,7 +36,7 @@ const customerPatterns:[CustomerTopic,RegExp][]=[
  ["location",/لوكيشن|استوديو للإيجار|إيجار|ايجار|studio rental|rental|location/i],
  ["editing",/مونتاج|editing|edit(?:ing)? video|تعديل الفيديو/i],
  ["photography",/فوتو|تصوير فوتوغرافي|photo|portrait|تصوير صور/i],
- ["policy",/الغاء|إلغاء|عربون|deposit|cancel|refund|استرجاع|سياس/i],
+ ["policy",/الغاء|إلغاء|ألغي|الغي|ألغى|الغى|تأجيل|تاجيل|استرداد|عربون|deposit|cancel|refund|استرجاع|سياس/i],
  ["contact",/عنوان|فين المكان|address|contact|location map|واتساب|whatsapp|تواصل/i],
  ["booking",/موعد|مواعيد|امتى|إمتى|النهارده|بكره|بكرة|تاريخ|availability|slots?|calendar|book(?:ing)?|حجز|احجز/i]
 ];
@@ -56,6 +56,7 @@ export function explicitChatTopics(audience:Audience,q:string):Topic[]{
  const matches=(audience==="owner"?ownerPatterns:customerPatterns).filter(([,r])=>r.test(s)).map(([topic])=>topic);
  if(audience==="owner"&&(isCrossFunctionalGrowth(q)||isSalesAnalysis(q)))return ["overview"];
  if(audience==="owner")return matches.length?matches:/ملخص|أولويات|اولويات|أهم حاجة|اهم حاجة|overview|priorities|review today|daily briefing/.test(s)?["overview"]:[];
+ if(matches.includes("policy"))return matches;
  const discovery=catalogueIntent(q);
  if(discovery){
   const services=matches.filter(t=>serviceTopics.includes(t as CustomerTopic));
@@ -103,7 +104,7 @@ export function chatTopics(audience:Audience,input:ChatInput):Topic[]{
  const direct=explicitChatTopics(audience,latest);
  // A closing request can retain a single user-established service. A live
  // availability query remains a booking question, never a confirmed slot.
- if(audience==="customer"&&direct.length===1&&direct[0]==="booking"&&isClosingRequest(latest)&&!isAvailabilityQuestion(latest)){
+ if(audience==="customer"&&direct.length===1&&(direct[0]==="booking"&&isClosingRequest(latest)||direct[0]==="policy"&&/عربون|deposit/i.test(latest))&&!isAvailabilityQuestion(latest)){
   for(const m of [...input.messages.slice(0,-1)].reverse()){
    if(m.role!=="user")continue;
    const social=socialIntent(m.content);
@@ -111,7 +112,7 @@ export function chatTopics(audience:Audience,input:ChatInput):Topic[]{
    if(isIdentityIntent(social)||social==="reset"||social==="defer"||social==="repair"||explicitlyOutsideStudio(m.content))break;
    if(social)continue;
    const previous=explicitChatTopics("customer",m.content).filter(t=>serviceTopics.includes(t as CustomerTopic));
-   if(previous.length===1)return [...previous,"booking"];
+   if(previous.length===1)return [...previous,direct[0]];
    if(previous.length>1||!followsPriorScope(m.content))break;
   }
  }

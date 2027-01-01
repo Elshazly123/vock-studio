@@ -77,3 +77,13 @@ export function salesDialogue(input:ChatInput):ChatInput{
  }
  return {...input,messages};
 }
+
+export function depositRequest(input:ChatInput):RecommendationInput|null{
+ const text=saleText(lastUserText(input)),topics=chatTopics("customer",input);
+ const services=topics.filter(t=>serviceTopics.includes(t as CustomerTopic));
+ if(!topics.includes("policy")||services.length!==1||!/(عربون|deposit)/.test(text)||/دفعت|مدفوع|حجزي|الغي|الغاء|استرداد|تاجيل|استرجاع|paid|cancel|refund|existing|خصم|كوبون|coupon|discount|نص|نصف|دقيق|ربع|half|minute/.test(text))return null;
+ const service=services[0] as SalesService;
+ const req=chatSalesRequirements(input,service);
+ if(req.ambiguous||req.multiSession||req.intent!=="session"||service==="editing"||!req.quantity||req.quantity>24)return null;
+ return {kind:"recommend",locale:input.locale,service,intent:"session",quantity:req.quantity,budget:null};
+}

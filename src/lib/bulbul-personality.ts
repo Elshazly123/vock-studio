@@ -42,7 +42,10 @@ export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
  const kind=currentSocialIntent(input),l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
  if(!owner){
   const q=question(input);
-  if(/^(?:لا |تمام |شكرا |خلاص )?(?:هفكر|هفكر وارجعلك|هفكر فيها|مش دلوقتي|لسه مش جاهز|مش عايز احجز دلوقتي|خليني افكر|not now|i.ll think about it|not ready to book)$/.test(q))return reply(t("خد وقتك، ولو حبيت نكمّل أنا معاك.","Take your time. I’m here if you want to pick this up later."));
+  if(/^(?:لا |تمام |شكرا |خلاص )?(?:خلاص مش هحجز|مش هحجز|مش هكمل|هفكر|هفكر وارجعلك|هفكر فيها|مش دلوقتي|لسه مش جاهز|مش عايز احجز دلوقتي|خليني افكر|not now|i.ll think about it|not ready to book)$/.test(q))return reply(t("خد وقتك، ولو حبيت نكمّل أنا معاك.","Take your time. I’m here if you want to pick this up later."));
+  if(/^(?:من الاخر )?(?:بتقدموا ايه|ايه خدماتكم|بتعملوا ايه)(?: في الاستوديو)?$/.test(q))return reply("تقدر تأجّر لوكيشن لو معاك فريقك، أو تصوّر معانا ريلز أو بودكاست أو صور.");
+  if(/اول مر[هة].*ريلز.*ابدا/.test(q))return reply("ابدأ بسؤال بيتكرر من عملاءك، وصوّر إجابته بمثال عملي. بتقدّم إيه عشان أقترحلك أول لقطة؟",[],true);
+  if(/ارقام العملا|بيانات العملا|مبيعات الاستوديو|customer phone numbers/.test(q))return reply(t("بيانات العملاء ومبيعات الاستوديو خاصة، ومش متاحة هنا.","Customer and internal sales data are private."));
   if(competitor.test(normalizeTurn(input.messages.at(-5)?.content??""))&&/تصوير بس|تصوير فقط|من غير مونتاج|مش شامل مونتاج/.test(normalizeTurn(input.messages.at(-3)?.content??""))){
    if(/^(?:اه|ايوه|اه بنفسي|همنتج بنفسي|انا همنتج)$/.test(q))return reply("يبقى ركّز على سعر التصوير وموعد تسليم الملفات الخام. اتأكد إن استلامها داخل السعر قبل ما تختار.");
    if(/^(?:لا|لا مش همنتج|محتاج مونتاج|عايز مونتاج)$/.test(q))return reply("يبقى قارن سعر الريل جاهز للنشر، شامل المونتاج والتعديلات. اسأل كل فريق عن الإجمالي لنفس عدد الريلز.");
@@ -117,7 +120,7 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
    if(result.intent==="reels_count")return n===1?"ريل واحد":n===2?"ريلين":number+" ريلز";
    return n===1?"ساعة واحدة":n===2?"ساعتين":number+(n>=3&&n<=10?" ساعات":" ساعة");
   };
-  if(isClosingRequest(question(input)))return reply(t("مفيش سعر منشور لطلبك ("+format(requestedQuantity)+"). اطلب عرض سعر من الفريق بنفس التفاصيل عشان تعرف التكلفة والميعاد.","No exact price is listed for "+format(requestedQuantity)+". Ask the team for a quote and availability for that exact request."),[quote]);
+  if(isClosingRequest(question(input))||o.quantity>requestedQuantity*2)return reply(t("مفيش سعر منشور لطلبك ("+format(requestedQuantity)+"). اطلب عرض سعر من الفريق بنفس التفاصيل عشان تعرف التكلفة والميعاد.","No exact price is listed for "+format(requestedQuantity)+". Ask the team for a quote and availability for that exact request."),[quote]);
   return reply(t("أقرب اختيار في الكتالوج ", "The nearest catalogue option is ")+format(o.quantity)+t(" بدل "+format(requestedQuantity)+". الأفضل نطلب عرض سعر للمدة أو العدد اللي محتاجه."," rather than "+format(requestedQuantity)+". Let's request a quote for exactly what you need."),[quote]);
  }
  const money=(n:number)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+t(" جنيه"," EGP");
@@ -210,17 +213,14 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
   if(isClosingRequest(q)&&!topics.includes("policy")&&!topics.includes("contact")&&!requirements.quantity&&service==="reels")return reply(t("تمام، عشان نوصلك للحجز الصح: هتصور كام ريل في الجلسة؟ باقات العدد مع الفريق، والحجز بالساعات من الموقع.","Great. To guide the right booking: how many reels per session? Reel-count packages go through the team; hours-based sessions use the site."),[]);
  }
 
- if(topics.includes("booking")){
-  const policyIndex=topics.indexOf("policy");
-  const policy=policyIndex>=0?answers[policyIndex]:undefined;
-  const policyDetail=policy? "\n"+policy.facts.filter(f=>/Cancellation|الإلغاء|العربون الأساسي|Standard deposit/.test(f.label)).map(factLine).join("\n"):"";
-  return reply(t("التوافر بيتأكد من شاشة الحجز. اختار السيت والميعاد؛ الحجز يتأكد بعد مراجعة الدفع. باقات الساعات والريلز بالعدد مع الفريق.","Check live availability in booking: choose a set and time. Confirmation follows payment review. Hours and reel-count packages go through the studio team.")+policyDetail,chooseActions(bookAction,contact));
- }
  if(topics.includes("policy")){
   const a=answers[topics.indexOf("policy")];
-  const isCancellation=/الغاء|استرجاع|refund|cancel/.test(q);
-  const selected=a.facts.filter(f=>isCancellation?/Cancellation|الإلغاء/.test(f.label):/العربون|deposit/.test(f.label)).slice(0,3);
-  return reply(selected.map(factLine).join("\n")+"\n"+t("دي الشروط الحالية للحجز الجديد؛ الحجز القائم حسب الاتفاق وقت الحجز.","These are current terms for new bookings; existing bookings follow the original agreement."),chooseActions(a.actions.find(a=>a.href.includes("/policy")),bookAction));
+  const cancel=/الغاء|الغي|تاجيل|استرداد|استرجاع|refund|cancel/.test(q);
+  const selected=a.facts.filter(f=>cancel?/Cancellation|الإلغاء/.test(f.label):/عربون|deposit/i.test(f.label));
+  return reply(selected.map(factLine).join("\n")+"\n"+t("دي شروط الحجز الجديد. لو حجزت قبل كده، الفريق بيراجع شروط حجزك الأصلي.","New booking terms. Existing bookings follow the original agreement."),chooseActions(a.actions.find(a=>a.href.includes("/policy"))));
+ }
+ if(topics.includes("booking")){
+  return reply(t("اختار السيت والميعاد من شاشة الحجز لمراجعة التوافر. الحجز بيتأكد بعد مراجعة الدفع. باقات الساعات والريلز بالعدد مع الفريق.","Check live availability in booking: choose a set and time. Confirmation follows payment review. Hours and reel-count packages go through the studio team."),chooseActions(bookAction,contact));
  }
  if(topics.includes("contact")){
   const a=answers[topics.indexOf("contact")];
@@ -264,6 +264,10 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  // A consultation is not automatically a request to purchase. Let the
  // existing optional bounded model synthesize scoped facts and give advice.
  // The zero-model fallback gives practical advice, without a made-up promise.
+ if(topics.includes("reels")&&/فكر[هة]|مثال عملي|ريلز.*طلبات/.test(q)&&l==="ar"){
+  const idea=/كرواسون|مخبز/.test(q)?"افتح الكرواسون قدام الميكروفون وسيب صوت القرمشة يسبق الصورة. قرّب على الطبقات من جوه.":/عطور|عطر/.test(q)?"حط عطرين جنب بعض، وصوّر واحد قبل الخروج للشغل والتاني قبل سهرة.":/كنب/.test(q)?"صوّر نفس الركن قبل وبعد ما تحط الكنبة، ومن نفس الزاوية عشان فرق المساحة يبان.":/شنط/.test(q)?"صوّر محتويات الشنطة على الترابيزة، وبعدين ورّي كل حاجة وهي بتاخد مكانها جواها.":/قهو[هة]/.test(q)?"ابدأ بصوت طحن البن واقطع على أول صبّة في الفنجان.":"";
+  if(idea)return reply(idea+(/طلبات|مبيعات/.test(q)&&!/من غير بيع|بدون بيع|بلاش بيع/.test(q)?" «ابعتلنا اختيارك في رسالة وهنقولك تفاصيل الطلب».":""),[],false);
+ }
  if(topics.includes("reels")&&cameraPreference(input)==="faceless"&&!/سعر|بكام|حجز|باقة|price|book|package/.test(q)&&
     /اظهر|اطلع|ابان|وشي|ظهور|اقترح|فكره|فكرة|faceless|camera|my face|idea/.test(q)){
   return reply(t("ممكن تصوّر الريل من غير ما تظهر. ابدأ بالنتيجة، وبعدها ورّي الخطوات بلقطات قريبة وتعليق صوتي أو كتابة على الشاشة.","Open with the result, then show the steps in close-up with captions or voiceover. You can stay off camera."),[],false);
@@ -358,4 +362,13 @@ export function groundedShortReply(text:string,facts:ChatFact[],maxLength=BULBUL
  // standalone ordered markers at the start of a line.
  const body=text.replace(/^\s*[\d\u0660-\u0669\u06f0-\u06f9]{1,2}[.)]\s+/gm,"");
  return numbers(body).every(n=>known.has(n));
+}
+
+export function depositReply(input:ChatInput,result:SalesRecommendation,quantity:number):ConversationReply{
+ const o=result.options.find(x=>x.quantity===quantity&&x.action.kind==="book");
+ const ar=input.locale==="ar";
+ if(result.status!=="matched"||!o||o.deposit===null||o.balance===null||![o.deposit,o.balance,o.price].every(x=>Number.isFinite(x)&&x>=0)||Math.abs(o.deposit+o.balance-o.price)>.005)
+  return reply(ar?"مفيش سعر مؤكد للمدة دي أحسب عليه العربون. راجع التكلفة مع الفريق الأول.":"No verified price for this duration. Check with the team before calculating a deposit.",[{...result.quote,kind:"quote"}]);
+ const money=(n:number)=>new Intl.NumberFormat(ar?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+(ar?" جنيه":" EGP");
+ return reply(o.title+" — "+money(o.price)+(ar?". العربون المتوقع ":". Estimated deposit ")+money(o.deposit)+(ar?"، والمتبقي ":", remaining ")+money(o.balance)+".",[o.action]);
 }
