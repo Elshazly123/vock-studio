@@ -22,10 +22,16 @@ export function sceneAdvice(raw:string){
  return shot+(orderGoal.test(q)&&!noPitch.test(q)?" «"+close+"»":"");
 }
 
+// Grounding of numerical facts alone misses verbal claims such as "lasts two days".
+export function unsupportedPitch(answer:string){
+ const q=normalizeTurn(answer);
+ return /(?:تدوم|يدوم|بتفضل ثابت|ثباته|بيفضل طاز|تستمر|بيستمر|تفضل فريش|مفعول).{0,24}(?:يوم|ايام|ساع|اسبوع|شهر|سن[هة]|للابد|طول|دايما)|(?:نضمن|مضمون|هتضاعف|هتضمن).{0,24}(?:مبيعات|نتيج|طلبات|ارباح|مشاهدات)|(?:مبيعات|نتائج|طلبات|ارباح|مشاهدات) مضمون|(?:lasts?|stays fresh|works) (?:for )?(?:all day|forever|(?:one|two|three|several|many|[0-9]+) (?:days?|hours?|weeks?))|guaranteed (?:results|sales|views)/.test(q);
+}
+
 export function weakCreativeReply(raw:string,answer:string){
  if(!sceneAdvice(raw))return false;
  const text=normalizeTurn(answer),q=normalizeTurn(raw);
- return (/(?:هوك|افتتاحي[هة]) (?:بس|فقط)/.test(q)&&answer.length>90)||
+ return answer.length>190||(/(?:هوك|افتتاحي[هة]) (?:بس|فقط)/.test(q)&&answer.length>90)||
  /افتتاحي[هة] صوتي[هة]|خاتم[هة] صوتي[هة]|منتججاهز|نسغ المياه|عنوانك|رقمك|مضمون 100|نضمن لك|تواصلوا معنا|للمزيد من التفاصيل/.test(text)||
  (noPitch.test(q)&&/اطلب|ابعت|احجز|اشتري|تواصل/.test(text))||
  (/من غير ما اظهر|بدون ظهور/.test(q)&&/اظهر قدام|واجه الكاميرا|صور وشك/.test(text))||
