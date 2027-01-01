@@ -22,6 +22,7 @@ export type ConversationReply={reply:string;actions:Action[];verified:ChatFact[]
 const reply=(text:string,actions:Action[]=[],deterministic=true,verified:ChatFact[]=[]):ConversationReply=>({reply:text,actions,verified,deterministic});
 const priceQuery=/سعر|اسعار|بكام|بكم|تكلف|فلوس|كام جنيه|price|cost|how much|rates?/i;
 const inclusionsQuery=/شامل|يشمل|تشمل|بتشمل|بيشمل|ايه مع|معاه|معدات|كاميرا|سكريبت|اضاءة|مايك|تسليم|ملفات|هل فيه|includes?|included|equipment|camera|script|lighting|microphone|deliverables?/i;
+const competitor=/ارخص (?:عند غيركم|بره|برا)|(?:لقيت |في |عند )(?:مكان|استوديو|ستوديو|حد).{0,30}ارخص|(?:غيركم|منافس|مكان تاني|ستوديو تاني).{0,25}ارخص|cheaper elsewhere|another studio.{0,30}cheaper/i;
 const objection=/غالي|غالية|غاليه|غالى|السعر عالي|سعره عالي|سعرها عالي|فوق الميزانيه|فوق الميزانية|ارخص|خصم|فصال|discount|too expensive|cheaper|lower price|offer me a deal|over budget/i;
 const detailRequest=/كل الاسعار|كل الباقات|تفاصيل|قارن|الفرق|ولا|compare|all (?:prices|packages)|details/i;
 export const isInclusionQuestion=(input:ChatInput)=>inclusionsQuery.test(question(input));
@@ -114,6 +115,7 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
  const directPrice=askedPrice?o.title+" بـ"+money(o.price)+". ":"";
  const why=o.action.kind==="book"?t("المدة مطابقة لطلبك.","The duration matches your request."):t("الباقة مطابقة لطلبك.","This package matches your request.");
  const next=o.action.kind==="book"?t("اختار السيت وراجع الميعاد والسعر قبل الحجز.","Choose the set and check date and price before booking."):t("الحجز والدفع مع الفريق بعد مراجعة التفاصيل.","Booking and payment are through the team after reviewing details.");
+ if(competitor.test(question(input)))return reply(t("خلّينا نقارن نفس المطلوب. السعر التاني لنفس "+(result.intent==="reels_count"?"العدد":"المدة")+" ونفس الخدمات؟","Does the other quote cover the same scope and services?"),[],true,[{label:o.title,value}]);
  if(objection.test(question(input))){
   const fixed=result.intent==="reels_count"?t("العدد","count"):t("المدة","duration");
   const ask=requestedBudget!=null?t("نحافظ على "+fixed+" ونطلب تسعير مخصص، ولا ينفع نقلله عشان نوفر؟","Keep the "+fixed+" and request a quote, or reduce it to save?"):t("إيه أقصى مبلغ مناسب ليك؟","What spending limit works for you?");
@@ -212,6 +214,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
   const a=answers[topics.indexOf("contact")];
   return reply(a.facts.map(factLine).join("\n")+"\n"+t("راجع التفاصيل مع الفريق.","Confirm details with the team."),chooseActions(contact,bookAction));
  }
+ if(competitor.test(q))return reply(t("خلّينا نقارن على نفس الأساس. العرض التاني شامل إيه بسعره؟","What does the other price include so we can compare like for like?"));
  if(objection.test(q)&&topics.some(topic=>services.includes(topic))&&input.messages.some(m=>m.role==="user"&&budgetFromTurn(m.content).amount!==null))return reply(t("خلّيني أحافظ على ميزانيتك من غير وعود بخصم. ","Let's respect your budget without promising a discount. ")+qualify(topics.find(topic=>services.includes(topic))!,l),chooseActions(quote));
  if(objection.test(q))return reply(t("فاهم إن السعر مهم. قولّي الحد الأقصى لميزانيتك عشان نختار حاجة مناسبة من الكتالوج، أو نطلب عرض مخصص.","I understand price matters. What's your maximum budget? We can find an appropriate catalogue option or request a custom quote."),chooseActions(quote));
  if(inclusionsQuery.test(q)){

@@ -172,6 +172,10 @@ export function chatAllowed(control:Control,audience:Audience,input:ChatInput){r
 const size=(v:unknown)=>new TextEncoder().encode(JSON.stringify(v)).byteLength;
 // Derive a short task brief from permission-filtered user turns only.
 // No free-form history is interpolated into system instructions.
+function creativeSalesRequest(q:string){
+ return creativeExample(q)||/اقترح (?:لي )?فكر[هة]|اديني فكر[هة]|سكريبت|reel idea|write a script/.test(q);
+}
+const skipClose=/افتتاحي[هة] بس|هوك بس|hook only|(?:بدون|من غير|بلاش|مش عايز) (?:بيع|دعو[هة]?|cta|طلب شراء)|no cta|without a cta|no selling/i;
 export function dialogueBrief(audience:Audience,input:ChatInput){
  const current=normalizeTurn(lastUserText(input));
  const goals=[
@@ -179,7 +183,7 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
   [/وعي|انتشار|مشاهدات|awareness|reach/,"awareness"],
   [/ثقه|ثقة|مصداقي|trust|credibility/,"trust"],
  ] as const;
- const task=creativeExample(current)?"demonstrate with a concrete example":/ليه|why|سبب/.test(current)?"explain the evidence and what remains unknown":/قارن|compare|الفرق/.test(current)?"compare tradeoffs and choose with a reason":"give a practical next step";
+ const task=creativeSalesRequest(current)?"demonstrate with a concrete example":/ليه|why|سبب/.test(current)?"explain the evidence and what remains unknown":/قارن|compare|الفرق/.test(current)?"compare tradeoffs and choose with a reason":"give a practical next step";
  if(audience==="owner")return " Task: "+task+". Tie a proposed action to one current metric and say how to check its effect. Never infer causation from a change alone. ";
  let goal="";
  for(const turn of [...input.messages].reverse()){
@@ -188,19 +192,22 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
   if(socialIntent(q)==="reset"||explicitlyOutsideStudio(q))break;
   const matches=goals.filter(([pattern])=>pattern.test(q));
   if(!matches.length)continue;
-  if(matches.length===1&&!/مش |بلاش |not |don't |بدون /.test(q))goal=matches[0][1];
+  const intent=q.replace(/مش (?:عايز|عاوز|حابب) اظهر|without showing my face|don't want to appear/g,"");
+  if(matches.length===1&&!/مش |بلاش |not |don't |بدون /.test(intent))goal=matches[0][1];
   break;
  }
  const camera=cameraPreference(input);
  const constraint=camera==="faceless"?" Keep the customer off camera. Suggest a concrete shot sequence using their subject and goal.":camera==="presenter"?" On-camera presentation is now possible.":"";
  const repair=isMisunderstanding(current)?" Correct the last misunderstanding using the prior customer request. Give a different answer, never repeat the pitch.":"";
- return " Task: "+task+"."+constraint+repair+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. End creative examples with a specific action toward that goal.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
+ const closing=skipClose.test(current)?" No sales close.":goal==="orders"&&creativeSalesRequest(current)?" Write a ready-to-use ad under 190 characters. Show the product in action and finish with the exact words viewers should send to order. Never say CTA or invent a deal.":"";
+ return " Task: "+task+"."+closing+constraint+repair+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. Respect any limits on the closing line.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
 }
 export function salesEnding(input:ChatInput,text:string){
  const q=normalizeTurn(lastUserText(input));
- if(!creativeExample(q)||!dialogueBrief("customer",input).includes("goal signal: orders")||/افتتاحيه بس|افتتاحية بس|هوك بس|hook only|بدون دعو|من غير (?:بيع|دعوه|دعوة)|no cta|without a cta|مش عايز (?:بيع|دعوه|دعوة)/.test(q))return text;
- if(/للطلب|اطلب|اطلبي|للحجز|احجز|راسلنا|ابعت(?:ي)?لنا|place (?:an|your) order|order now|message us|dm us/i.test(normalizeTurn(text)))return text;
- const line=input.locale==="ar"?"خاتمة للمشاهد: «عجبك اللي شفته؟ ابعتلنا رسالة عشان تعرف تفاصيل الطلب».":"Closing line: “Like what you saw? Message us for ordering details.”";
+ if(!creativeSalesRequest(q)||!dialogueBrief("customer",input).includes("goal signal: orders")||skipClose.test(q))return text;
+ text=text.replace(/(?:^|[،, ]+)و?\s*(?:add (?:a )?)?\bCTA\b(?: بسيط| واضح| قوي)?/gi,"").trim()||text;
+ if(/للطلب|اطلب|اطلبي|للحجز|احجز|راسلنا|ابعت(?:ي)?(?:لنا| لنا| كلمة)|place (?:an|your) order|order now|message us|dm us/i.test(normalizeTurn(text)))return text;
+ const line=input.locale==="ar"?"«ابعتلنا رسالة بكلمة مهتم عشان توصلك تفاصيل الطلب».":"“Message us ORDER for ordering details.”";
  return text.length+line.length+2<=700?text+"\n"+line:text;
 }
 export function responseIssue(text:string,input:ChatInput){
