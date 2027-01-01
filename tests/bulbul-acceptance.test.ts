@@ -14,7 +14,7 @@ for(const c of choices)for(const delta of [-401,-250,-100,-50,-1,0,1,100,500,100
  test("sales "+c.id+" cap "+budget,()=>{
  const reply=budgetAdvice("en",{kind:"recommend",locale:"en",intent:"session",service:"location",quantity:c.quantity,budget},[...choices,{...c,id:"x",service:"podcast",price:1,title:"Wrong"}]);
  if(delta>=0)return assert.equal(reply,null);
- assert.ok(reply?.includes(c.title)&&reply.includes((c.price-budget)+" EGP")&&!reply.includes("Wrong"));
+ assert.ok(reply);assert.ok(reply.includes(c.title)&&reply.includes((c.price-budget)+" EGP")&&!reply.includes("Wrong"));
  const below=choices.filter(x=>x.quantity<c.quantity&&x.price<=budget).at(-1);
  if(below)assert.ok(reply.includes(below.title));else assert.match(reply,/custom quote/i);
  });
@@ -22,7 +22,7 @@ for(const c of choices)for(const delta of [-401,-250,-100,-50,-1,0,1,100,500,100
 for(const phrase of ["صباح النور","مساء الورد","سلام عليكم","أهلين","هاي","أهلا وسهلا","good morning","good evening","hello","hey","إزيك","انت عامل ايه","عرف نفسك","انت مين","who are you","شكرا","thanks","ماشي","هفكر وارجعلك","مش دلوقتي"])for(const owner of [true,false]){
  test("conversation "+phrase+" "+owner,()=>{
  const r=socialReply(q(phrase),owner);
- assert.ok(r?.reply.trim());assert.deepEqual(r.actions,[]);assert.deepEqual(r.verified,[]);assert.ok(r.deterministic);
+ assert.ok(r);assert.ok(r.reply.trim());assert.deepEqual(r.actions,[]);assert.deepEqual(r.verified,[]);assert.ok(r.deterministic);
  if(/عرف|مين|who/.test(phrase))assert.match(r.reply,/بلبل|Bulbul/);
  });
 }
