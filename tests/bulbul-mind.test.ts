@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseChat,chatScope} from "../src/lib/chat-policy";
+import {parseChat,chatScope,requestChat,chatTopics} from "../src/lib/chat-policy";
 import {socialReply} from "../src/lib/bulbul-personality";
 import {salesPlan} from "../src/lib/bulbul-mind";
 const chat=(...turns:string[])=>parseChat({locale:"ar",messages:turns.map((content,i)=>({role:i%2?"assistant":"user",content}))})!;
@@ -23,4 +23,17 @@ test("plan updates across objections and ignores assistant guesses",()=>{
  assert.equal(d.goal,"reach");assert.equal(d.concern,"risk");
  assert.equal(salesPlan(chat("خايف من الريلز","اه","عايز بودكاست")).concern,"");
  assert.equal(salesPlan(chat("خايف من الريلز","اه","بكام تصوير ريلز؟")).advice,false);
+});
+test("follow-up reaches gateway with objection and goal, but standalone request stays neutral",async()=>{
+ const follow="تنصحني أبدأ إزاي؟";
+ const input=chat("عايز ريلز تزود الطلبات بس قلقان من النتيجة","تمام",follow);
+ assert.equal(chatScope("customer",chat(follow)),"neutral");
+ assert.deepEqual(chatTopics("customer",input),["reels"]);
+ let system="";
+ await requestChat("customer",input,[],"mock",async(_,opts)=>{
+  system=JSON.parse(String(opts?.body)).messages[0].content;
+  return Response.json({choices:[]});
+ });
+ assert.match(system,/Stage objection, goal orders, concern risk/);
+ assert.equal(socialReply(chat("سنك كام","٢٩","واتولدت فين؟"))!.reply,"اتولدت في مدينة نصر بالقاهرة.");
 });

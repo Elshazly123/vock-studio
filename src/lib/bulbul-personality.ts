@@ -42,7 +42,11 @@ function qualify(topic:CustomerTopic,l:Language){
 }
 export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
  const story=biography(question(input),input.locale==="ar");
- if(story)return reply(story);
+ if(story){
+  const previous=input.messages.at(-3);
+  const continuing=previous?.role==="user"&&biography(normalizeTurn(previous.content),true);
+  return reply(continuing?story.replace(/^في حكايتي كطائر افتراضي، |^In my fictional backstory, /,""):story);
+ }
  if(currentSocialIntent(input)==="identity_detail"&&/^(?:احكيلي اكتر|كمل|tell me more|go on)$/.test(question(input))){
   const prev=input.messages.at(-3);
   if(prev?.role==="user"&&biography(normalizeTurn(prev.content),true))return reply(biography("احكيلي قصتك",input.locale==="ar"));
