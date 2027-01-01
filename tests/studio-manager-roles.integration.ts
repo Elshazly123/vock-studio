@@ -116,6 +116,10 @@ async function main(){
  assert.match(repaired.reply,/حقك عليّ/);assert.match(repaired.reply,/٤٠٠ جنيه بدل ٥٠٠ جنيه/);assert.doesNotMatch(repaired.reply,/ممكن توضح قصدك/);
  assert.equal(repaired.model,null);
  assert.ok(repaired.actions.every((a:any)=>!a.external));
+ const repeated=await request("/api/assistant/chat",undefined,{locale:"ar",messages:[{role:"user",content:"اى العروض المتاحة حاليا"},{role:"assistant",content:(await (await request("/api/assistant/chat",undefined,{locale:"ar",messages:[{role:"user",content:"اى العروض المتاحة حاليا"}]})).json()).reply},{role:"user",content:"لا انت مش فاهمنى"}]});
+ assert.equal(repeated.status,200);
+ const clarify=await repeated.json();assert.match(clarify.reply,/عروض نفس الخدمة.*كل عروض/);assert.deepEqual(clarify.actions,[]);
+
  console.log("PASS screenshot sales dialogue: contextual alternatives, current promotions from live test catalogue, correction and no fabricated discounts.");
  await db.aiControl.update({where:{id:"main"},data:{customerEnabled:false,customerTopics:[],version:{increment:1}}});
  console.log("PASS business intelligence: scoped owner goals and prioritized plan; natural-language customer quotation and closing against disposable live DB, no actions executed.");

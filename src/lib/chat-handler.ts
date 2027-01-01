@@ -10,10 +10,10 @@ import {limitIp,takePublicLimit,PUBLIC_WINDOW_MS} from "./public-limits";
 import {reserveModelCall} from "./ai-assistant-gateway";
 import {parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,recoverMisunderstoodQuestion,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
 import {managementIntent,managementReply,wantsGoalData} from "./bulbul-management";
-import {lastUserText,catalogueIntent,dependentOfferQuery} from "./bulbul-conversation";
+import {lastUserText,catalogueIntent,dependentOfferQuery,repairFollowup} from "./bulbul-conversation";
 import {budgetFromTurn,turnQuantity,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
 import {catalogueDialogue} from "./bulbul-catalogue-dialogue";
-import {chatRecommendationInput,chatSalesRequirements} from "./bulbul-intent";
+import {chatRecommendationInput,chatSalesRequirements,priorCatalogueBudget} from "./bulbul-intent";
 import {customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
 export async function handleChat(request:Request,audience:Audience){
  try{
@@ -26,6 +26,7 @@ export async function handleChat(request:Request,audience:Audience){
   // A correction asks us to re-answer the preceding question, not to ask
   // the customer to repeat the same information. No prior assistant figures
   // are trusted and every recovered question is permission/rate checked.
+  const originalPreviousReply=input.messages.at(-2)?.content??"";
   const recovered=recoverMisunderstoodQuestion(audience,input);
   if(recovered)input=recovered;
   const now=new Date(),limits={ip:limitIp,key:takePublicLimit},ownerId=owner?user!.id:null;
@@ -68,7 +69,7 @@ export async function handleChat(request:Request,audience:Audience){
     // A broad query with an explicit cap still respects it, without inferring
     // a particular service or duration from an unrelated previous subject.
     if(!requirements&&directBudget.specified)requirements={quantity:null,intent:"session",budget:directBudget.amount,budgetSpecified:true,ambiguous:false,multiSession:false};
-    ({reply:local,actions,verified,deterministic}=catalogueDialogue(input.locale,catalogue,selection,choices,requirements));
+    ({reply:local,actions,verified,deterministic}=catalogueDialogue(input.locale,catalogue,selection,choices,requirements,catalogue==="offers"&&selection==="catalog"&&!directBudget.specified?priorCatalogueBudget(input):null));
    }else if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
     const result=await customerRecommendation(rec,control);
     ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity,rec.budget));
@@ -109,8 +110,10 @@ export async function handleChat(request:Request,audience:Audience){
   }
   if(!await valid())return assistantJson({error:"settings_changed"},409);
   await recordAiUsage(audience,topic,mode);
-  const finalReply=(recovered?(input.locale==="ar"?"حقك عليّ. ":"Sorry, I misunderstood. "):"")+(answer??local);
-  return assistantJson({mode:displayMode??mode,reply:finalReply.slice(0,1600),actions,verified,model:mode==="ai"?"GPT-5 mini":null});
+  const resolved=answer??local;
+  const followup=recovered?repairFollowup(input,owner,originalPreviousReply,resolved):null;
+  const finalReply=followup??((recovered?(input.locale==="ar"?"حقك عليّ. ":"Sorry, I misunderstood. "):"")+resolved);
+  return assistantJson({mode:followup?"conversation":displayMode??mode,reply:finalReply.slice(0,1600),actions:followup?[]:actions,verified:followup?[]:verified,model:mode==="ai"?"GPT-5 mini":null});
  }catch{return assistantJson({error:"unavailable"},503)}
 }
 

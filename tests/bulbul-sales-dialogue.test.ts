@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {parseChat,chatScope,chatTopics,chatAllowed,recoverMisunderstoodQuestion,type ChatInput} from "../src/lib/chat-policy";
-import {catalogueIntent,isMisunderstanding} from "../src/lib/bulbul-conversation";
-import {chatRecommendationInput,chatSalesRequirements} from "../src/lib/bulbul-intent";
+import {catalogueIntent,isMisunderstanding,repairFollowup} from "../src/lib/bulbul-conversation";
+import {chatRecommendationInput,chatSalesRequirements,priorCatalogueBudget} from "../src/lib/bulbul-intent";
 import {catalogueDialogue,type CatalogueChoice} from "../src/lib/bulbul-catalogue-dialogue";
 import {socialReply} from "../src/lib/bulbul-personality";
 import {customerTopic,customerTopics,managerTopics} from "../src/lib/ai-assistant-policy";
@@ -75,4 +75,18 @@ test("a discount question about an exact package cannot substitute another unit 
  const input=q("عايز 5 ريلز","رد","فيه خصم؟");
  const r=catalogueDialogue("ar","offers","reels",choices,chatSalesRequirements(input,"reels"));
  assert.match(r.reply,/٣٬٠٠٠ جنيه/);assert.doesNotMatch(r.reply,/٥٬٠٠٠|١٬٨٦٠/);
+});
+
+test("current offers rank attainable prices first and mark options above prior budget",()=>{
+ const input=q("عايز ساعتين لوكيشن ومعايا الف جنيه","رد","اى العروض المتاحة حاليا");
+ assert.equal(priorCatalogueBudget(input),1000);
+ const r=catalogueDialogue("ar","offers","catalog",choices,undefined,priorCatalogueBudget(input));
+ assert.ok(r.reply.indexOf("٤٠٠ جنيه")<r.reply.indexOf("١٬٤٥٠ جنيه"));assert.match(r.reply,/فوق ميزانيتك/);
+ assert.equal(priorCatalogueBudget(q("عايز ساعتين لوكيشن ومعايا الف جنيه","رد","نغير الموضوع","تمام","العروض الحالية")),null);
+});
+test("a correction after a valid unchanged answer asks a targeted question rather than repeating",()=>{
+ const input=q("اي العروض المتاحة حاليا");
+ const current=catalogueDialogue("ar","offers","catalog",choices).reply;
+ assert.equal(repairFollowup(input,false,"التوافر بيتأكد من شاشة الحجز",current),null);
+ assert.match(repairFollowup(input,false,current,current)!,/عروض نفس الخدمة.*ميزانيتك.*كل عروض/);
 });
