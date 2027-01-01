@@ -161,6 +161,17 @@ function consultationGuidance(input:ChatInput,topics:CustomerTopic[]){
  if(product||food||realEstate||topics.includes("reels"))return ideas+" "+t("هل الأولوية للمبيعات ولا الانتشار؟","Is the priority sales or awareness?");
  return t("خلّينا نحدد الهدف والجمهور ونوع المحتوى الأول، وبعدها نقارن خيارات التصوير حسب احتياجك. إيه النتيجة اللي عايز توصل لها؟","Start with the goal, audience and content format, then compare shooting options. What outcome do you want?");
 }
+// Use only user statements. A later preference supersedes earlier advice.
+export function cameraPreference(input:ChatInput){
+ for(const m of [...input.messages].reverse()){
+  if(m.role!=="user")continue;
+  const q=normalizeTurn(m.content);
+  if(socialIntent(q)==="reset"||explicitlyOutsideStudio(q))break;
+  if(/مش (?:عايز|عاوز|حابب|هقدر|بحب) (?:اني )?(?:اظهر|اطلع|ابان)|من غير (?:ما )?(?:اظهر|وشي|ظهور)|faceless|off camera|without showing my face/.test(q))return "faceless";
+  if(/(?:ممكن|عايز|عاوز|هقدر|عادي) (?:اظهر|اطلع|ابان)|هظهر|i can appear|i can be on camera/.test(q))return "presenter";
+ }
+ return "";
+}
 export function customerConversation(input:ChatInput,topics:CustomerTopic[],answers:Answer[],knownRequirements?:SalesRequirements):ConversationReply{
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b),q=question(input);
  const all=answers.flatMap(a=>a.actions);
@@ -238,6 +249,10 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  // A consultation is not automatically a request to purchase. Let the
  // existing optional bounded model synthesize scoped facts and give advice.
  // The zero-model fallback gives practical advice, without a made-up promise.
+ if(topics.includes("reels")&&cameraPreference(input)==="faceless"&&!/سعر|بكام|حجز|باقة|price|book|package/.test(q)&&
+    /اظهر|اطلع|ابان|وشي|ظهور|اقترح|فكره|فكرة|faceless|camera|my face|idea/.test(q)){
+  return reply(t("ممكن تصوّر الريل من غير ما تظهر. ابدأ بالنتيجة، وبعدها ورّي الخطوات بلقطات قريبة وتعليق صوتي أو كتابة على الشاشة.","Open with the result, then show the steps in close-up with captions or voiceover. You can stay off camera."),[],false);
+ }
  if(creativeExample(lastUserText(input))||asksForAnalysis(lastUserText(input))){
   return reply(consultationGuidance(input,topics),[],false);
  }
