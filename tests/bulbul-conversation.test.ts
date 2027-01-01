@@ -302,3 +302,12 @@ for(const [decision,expected] of [["اه","الملفات الخام"],["لا","
  const follow=socialReply(q(...i.messages.map(m=>m.content),r.reply,decision))!;
  assert.ok(follow.reply.includes(expected));assert.doesNotMatch(follow.reply,/جنيه|خصم|مضمون/);
 });
+test("no early address request in a generated ad",()=>{
+ const s=salesEnding(q("عايز أصور ريلز لبيع القهوة بس مش عايز أظهر، اقترح فكرة قصيرة تجيب طلبات"),"إيد بتصب القهوة. «تحب تطلب؟ ابعتلنا نوع القهوة وعنوانك»");
+ assert.doesNotMatch(s,/عنوانك/);assert.match(s,/الطحنة/);
+});
+import {recommendationReply as closeSale} from "../src/lib/bulbul-personality";
+test("a ready buyer only sees the requested duration when catalogue has a much longer option",()=>{
+ const r=closeSale(q("عايز أحجز لوكيشن ساعتين"),{kind:"recommend",mode:"local",service:"location",intent:"session",status:"matched",summary:"",checkedAt:"",quote:{label:"Quote",href:"/pricing",external:false},options:[{id:"long",title:"8 hours",quantity:8,price:5000,deposit:null,balance:null,includes:[],description:"",action:{kind:"book",label:"Book",href:"/sets",external:false}}]},2);
+ assert.match(r.reply,/ساعتين/);assert.doesNotMatch(r.reply,/٨|8|5000/);assert.deepEqual(r.actions.map(a=>a.kind),["quote"]);
+});

@@ -117,6 +117,7 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
    if(result.intent==="reels_count")return n===1?"ريل واحد":n===2?"ريلين":number+" ريلز";
    return n===1?"ساعة واحدة":n===2?"ساعتين":number+(n>=3&&n<=10?" ساعات":" ساعة");
   };
+  if(isClosingRequest(question(input)))return reply(t("مفيش سعر منشور لـ"+format(requestedQuantity)+". اطلب عرض سعر من الفريق بنفس التفاصيل عشان تعرف التكلفة والميعاد.","No exact price is listed for "+format(requestedQuantity)+". Ask the team for a quote and availability for that exact request."),[quote]);
   return reply(t("أقرب اختيار في الكتالوج ", "The nearest catalogue option is ")+format(o.quantity)+t(" بدل "+format(requestedQuantity)+". الأفضل نطلب عرض سعر للمدة أو العدد اللي محتاجه."," rather than "+format(requestedQuantity)+". Let's request a quote for exactly what you need."),[quote]);
  }
  const money=(n:number)=>new Intl.NumberFormat(l==="ar"?"ar-EG":"en-EG",{maximumFractionDigits:2}).format(n)+t(" جنيه"," EGP");
