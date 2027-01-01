@@ -14,7 +14,7 @@ import {reserveModelCall} from "./ai-assistant-gateway";
 import {responseIssue,parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,recoverMisunderstoodQuestion,chatAllowed,scopedHistory,chatEnabled,projectChatToken,requestChat,CHAT_INPUT_BYTES,type ChatFact} from "./chat-policy";
 import {managementIntent,managementReply,wantsGoalData} from "./bulbul-management";
 import {lastUserText,catalogueIntent,dependentOfferQuery,repairFollowup} from "./bulbul-conversation";
-import {budgetFromTurn,turnQuantity,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
+import {fractionalDuration,budgetFromTurn,turnQuantity,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
 import {budgetAdvice,catalogueDialogue} from "./bulbul-catalogue-dialogue";
 import {chatRecommendationInput,chatSalesRequirements,priorCatalogueBudget} from "./bulbul-intent";
 import {depositReply,customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
@@ -70,6 +70,10 @@ export async function handleChat(request:Request,audience:Audience){
    if(paid&&!/استرداد|ألغي|الغي|إلغاء|الغاء|refund|cancel/i.test(latest)){
     local=input.locale==="ar"?"مش قادر أتحقق من الدفع هنا. تابع حجزك من الرابط، والتأكيد بعد مراجعة الفريق.":"I can’t verify payment here. Check your booking for confirmation after team review.";
     if(control.customerTopics.includes("booking"))actions=[{label:input.locale==="ar"?"متابعة الحجز":"Check booking",href:"/book/access"}];
+   }else if(fractionalDuration(latest)&&(catalogTopics.length||deposit||rec||topics.includes("booking"))&&!topics.includes("policy")&&!/مدة الفيديو|مدة الحلقة|طول الفيديو|video length|episode length/i.test(latest)){
+    deterministic=true;
+    local=input.locale==="ar"?"المدة دي محتاجة تسعير من الفريق. اطلب عرض سعر بالمدة كاملة عشان الحساب يبقى دقيق.":"Ask the team for a custom quote covering the full duration.";
+    if(catalogTopics.length)actions=[{label:input.locale==="ar"?"اطلب عرض سعر":"Request a quote",href:(input.locale==="ar"?"/ar":"")+"/pricing#custom",kind:"quote"}];
    }else if(deposit){
     const result=await customerRecommendation(deposit,control);
     ({reply:local,actions}=depositReply(input,result,deposit.quantity));
