@@ -46,3 +46,15 @@ test("do not publish unverified product longevity or conversion promises",async(
   assert.deepEqual(reasons,["creative_claim"]);
  }
 });
+test("risk concerns before qualification",()=>{
+ for(const content of ["عايز أصور ريلز لمطعم بس خايف أدفع ومحدش يطلب، أبدأ بإيه؟","قلقان من نتيجة الريلز على المبيعات"]){
+  const user=parseChat({locale:"ar",messages:[{role:"user",content}]})!;
+  const result=customerConversation(user,["reels"],[]);
+  assert.match(result.reply,/مفيش ضمان.*ريل واحد.*اتحولت لطلب/);
+  assert.doesNotMatch(result.reply,/كام ريل/);
+ }
+});
+test("no customer photo requests",async()=>{
+ const content="صوّر الساعة. عجبك موديل؟ ابعتلنا صورة المعصم ونساعدك تختار.";
+ assert.equal(await requestChat("customer",input,[],"mock",async()=>Response.json({choices:[{finish_reason:"stop",message:{content}}]})),null);
+});
