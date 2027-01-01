@@ -1,3 +1,4 @@
+import {biography} from "./bulbul-profile";
 import type {ChatInput} from "./chat-policy";
 export type SocialIntent="morning"|"evening"|"peace"|"greeting"|"wellbeing"|"identity"|"identity_detail"|"identity_repair"|"thanks"|"acknowledge"|"defer"|"repair"|"reset";
 
@@ -42,6 +43,7 @@ export function isMisunderstanding(text:string){
 // question: "مساء الفل، بكام الريلز؟" still deserves a price answer.
 export function socialIntent(s:string):SocialIntent|null{
  let q=stripped(s);
+ if(biography(q,true))return "identity_detail";
  // A greeting followed by a wellbeing question is still entirely social.
  q=q.replace(/^(?:مساء|صباح) (?:الفل|الخير|النور|الورد) (?=(?:انت |انتا |عامل |ازيك|اخبارك|وانت ))/,"").replace(/^ازيك (?=عامل |انت |انتا |اخبارك)/,"");
  if(/^(?:صباح (?:الخير|الفل|النور|الورد|الياسمين|الجمال)|good morning)(?: عليك)?$/.test(q))return "morning";
