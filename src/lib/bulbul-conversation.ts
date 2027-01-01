@@ -16,10 +16,11 @@ const stripped=(s:string)=>normalizeTurn(s).replace(/(?:^|\s)يا (?:بلبل|ب
 // Catalogue discovery is different from calendar availability. Explicit
 // dates/slots remain calendar questions even if packages are also mentioned.
 export type CatalogueIntent="offers"|"alternatives"|"packages";
+export const competitor=/ارخص (?:عند غيركم|بره|برا)|(?:لقيت |في |عند )(?:مكان|استوديو|ستوديو|حد).{0,30}ارخص|(?:غيركم|منافس|مكان تاني|ستوديو تاني).{0,25}ارخص|cheaper elsewhere|another studio.{0,30}cheaper/i;
 export function catalogueIntent(text:string):CatalogueIntent|null{
  const q=normalizeTurn(text);
  const slots=/مواعيد|موعد|الساعه (?:[0-9]|كام)|الساعة (?:[0-9]|كام)|فاضي|فاضية|slots?|calendar|available times|what time/.test(q);
- if(slots)return null;
+ if(slots||competitor.test(q)&&!/بدائل|بديل|وريني|alternatives|show me/.test(q))return null;
  const offer=/عروض|(?:^| )عرض(?: |$)|(?:^| )اوفر(?:ات)?(?: |$)|اوفرا?ت|خصم|خصومات|تخفيض|برومو|promotions?|deals?|special offers?|discounts?|(?:^| )offers?(?: |$)/.test(q)&&!/عرض سعر|custom quot|request a quot|price quot/.test(q);
  if(/ارخص|cheaper|بدائل|بديل|alternatives?/.test(q)&&!slots)return "alternatives";
  if(offer)return "offers";
