@@ -2,7 +2,7 @@ import {turnQuantity,salesRequirements} from "../src/lib/bulbul-sales-context";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sceneAdvice,weakCreativeReply} from "../src/lib/bulbul-advice";
-import {customerConversation} from "../src/lib/bulbul-personality";
+import {customerConversation,dataLimitReply} from "../src/lib/bulbul-personality";
 import {dialogueBrief,parseChat,requestChat,chatTopics} from "../src/lib/chat-policy";
 const example="اقترح فكرة ريلز لبيع ورد من غير ما أظهر";
 const input=parseChat({locale:"ar",messages:[{role:"user",content:example}]})!;
@@ -57,4 +57,13 @@ test("risk concerns before qualification",()=>{
 test("no customer photo requests",async()=>{
  const content="صوّر الساعة. عجبك موديل؟ ابعتلنا صورة المعصم ونساعدك تختار.";
  assert.equal(await requestChat("customer",input,[],"mock",async()=>Response.json({choices:[{finish_reason:"stop",message:{content}}]})),null);
+});
+test("limited consultation uses no model, pricing links or manager data",()=>{
+ const chat=parseChat({locale:"ar",messages:[{role:"user",content:"عندي محل ساعات يد، اقترح فكرة ريلز تزود الطلبات"}]})!;
+ const result=dataLimitReply(chat,false);
+ assert.match(result.reply,/سوارين.*ابعتلنا/);
+ assert.equal(result.deterministic,true);
+ assert.deepEqual(result.actions,[]);
+ assert.doesNotMatch(dataLimitReply(chat,true).reply,/سوارين/);
+ assert.doesNotMatch(dataLimitReply(parseChat({locale:"ar",messages:[{role:"user",content:"بكام تصوير فكرة ريلز ساعات يد"}]})!,false).reply,/سوارين/);
 });

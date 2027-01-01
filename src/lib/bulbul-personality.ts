@@ -95,6 +95,10 @@ export function conversationBoundaryReply(input:ChatInput,owner:boolean,scope:"n
  return reply(clarification);
 }
 export function dataLimitReply(input:ChatInput,owner:boolean):ConversationReply{
+ if(!owner&&input.locale==="ar"){
+  const idea=sceneAdvice(latest(input));
+  if(idea)return reply(idea);
+ }
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
  return owner?reply(t("مراجعة البيانات المباشرة متوقفة مؤقتًا عشان نحافظ على استقرار النظام. تقدر تراجع التقارير مباشرة من لوحة التحكم.","Live data checks are temporarily limited to protect system stability. You can review reports directly from the dashboard."),[{label:t("التقارير والإعدادات","Reports & settings"),href:"/admin/ai"}]):reply(t("مراجعة التفاصيل المباشرة متوقفة مؤقتًا، لكن تقدر تشوف الأسعار والأوقات المتاحة أو تطلب عرض سعر من الموقع من غير انتظار.","Live details are temporarily limited, but you can check prices, available times or request a quotation directly without waiting."),[{label:t("الأسعار والباقات","Pricing & packages"),href:l==="ar"?"/ar/pricing":"/pricing"},{label:t("الأوقات والحجز","Availability & booking"),href:l==="ar"?"/ar/sets":"/sets",kind:"book"}]);
 }
