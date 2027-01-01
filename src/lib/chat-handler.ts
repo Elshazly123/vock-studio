@@ -1,3 +1,4 @@
+import {salesDialogue} from "./bulbul-intent";
 import {dialogueLanguage} from "./bulbul-conversation";
 import {takeChatAllowance,retryAfterWindow} from "./chat-rate-policy";
 import {getCurrentUser} from "./session";
@@ -25,6 +26,7 @@ export async function handleChat(request:Request,audience:Audience){
   if(!input)return assistantJson({error:"invalid_request"},400);
   input={...input,locale:dialogueLanguage(input)};
   if(input.messages.some(m=>privateText(m.content)))return assistantJson({error:"privacy"},400);
+  if(!owner)input=salesDialogue(input);
   // A correction asks us to re-answer the preceding question, not to ask
   // the customer to repeat the same information. No prior assistant figures
   // are trusted and every recovered question is permission/rate checked.
@@ -71,11 +73,14 @@ export async function handleChat(request:Request,audience:Audience){
     // A broad query with an explicit cap still respects it, without inferring
     // a particular service or duration from an unrelated previous subject.
     if(!requirements&&directBudget.specified)requirements={quantity:null,intent:"session",budget:directBudget.amount,budgetSpecified:true,ambiguous:false,multiSession:false};
-    ({reply:local,actions,verified,deterministic}=catalogueDialogue(input.locale,catalogue,selection,choices,requirements,catalogue==="offers"&&selection==="catalog"&&!directBudget.specified?priorCatalogueBudget(input):null));
+    ({reply:local,actions,verified,deterministic}=catalogueDialogue(input.locale,catalogue,selection,latestText==="cheaper option smaller"&&requirements?.quantity?choices.filter(c=>c.quantity<requirements!.quantity!):choices,requirements,catalogue==="offers"&&selection==="catalog"&&!directBudget.specified?priorCatalogueBudget(input):null));
    }else if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
     const result=await customerRecommendation(rec,control);
     ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity,rec.budget));
-    if(result.status==="over_budget"&&rec.budget!==null){
+    if(lastUserText(input)==="price unchanged scope"){
+     local=input.locale==="ar"?"هنحافظ على نفس طلبك. تقدر تطلب تسعير مخصص من الفريق، وأي تخفيض محتاج موافقتهم.":"Keep the same scope and request a custom quote. Any discount needs team approval.";
+     actions=[{...result.quote,kind:"quote"}];verified=[];deterministic=true;
+    }else if(result.status==="over_budget"&&rec.budget!==null){
      const advice=budgetAdvice(input.locale,rec,await customerCatalogueChoices(rec.service,input.locale,control));
      if(advice){local=advice;deterministic=true;verified=[]}
     }

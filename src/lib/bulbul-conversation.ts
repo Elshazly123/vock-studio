@@ -58,7 +58,7 @@ export function socialIntent(s:string):SocialIntent|null{
  if(basic.test(who))return "identity";
  if(/^(?:شكرا(?: ليك| جدا)?|الف شكر|تسلم(?: يا باشا| ايدك)?|متشكر|مشكور|thanks(?: a lot)?|thank you)$/.test(q))return "thanks";
  if(/^(?:(?:لا )?تمام(?: يا باشا| كده| كدة| عليك)?|ماشي|اوكي|اوك|حلو(?: جدا)?|جميل|كويس|الحمد لله(?: تمام)?|انا تمام(?: الحمد لله)?|انا كويس(?: الحمد لله)?|الحمدلله|ok(?:ay)?|great|good|i'm good|fine thanks)$/.test(q))return "acknowledge";
- if(/^(?:(?:لا )?مش (?:محتاج حاجة|عايز حاجة|عاوز حاجة|عايز احجز|عاوز احجز|هحجز)(?: دلوقتي| حاليا| النهارده)?|لسه بفكر|هفكر(?: وارجعلك)?|مش دلوقتي|بعد اذنك مش دلوقتي|مش مستعجل|not now|not ready(?: yet)?|i'll think about it|just browsing)$/.test(q))return "defer";
+ if(/^(?:(?:لا )?مش (?:محتاج حاجة|عايز حاجة|عاوز حاجة|عايز احجز|عاوز احجز|هحجز)(?: دلوقتي| حاليا| النهارده)?|لسه بفكر|محتاج افكر(?: شويه| شوية)?|هراجع (?:الفريق|شريكي) وارجعلك|سيبني افكر|خليني افكر|مش جاهز دلوقتي|let me think(?: about it)?|i need to think|هفكر(?: وارجعلك)?|مش دلوقتي|بعد اذنك مش دلوقتي|مش مستعجل|not now|not ready(?: yet)?|i'll think about it|just browsing)$/.test(q))return "defer";
  if(isMisunderstanding(s))return "repair";
  if(/^(?:(?:انا )?(?:مقولتش|ما قولتش|ماقلتش) (?:اني )?(?:عايز|عاوز|هحجز)(?: احجز)?|(?:انا )?بس بسال|انا بسال بس|رد على سؤالي|جاوبني الاول|مش ده قصدي|مش ده اللي بسال عنه|you didn't answer my question|just asking)$/.test(q))return "repair";
  if(/^(?:غير الموضوع|خلينا في موضوع تاني|نغير الموضوع|نبدأ من جديد|نبدا من جديد|انسي اللي فات|start over|new topic|forget that)$/.test(q))return "reset";

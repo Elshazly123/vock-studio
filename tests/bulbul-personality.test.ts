@@ -90,3 +90,9 @@ test("larger duration is not sold as best fit when a customer asks for an exact 
  assert.doesNotMatch(r.reply,/الأنسب|3200/);assert.deepEqual(r.verified,[]);
  assert.equal(r.actions.length,1);assert.equal(r.actions[0].kind,"quote");
 });
+test("price resistance removes the closing push, explicit close shows only the team step",()=>{
+ const resistance=recommendationReply(q("غالي"),result,5,4000);
+ assert.deepEqual(resistance.actions.map(a=>a.kind),["quote"]);assert.match(resistance.reply,/العدد/);
+ const closing=recommendationReply(q("book it"),result,5,4000);
+ assert.deepEqual(closing.actions.map(a=>a.kind),["contact"]);assert.match(closing.reply,/٣٬٠٠٠/);
+});
