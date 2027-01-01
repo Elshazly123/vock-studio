@@ -200,6 +200,13 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  const chooseActions=(...a:(Action|undefined)[])=>safeActions(...a).slice(0,2);
  const social=socialReply(input);if(social)return social;
  if(!topics.length)return conversationBoundaryReply(input,false,"neutral");
+ if(l==="ar"&&topics.includes("reels")&&!topics.some(x=>["policy","contact","booking"].includes(x))&&
+    !/بكام|سعر|احجز|عربون|استرداد/.test(q)&&
+    /خايف|متردد|قلقان|محدش هيطلب|محدش يطلب|مش ضامن|مش واثق/.test(q)&&
+    /يطلب|طلبات|مبيعات|عائد|نتيج|يشتري|فلوسي|اوردر/.test(q)){
+  const pilot=/مطعم|برجر|اكل|بيتزا/.test(q)?"جرّب ريل واحد لأكتر طبق بيتطلب، من التحضير لحد التقديم.":"جرّب ريل واحد يورّي فايدة المنتج أو الخدمة في موقف حقيقي.";
+  return reply("مفيش ضمان للطلبات، فخلّي المخاطرة صغيرة. "+pilot+" خلّي اللي مهتم يبعت كلمة «تجربة»، واحسب كام رسالة اتحولت لطلب قبل ما تزود الميزانية.");
+ }
  if(requiresProof(q)&&!priceQuery.test(q)&&!inclusionsQuery.test(q)&&!topics.includes("booking")){
   const proof=topics.includes("podcast")?"اسمع جزء من حلقة بسماعة وركّز على وضوح صوت كل ضيف.":topics.includes("reels")?"جرّب تتفرج على ريل من غير صوت. هل الفكرة وصلت من أول لقطة؟":"اختار من أعمالنا مشروع قريب من فكرتك وشوف الإضاءة والصوت وطريقة المونتاج.";
   return reply(t("عشان تحكم على جودة الشغل، "+proof,"Choose a portfolio example close to your project. Check how clearly it conveys the idea, the audio and the edit."),[{label:t("شوف أعمالنا","View portfolio"),href:(l==="ar"?"/ar":"")+"/portfolio"}]);

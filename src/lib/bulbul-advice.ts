@@ -25,7 +25,7 @@ export function sceneAdvice(raw:string){
 // Grounding of numerical facts alone misses verbal claims such as "lasts two days".
 export function unsupportedPitch(answer:string){
  const q=normalizeTurn(answer);
- return /(?:تدوم|يدوم|بتفضل ثابت|ثباته|بيفضل طاز|تستمر|بيستمر|تفضل فريش|مفعول).{0,24}(?:يوم|ايام|ساع|اسبوع|شهر|سن[هة]|للابد|طول|دايما)|(?:نضمن|مضمون|هتضاعف|هتضمن).{0,24}(?:مبيعات|نتيج|طلبات|ارباح|مشاهدات)|(?:مبيعات|نتائج|طلبات|ارباح|مشاهدات) مضمون|(?:lasts?|stays fresh|works) (?:for )?(?:all day|forever|(?:one|two|three|several|many|[0-9]+) (?:days?|hours?|weeks?))|guaranteed (?:results|sales|views)/.test(q);
+ return /(?:ابعت|ابعتي|بعتلنا|ارسل|شارك).{0,18}صور[هة]?.{0,12}(?:معصم|ايدك|يدك|وشك|وجهك|جسمك|شخصي)|send.{0,15}(?:photo|picture).{0,15}(?:wrist|face|body)|(?:تدوم|يدوم|بتفضل ثابت|ثباته|بيفضل طاز|تستمر|بيستمر|تفضل فريش|مفعول).{0,24}(?:يوم|ايام|ساع|اسبوع|شهر|سن[هة]|للابد|طول|دايما)|(?:نضمن|مضمون|هتضاعف|هتضمن).{0,24}(?:مبيعات|نتيج|طلبات|ارباح|مشاهدات)|(?:مبيعات|نتائج|طلبات|ارباح|مشاهدات) مضمون|(?:lasts?|stays fresh|works) (?:for )?(?:all day|forever|(?:one|two|three|several|many|[0-9]+) (?:days?|hours?|weeks?))|guaranteed (?:results|sales|views)/.test(q);
 }
 
 export function weakCreativeReply(raw:string,answer:string){
