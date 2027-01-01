@@ -199,13 +199,32 @@ export function dialogueBrief(audience:Audience,input:ChatInput){
  const camera=cameraPreference(input);
  const constraint=camera==="faceless"?" Keep the customer off camera. Suggest a concrete shot sequence using their subject and goal.":camera==="presenter"?" On-camera presentation is now possible.":"";
  const repair=isMisunderstanding(current)?" Correct the last misunderstanding using the prior customer request. Give a different answer, never repeat the pitch.":"";
- const closing=skipClose.test(current)?" No sales close.":goal==="orders"&&creativeSalesRequest(current)?" Answer in just two short natural sentences. First describe one specific shot of the product in use. Then quote the exact words inviting orders using a product keyword. No headings, production jargon, CTA labels, commentary, or invented offers.":"";
+ const closing=skipClose.test(current)?" No sales close.":goal==="orders"&&creativeSalesRequest(current)?" Answer in just two short natural sentences. Use spoken Egyptian Arabic for Arabic. Show one physically plausible detail a buyer cares about. Then quote the exact words inviting orders: a useful choice and one simple action. Example for clothing: «محتار في المقاس؟ ابعتلنا مقاسك ونساعدك تختار». Adapt to the product. Avoid formal plurals, slogans and filler like تواصلوا للحصول عليها. No headings, production jargon, CTA labels, commentary, or invented offers.":"";
  return " Task: "+task+"."+closing+constraint+repair+(goal?" Customer goal signal: "+goal+". Use it only if still relevant. Respect any limits on the closing line.":"")+" Avoid slogans. Use the customer's actual product or ask for the single missing detail. ";
 }
 export function salesEnding(input:ChatInput,text:string){
  const q=normalizeTurn(lastUserText(input));
  if(!creativeSalesRequest(q)||!dialogueBrief("customer",input).includes("goal signal: orders")||skipClose.test(q))return text;
  text=text.replace(/^إعلان جاهز(?:\s*\([^)]*\))?\s*[:：]\s*/,"").replace(/(?:^|[،, ]+)و?\s*(?:add (?:a )?)?\bCTA\b(?: بسيط| واضح| قوي)?/gi,"").trim()||text;
+ // Edit vague sales endings only. Keep an explicit channel, keyword or creative constraint.
+ if(input.locale==="ar"&&!/واتس|رابط|لينك|الموقع|كود|كلم[هة]|تعليق|كومنت|بدون|بس من غير|من غير صوت|بالفصحي|بالانجليزي|خصم|سيناريو|سكريبت/.test(q)){
+  const vague=/للحصول عليه|لطلب المنتج|تواصلوا معنا|اطلبوا الان|اتواصلوا|للمزيد من التفاصيل/.test(normalizeTurn(text));
+  const broken=/بخار نازل|وتبص عليه لوغو|س[ِ]?كوانس تصوير/.test(text);
+  if((vague||broken)&&!/ابعت.{0,15}كلم[هة]|واتساب|الرابط|اللينك/.test(normalizeTurn(text))){
+   const options=[
+    [/قهو[هة]|البن |coffee/,"ابدأ بصوت طحن البن، واقطع على أول صبّة في الفنجان.","بتعمل قهوتك إزاي؟ ابعتلنا طريقتك ونساعدك تختار الطحنة."],
+    [/شنط|حقيب/,"صوّر الشنطة من فوق وكل حاجة بتاخد مكانها جواها.","هتحطّي فيها إيه كل يوم؟ ابعتيلنا ونساعدك تختاري المقاس."],
+    [/عطر|عطور|برفان/,"قرّب على زجاجة العطر وقت الرش وخلي النور يبيّن الرذاذ.","بتحب العطر هادي ولا تقيل؟ ابعتلنا ذوقك ونرشحلك ريحة تناسبك."],
+    [/كنب|انتريه/,"صوّر الكنبة في الأوضة من عند الباب عشان يبان حجمها وسط العفش.","ابعتلنا عرض الحيطة ونساعدك تختار المقاس."],
+   ] as const;
+   const found=options.filter(([pattern])=>pattern.test(q));
+   if(found.length===1&&!/اسبريسو|لاتيه|بارد|ايس|كافيه|كوفي شوب|كبسول|مقهي|جاهز[هة]|فرنش|مختص[هة]/.test(q)){
+    const [,shot,close]=found[0];
+    const first=text.split(/[.!؟\n]/)[0].trim();
+    return (!broken&&first.length>15&&first.length<115&&!/اطلب|تواصل|رسالة|ابعت/.test(first)?first+".":shot)+"\n«"+close+"»";
+   }
+  }
+ }
  if(/للطلب|اطلب|اطلبي|للحجز|احجز|راسلنا|ابعت(?:ي)?(?:لنا| لنا| كلمة)|place (?:an|your) order|order now|message us|dm us/i.test(normalizeTurn(text)))return text;
  const line=input.locale==="ar"?"«ابعتلنا رسالة بكلمة مهتم عشان توصلك تفاصيل الطلب».":"“Message us ORDER for ordering details.”";
  return text.length+line.length+2<=700?text+"\n"+line:text;

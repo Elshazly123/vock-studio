@@ -40,6 +40,17 @@ function qualify(topic:CustomerTopic,l:Language){
 }
 export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
  const kind=currentSocialIntent(input),l=input.locale,t=(a:string,b:string)=>tr(l,a,b);
+ if(!owner){
+  const q=question(input);
+  if(/^(?:لا |تمام |شكرا |خلاص )?(?:هفكر|هفكر وارجعلك|هفكر فيها|مش دلوقتي|لسه مش جاهز|مش عايز احجز دلوقتي|خليني افكر|not now|i.ll think about it|not ready to book)$/.test(q))return reply(t("خد وقتك، ولو حبيت نكمّل أنا معاك.","Take your time. I’m here if you want to pick this up later."));
+  if(competitor.test(normalizeTurn(input.messages.at(-5)?.content??""))&&/تصوير بس|تصوير فقط|من غير مونتاج|مش شامل مونتاج/.test(normalizeTurn(input.messages.at(-3)?.content??""))){
+   if(/^(?:اه|ايوه|اه بنفسي|همنتج بنفسي|انا همنتج)$/.test(q))return reply("يبقى ركّز على سعر التصوير وموعد تسليم الملفات الخام. اتأكد إن استلامها داخل السعر قبل ما تختار.");
+   if(/^(?:لا|لا مش همنتج|محتاج مونتاج|عايز مونتاج)$/.test(q))return reply("يبقى قارن سعر الريل جاهز للنشر، شامل المونتاج والتعديلات. اسأل كل فريق عن الإجمالي لنفس عدد الريلز.");
+  }
+  if(competitor.test(normalizeTurn(input.messages.at(-3)?.content??""))&&/^(?:هو |هما |ده |العرض |السعر |عندهم )?(?:تصوير (?:بس|فقط)|من غير مونتاج|مش شامل مونتاج|shooting only|no editing)$/.test(q)){
+   return reply(t("لو هتمنتج بنفسك، قارن تكلفة التصوير لنفس المدة. لو محتاج ريلز جاهزة للنشر، احسب المونتاج كمان. هتمنتج بنفسك؟","Compare the same shoot duration if you edit in-house. Otherwise include editing in both totals. Will you edit it yourself?"));
+  }
+ }
  switch(kind){
   case "morning":return reply(t("صباح الفل عليك!","Good morning!"));
   case "evening":return reply(t("مساء الفل يا فندم!","Good evening!"));
@@ -122,7 +133,7 @@ export function recommendationReply(input:ChatInput,result:SalesRecommendation,r
   return reply(o.title+" — "+money(o.price)+". "+ask,[quote],true,[{label:o.title,value}]);
  }
  if(isClosingRequest(question(input))){
-  const close=o.action.kind==="book"?t("اختار السيت والميعاد لمراجعة التوافر. الحجز لسه مش مؤكد.","Choose the set and time to check availability. Booking is not confirmed."):t("راجع الباقة مع الفريق لإتمام الحجز والدفع.","Review the package with the team for booking and payment.");
+  const close=o.action.kind==="book"?t("افتح الحجز واختار السيت والميعاد المتاح. الحجز لسه مش مؤكد.","Choose the set and time to check availability. Booking is not confirmed."):t("ابعت للفريق «عايز أحجز الباقة دي، إيه أقرب ميعاد؟» التأكيد والدفع مع الفريق.","Review the package with the team for booking and payment.");
   return reply(o.title+" — "+money(o.price)+". "+close,[o.action],true,[{label:o.title,value}]);
  }
  return reply(askedPrice?directPrice+next:why+" "+next,[o.action,quote],true,[{label:o.title,value}]);
@@ -185,8 +196,8 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  const social=socialReply(input);if(social)return social;
  if(!topics.length)return conversationBoundaryReply(input,false,"neutral");
  if(requiresProof(q)&&!priceQuery.test(q)&&!inclusionsQuery.test(q)&&!topics.includes("booking")){
-  const item=answers.flatMap(a=>a.facts.filter(inclusionFact)).slice(0,1);
-  return reply(t("الأفضل تحكم على جودة الشغل قبل القرار. شوف نماذج حقيقية من أعمال VOCK، وقارن الأسلوب اللي يناسب مشروعك. ", "Judge the work before deciding. Review actual VOCK portfolio examples and compare the style that fits your project. ")+(item.length?t("والخدمات المكتوبة في الكتالوج تقدر تراجعها قبل الحجز.","You can review listed catalogue inclusions before booking."):""),[{label:t("شوف أعمالنا","View portfolio"),href:(l==="ar"?"/ar":"")+"/portfolio"}]);
+  const proof=topics.includes("podcast")?"اسمع جزء من حلقة بسماعة وركّز على وضوح صوت كل ضيف.":topics.includes("reels")?"جرّب تتفرج على ريل من غير صوت. هل الفكرة وصلت من أول لقطة؟":"اختار من أعمالنا مشروع قريب من فكرتك وشوف الإضاءة والصوت وطريقة المونتاج.";
+  return reply(t("عشان تحكم على جودة الشغل، "+proof,"Choose a portfolio example close to your project. Check how clearly it conveys the idea, the audio and the edit."),[{label:t("شوف أعمالنا","View portfolio"),href:(l==="ar"?"/ar":"")+"/portfolio"}]);
  }
  const selectedService=topics.filter(topic=>services.includes(topic));
  if(selectedService.length===1&&!inclusionsQuery.test(q)&&!isComparisonQuestion(input)&&!isAvailabilityQuestion(q)){
