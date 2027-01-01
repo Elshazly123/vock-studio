@@ -1,3 +1,4 @@
+import {dialogueLanguage} from "./bulbul-conversation";
 import {takeChatAllowance,retryAfterWindow} from "./chat-rate-policy";
 import {getCurrentUser} from "./session";
 import {managerAllowed,MONTHLY_MODEL_CALLS,type ManagerTopic,type CustomerTopic} from "./ai-assistant-policy";
@@ -22,6 +23,7 @@ export async function handleChat(request:Request,audience:Audience){
   if(owner&&(!user||!managerAllowed(user)))return assistantJson({error:"forbidden"},403);
   let input;try{input=parseChat(await readAssistantInput(request,CHAT_INPUT_BYTES))}catch{return assistantJson({error:"invalid_request"},400)}
   if(!input)return assistantJson({error:"invalid_request"},400);
+  input={...input,locale:dialogueLanguage(input)};
   if(input.messages.some(m=>privateText(m.content)))return assistantJson({error:"privacy"},400);
   // A correction asks us to re-answer the preceding question, not to ask
   // the customer to repeat the same information. No prior assistant figures

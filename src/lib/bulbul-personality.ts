@@ -64,6 +64,13 @@ export function conversationBoundaryReply(input:ChatInput,owner:boolean,scope:"n
  const l=input.locale,t=(a:string,b:string)=>tr(l,a,b),q=normalizeTurn(lastUserText(input));
  if(scope==="outside")return reply(owner?t("فاهمك، بس تخصصي مساعدتك في إدارة الاستوديو والشغل، مش الاستشارات الشخصية أو المواضيع البعيدة عنه.","I understand, but my role is studio management and business operations, not unrelated personal advice."):t("فاهمك، بس أنا متخصص في التصوير والمحتوى والاستوديو، مش الاستشارات الشخصية أو المواضيع البعيدة عن شغلنا.","I understand, but my expertise is filming, content and the studio, not unrelated personal advice."));
  if(/^(?:ممكن |ينفع |عايز |عاوز )?(?:اتكلم معاك|اكلمك|اسالك|اسألك)(?: شويه| شوية| سؤال)?$/.test(q))return reply(t("أكيد، قولّي.","Of course, go ahead."));
+ if(/^(?:انا )?(?:تمام|كويس|بخير|زي الفل|الحمد لله|الحمدلله|fine|i am fine|i.m good|doing well)(?: الحمد لله| الحمدلله| thanks)?$/.test(q))return reply(t("دايمًا يا رب، سعيد إني بكلمك.","Glad to hear it!"));
+ if(/^(?:بالعربي|بالمصري|عربي|انجليزي|بالانجليزي|(?:in )?(?:english|arabic))(?: please| لو سمحت)?$/.test(q))return reply(t("حاضر، نكمّل بالمصري.","Sure, let's continue in English."));
+ if(/^(?:can i (?:ask you something|talk to you)|are you there|انت معايا|سامعني|بقولك ايه|بقولك اي|بص يا بلبل)$/.test(q))return reply(t("معاك، اتفضل.","I'm here. Go ahead."));
+ if(/محتار|مش عارف ابدا|مش عارف ابدأ|تايه|مش عارف اختار|مش عارف اعمل اي|not sure|where to start|confused|undecided/.test(q))
+  return reply(owner?t("خلّينا نحدد القرار الأول. إيه اللي ضاغط عليك أكتر دلوقتي، الشغل المتأخر ولا المبيعات؟","Which needs attention first, overdue work or sales?"):t("خلّينا نبدأ بالهدف. عايز الناس تعرفك، تفهم منتجك، ولا تطلب منك؟","What's the goal — getting noticed, explaining your product, or getting orders?"));
+ if(/مش مقتنع|مش عاجبني|متضايق|محبط|frustrated|not happy|not convinced/.test(q))
+  return reply(owner?t("إيه اللي محتاج نراجعه، الأرقام ولا القرار المقترح؟","Should we revisit the figures or the recommendation?"):t("إيه اللي مش مناسبك في الاقتراح عشان نغيّره؟","What would you change about the suggestion?"));
  const clarification=owner?t("أنا معاك. قولّي إيه اللي محتاج تراجعه في الشغل؟","I'm listening. What would you like to review about the business?"):t("أنا معاك. ممكن توضح قصدك؟","I'm listening. Could you clarify?");
  // Previous assistant text is used only to prevent a UX loop, not as evidence.
  if(input.messages.at(-2)?.role==="assistant"&&input.messages.at(-2)?.content===clarification)
