@@ -27,7 +27,7 @@ export async function getAiControlView(){
  await owner();
  const [control,usage,pending,decided,lastSettings]=await Promise.all([
   getAiControl(),
-  prisma.aiUsageHour.groupBy({by:["audience","outcome"],where:{hour:{gte:new Date(Date.now()-30*86400000)}},_sum:{hits:true}}),
+  prisma.aiUsageHour.groupBy({by:["audience","outcome"],where:{hour:{gte:new Date(Date.now()-30*86400000)},NOT:{outcome:{startsWith:"quality_"}}},_sum:{hits:true}}),
   prisma.aiApproval.findMany({where:{status:"pending"},orderBy:[{requestedAt:"desc"},{id:"desc"}],take:25,select:{id:true,kind:true,status:true,requestedAt:true,decidedAt:true}}),
   prisma.aiApproval.findMany({where:{status:{not:"pending"}},orderBy:[{requestedAt:"desc"},{id:"desc"}],take:25,select:{id:true,kind:true,status:true,requestedAt:true,decidedAt:true}}),
   prisma.aiControl.findUnique({where:{id:"main"},select:{updatedAt:true,updatedBy:true}})
