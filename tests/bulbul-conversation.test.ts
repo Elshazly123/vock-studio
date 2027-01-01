@@ -304,10 +304,15 @@ for(const [decision,expected] of [["اه","الملفات الخام"],["لا","
 });
 test("no early address request in a generated ad",()=>{
  const s=salesEnding(q("عايز أصور ريلز لبيع القهوة بس مش عايز أظهر، اقترح فكرة قصيرة تجيب طلبات"),"إيد بتصب القهوة. «تحب تطلب؟ ابعتلنا نوع القهوة وعنوانك»");
- assert.doesNotMatch(s,/عنوانك/);assert.match(s,/الطحنة/);
+ assert.doesNotMatch(s,/عنوانك/);assert.match(s,/ذوقك/);
 });
 import {recommendationReply as closeSale} from "../src/lib/bulbul-personality";
 test("a ready buyer only sees the requested duration when catalogue has a much longer option",()=>{
  const r=closeSale(q("عايز أحجز لوكيشن ساعتين"),{kind:"recommend",mode:"local",service:"location",intent:"session",status:"matched",summary:"",checkedAt:"",quote:{label:"Quote",href:"/pricing",external:false},options:[{id:"long",title:"8 hours",quantity:8,price:5000,deposit:null,balance:null,includes:[],description:"",action:{kind:"book",label:"Book",href:"/sets",external:false}}]},2);
  assert.match(r.reply,/ساعتين/);assert.doesNotMatch(r.reply,/٨|8|5000/);assert.deepEqual(r.actions.map(a=>a.kind),["quote"]);
+});
+test("keep the closing line visible when asking for a short product reel",()=>{
+ const i=q("عايز أصور ريلز لبيع القهوة بس مش عايز أظهر، اقترح فكرة قصيرة تجيب طلبات");
+ const out=salesEnding(i,"فكرة ريلز: لقطة مقرّبة لحبوب بتحمص، سلو موشن لصب القهوة في كوب خالي، لقطة قريبة للرغوة والتغليف قدام الكاميرا ومفيش شخص ظاهر. خلي البخار واضح والرغوة كريمية عشان تبان جودة المنتج، «تحب تطلب قهوة جاهزة؟ ابعتلنا اسم المشروب ونجهّزه لك»");
+ assert.ok(out.length<170);assert.match(out,/ابعتلنا/);assert.doesNotMatch(out,/جاهزة/);
 });
