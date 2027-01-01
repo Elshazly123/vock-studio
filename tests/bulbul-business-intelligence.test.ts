@@ -117,3 +117,11 @@ test("portfolio proof and content sales strategy do not invent claims or pressur
  const food=customerConversation(q("عندي مطعم وعايز ازود المبيعات من الريلز تنصحني بإيه؟"),["reels"],[catalog]);assert.match(food.reply,/التحضير للتقديم/);assert.match(food.reply,/الطلبات والاستفسارات/);assert.deepEqual(food.actions,[]);
  const compare=customerConversation(q("عايز أزود المبيعات ريلز ولا بودكاست؟"),["reels","podcast"],[catalog,catalog]);assert.match(compare.reply,/ابدأ بالريلز/);
 });
+
+test("manager shows all configured goals, flags excessive delays and prioritizes gaps",()=>{
+ const s=snapshot();
+ s.goals=buildGoalViews(managerModules,sample,["monthly_sessions","monthly_cash","accepted_quotes","overdue_edits","overdue_followups"].map((key,i)=>({key:key as import("../src/lib/bulbul-core-policy").GoalKey,target:[8,8000,2,0,0][i],version:0})),"ar");
+ const answer=managementReply(q("موقف التارجت الشهري"),s)!.reply;
+ assert.match(answer,/٧٠%/);assert.match(answer,/فوق الحد/);assert.ok(answer.indexOf("الفجوة")<answer.indexOf("محقق"));
+ for(const goal of s.goals)assert.ok(answer.includes(goal.label));
+});

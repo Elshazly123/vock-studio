@@ -12,7 +12,7 @@ import {parseChat,privateText,chatTopic,chatTopics,serviceTopics,chatScope,recov
 import {managementIntent,managementReply,wantsGoalData} from "./bulbul-management";
 import {lastUserText,catalogueIntent,dependentOfferQuery,repairFollowup} from "./bulbul-conversation";
 import {budgetFromTurn,turnQuantity,salesRequirements,type SalesRequirements} from "./bulbul-sales-context";
-import {catalogueDialogue} from "./bulbul-catalogue-dialogue";
+import {budgetAdvice,catalogueDialogue} from "./bulbul-catalogue-dialogue";
 import {chatRecommendationInput,chatSalesRequirements,priorCatalogueBudget} from "./bulbul-intent";
 import {customerConversation,managerConversation,recommendationReply,socialReply,conversationBoundaryReply,dataLimitReply,isInclusionQuestion,isComparisonQuestion} from "./bulbul-personality";
 export async function handleChat(request:Request,audience:Audience){
@@ -73,6 +73,10 @@ export async function handleChat(request:Request,audience:Audience){
    }else if(rec&&!isInclusionQuestion(input)&&!isComparisonQuestion(input)){
     const result=await customerRecommendation(rec,control);
     ({reply:local,actions,verified,deterministic}=recommendationReply(input,result,rec.quantity,rec.budget));
+    if(result.status==="over_budget"&&rec.budget!==null){
+     const advice=budgetAdvice(input.locale,rec,await customerCatalogueChoices(rec.service,input.locale,control));
+     if(advice){local=advice;deterministic=true;verified=[]}
+    }
    }else{
     const answers=await Promise.all(topics.map(topic=>customerAnswer(topic as CustomerTopic,input.locale,control)));
     // Alternate across selected topics so a long catalogue cannot crowd out another.

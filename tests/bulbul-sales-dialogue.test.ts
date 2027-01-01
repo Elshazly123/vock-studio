@@ -90,3 +90,12 @@ test("a correction after a valid unchanged answer asks a targeted question rathe
  assert.equal(repairFollowup(input,false,"التوافر بيتأكد من شاشة الحجز",current),null);
  assert.match(repairFollowup(input,false,current,current)!,/عروض نفس الخدمة.*ميزانيتك.*كل عروض/);
 });
+
+import {budgetAdvice} from "../src/lib/bulbul-catalogue-dialogue";
+test("budget advice distinguishes exact price gaps from missing tiers and never invents rates",()=>{
+ const request={kind:"recommend",locale:"ar",service:"location",intent:"session",quantity:2,budget:600} as const;
+ const a=budgetAdvice("ar",request,choices)!;
+ assert.match(a,/١٥٠ جنيه/);assert.match(a,/٤٠٠ جنيه/);assert.doesNotMatch(a,/ريلز/);
+ assert.equal(budgetAdvice("ar",{...request,budget:1000},choices),null);
+ assert.match(budgetAdvice("ar",request,choices.filter(c=>c.id!=="loc2"))!,/مش لاقي سعر/);
+});

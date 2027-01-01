@@ -92,14 +92,14 @@ export function managementReply(input:ChatInput,s:ManagementSnapshot):Conversati
  const actionFor=(d:Decision)=>({label:d.title,href:d.href});
  const block=(d:Decision,full:boolean)=>d.title+": "+d.evidence+"\n"+d.action+(full?" "+d.check:"");
  const scopedGoals=(s.goals??[]).filter(g=>modules.includes(goalModule(g.key) as ManagerModule));
- const goalLines=scopedGoals.filter(g=>g.target!==null&&g.actual!==null).filter(g=>mode!=="growth"||g.direction==="min").slice(0,3).map(g=>g.label+": "+n(g.actual!)+" / "+n(g.target!)+(g.unit==="EGP"?t(" جنيه"," EGP"):"")+" — "+(g.state==="met"?t("محقق","met"):t("الفجوة ","gap ")+n(g.gap??0)));
+ const goalLines=scopedGoals.filter(g=>g.target!==null&&g.actual!==null).filter(g=>mode!=="growth"||g.direction==="min").sort((a,b)=>Number(b.state==="pending")-Number(a.state==="pending")).slice(0,mode==="goals"?5:3).map(g=>g.label+": "+n(g.actual!)+" / "+n(g.target!)+(g.unit==="EGP"?t(" جنيه"," EGP"):"")+" — "+(g.state==="met"?t("محقق","met"):t("الفجوة ","gap ")+(g.gap===null?t("غير متاحة","unavailable"):n(g.gap)))+(g.direction==="min"&&g.target!>0?" ("+n(Math.floor(g.actual!*1000/g.target!)/10)+"%)":g.direction==="max"&&g.state==="pending"?t(" فوق الحد"," above limit"):""));
  const goalAction={label:t("مراجعة أهداف بلبل","Review Bulbul goals"),href:"/admin/bulbul"};
  if(mode==="goals"){
   if(s.goals===null)return result(t("الأهداف المسجلة مش متاحة دلوقتي. مش هخمن التارجت؛ راجع لوحة بلبل.","Saved goals are unavailable. I won't guess the target; review Bulbul."),[goalAction]);
   if(!goalLines.length)return result(t("مفيش أهداف محددة ببيانات متاحة للفترة الحالية. حدد التارجت من لوحة بلبل الأول عشان أحسب الفجوة وأتابعها.","No configured targets with available data for the current period. Set targets in Bulbul before calculating gaps."),[goalAction]);
   const gapModules=new Set<ManagerModule|undefined>(scopedGoals.filter(g=>g.state==="pending").map(g=>goalModule(g.key)));
   const next=decisions.filter(d=>gapModules.has(d.module)).slice(0,2);
-  return result(t("موقف التارجت الحالي:\n","Current target progress:\n")+goalLines.join("\n")+(next.length?"\n"+t("لتحسين النتيجة: ","To improve results: ")+next.map(d=>d.title).join(" ← "):"")+t("\nالأرقام المسجلة مش توقع للنتيجة النهائية.","\nRecorded figures are not a forecast."),[goalAction,...next.map(actionFor)]);
+  return result(t("موقف التارجت الحالي:\n","Current target progress:\n")+goalLines.join("\n")+(next.length?"\n"+t("لتحسين النتيجة: ","To improve results: ")+next.map(d=>d.action).join(" "):"")+t("\nالأرقام المسجلة مش توقع للنتيجة النهائية.","\nRecorded figures are not a forecast."),[goalAction,...next.map(actionFor)]);
  }
  if(mode==="growth"){
   const collectionGoal=/تحصيل|collections/.test(normalizeTurn(lastUserText(input)));
