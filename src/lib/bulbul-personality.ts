@@ -1,3 +1,4 @@
+import {sceneAdvice} from "./bulbul-advice";
 import {creativeExample,competitor} from "./bulbul-conversation";
 import type {ChatFact,ChatInput} from "./chat-policy";
 import type {CustomerTopic,Language} from "./ai-assistant-policy";
@@ -269,6 +270,8 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  // A consultation is not automatically a request to purchase. Let the
  // existing optional bounded model synthesize scoped facts and give advice.
  // The zero-model fallback gives practical advice, without a made-up promise.
+ const scene=l==="ar"&&topics.includes("reels")?sceneAdvice(q):null;
+ if(scene)return reply(scene,[],false);
  if(topics.includes("reels")&&/فكر[هة]|مثال عملي|ريلز.*طلبات/.test(q)&&l==="ar"){
   const idea=/كرواسون|مخبز/.test(q)?"افتح الكرواسون قدام الميكروفون وسيب صوت القرمشة يسبق الصورة. قرّب على الطبقات من جوه.":/عطور|عطر/.test(q)?"حط عطرين جنب بعض، وصوّر واحد قبل الخروج للشغل والتاني قبل سهرة.":/كنب/.test(q)?"صوّر نفس الركن قبل وبعد ما تحط الكنبة، ومن نفس الزاوية عشان فرق المساحة يبان.":/شنط/.test(q)?"صوّر محتويات الشنطة على الترابيزة، وبعدين ورّي كل حاجة وهي بتاخد مكانها جواها.":/قهو[هة]/.test(q)?"ابدأ بصوت طحن البن واقطع على أول صبّة في الفنجان.":"";
   if(idea)return reply(idea+(/طلبات|مبيعات/.test(q)&&!/من غير بيع|بدون بيع|بلاش بيع/.test(q)?" «ابعتلنا اختيارك في رسالة وهنقولك تفاصيل الطلب».":""),[],false);

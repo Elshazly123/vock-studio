@@ -1,0 +1,32 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {sceneAdvice,weakCreativeReply} from "../src/lib/bulbul-advice";
+import {customerConversation} from "../src/lib/bulbul-personality";
+import {dialogueBrief,parseChat,requestChat,chatTopics} from "../src/lib/chat-policy";
+const example="اقترح فكرة ريلز لبيع ورد من غير ما أظهر";
+const input=parseChat({locale:"ar",messages:[{role:"user",content:example}]})!;
+test("flower request reaches a scoped consultation with an order goal",()=>{
+ assert.match(dialogueBrief("customer",input),/goal signal: orders/);
+ assert.ok(chatTopics("customer",input).includes("reels"));
+ const local=customerConversation(input,["reels"],[]);
+ assert.equal(local.deterministic,false);
+ assert.match(local.reply,/البوكيه.*ابعتلنا/);
+});
+test("reject unusable output and retain original good model copy",async()=>{
+ const run=(content:string)=>requestChat("customer",input,[],"mock",async()=>Response.json({choices:[{finish_reason:"stop",message:{content}}]}));
+ assert.equal(await run("افتتاحية صوتية: هدية بتتكلم. خاتمة صوتية: ابعت مشاعر."),null);
+ const ok="صوّر الورد قبل وبعد التغليف. ابعتلنا لونك المفضل ونرشّحلك بوكيه.";
+ assert.equal(await run(ok),ok);
+});
+for(const [subject,detail] of [["برجر","الحشو"],["ساعات يد","المعصم"],["كوتشي","النعل"],["تيشيرت","جينز"],["جرابات","الجراب"]]){
+ test(subject,()=>{
+ const query="فكرة ريل لبيع "+subject;
+ assert.ok(sceneAdvice(query)?.includes(detail));
+ assert.ok(!sceneAdvice(query+" من غير بيع")?.includes("ابعت"));
+ assert.ok(weakCreativeReply(query+" هوك بس","اطلب دلوقتي"));
+ assert.doesNotMatch(sceneAdvice(query+" هوك فقط")!,/ابعت|صور/);
+ });
+}
+test("preserve custom constraints and commercial questions",()=>{
+ for(const suffix of ["بكام","واتساب","وبرجر","بالإنجليزي","مع خصم","بميزانية محددة","سكريبت"])assert.equal(sceneAdvice(example+" "+suffix),null);
+});
