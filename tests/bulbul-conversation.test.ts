@@ -243,3 +243,26 @@ test("sales video examples close for the viewer only when requested by the goal"
  assert.equal(salesEnding(i,"اطلب دلوقتي"),"اطلب دلوقتي");
  assert.equal(salesEnding(q(first,"رد","مثال فيديو من غير بيع"),"فكرة"),"فكرة");
 });
+test("an off-camera constraint doesn't cancel the order goal, even with the topic first",()=>{
+ const i=q("عايز أصور ريلز لبيع القهوة بس مش عايز أظهر، اقترح فكرة قصيرة تجيب طلبات");
+ const s=salesEnding(i,"لقطة قريبة للبن وCTA بسيط.");
+ assert.match(s,/ابعتلنا/);assert.doesNotMatch(s,/CTA/);
+ assert.equal(salesEnding(i,s),s);
+ assert.match(chatPayload("customer",i,[]).messages[0].content,/exact words/);
+});
+for(const end of ["من غير بيع","بدون دعوة","بلاش CTA","هوك بس","مش عايز طلبات","عايز انتشار"])test("respect changed goal "+end,()=>{
+ const i=q("عايز ريلز تجيب طلبات","تمام","اقترح فكرة "+end);
+ assert.equal(salesEnding(i,"لقطة للبن"),"لقطة للبن");
+});
+for(const text of ["لقيت استوديو تاني أرخص","في مكان أرخص","غيركم أرخص"])test("compare scope before asking for budget "+text,()=>{
+ const r=customerConversation(q(text),["reels"],[{summary:"",facts:[],actions:[]}]);
+ assert.match(r.reply,/شامل/);assert.doesNotMatch(r.reply,/خصم|ميزاني/);assert.equal(r.actions.length,0);
+});
+test("asking for our cheapest location is not a competitor quote",()=>{
+ const r=customerConversation(q("ايه أرخص مكان عندكم"),["location"],[{summary:"",facts:[],actions:[]}]);
+ assert.doesNotMatch(r.reply,/العرض التاني/);
+});
+test("preserve the actual keyword and avoid duplicating the invitation",()=>{
+ const i=q("اقترح فكرة ريلز تجيب طلبات");
+ assert.equal(salesEnding(i,"صوّر الكوب. ابعت كلمة بن"),"صوّر الكوب. ابعت كلمة بن");
+});
