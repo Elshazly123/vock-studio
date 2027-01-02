@@ -101,3 +101,12 @@ test("compact excess questions without inventing a quote",async()=>{
  assert.equal(await ask("بتشتغل في مجال إيه؟ وعايز خصم ١٠ جنيه؟"),null);
  assert.equal(await ask("ورّي النتيجة في ٣ ثواني."),"ورّي النتيجة في ثواني قليلة.");
 });
+import {consultationFallback,consultationIssue} from "../src/lib/bulbul-mind";
+test("uncertainty ends on a concrete answer even if model is unavailable",()=>{
+ const first=chat("عاوز اصور ريلز","إيه مجالك؟","مش عارف أصور إيه أصلا");
+ const next=chat("عاوز اصور ريلز","إيه مجالك؟","مش عارف أصور إيه أصلا","منتج ولا خدمة؟","عندي شركة تشطيبات");
+ const a=conversationPlan(first,"business")!,b=conversationPlan(next,"neutral")!;
+ assert.equal(consultationIssue("قوللي مجالك الأول",a),"repeat_qualification");
+ assert.equal(b.uncertainty,0);
+ assert.match(consultationFallback(next,b,""),/قبل التشطيب/);
+});
