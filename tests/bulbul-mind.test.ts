@@ -110,3 +110,11 @@ test("uncertainty ends on a concrete answer even if model is unavailable",()=>{
  assert.equal(b.uncertainty,0);
  assert.match(consultationFallback(next,b,""),/قبل التشطيب/);
 });
+import {conciseConsultation} from "../src/lib/bulbul-mind";
+test("text-only chat never asks for photo uploads and keeps caption format offline",()=>{
+ const c=chat("عايز ريلز لشركة تشطيبات","ورّي النتيجة","اكتبلي جملة واحدة بس تتحط على أول صورة من غير أي شرح");
+ const plan=conversationPlan(c,"neutral")!;
+ assert.match(consultationFallback(c,plan,""),/الحيطة/);
+ assert.equal(consultationIssue("ابعت صورة من مشروعك",plan),"unsupported_upload");
+ assert.equal(conciseConsultation("ابدأ بأقوى تفصيلة في التشطيب. اقترح تبعت أحسن صورة عندك.",plan),"ابدأ بأقوى تفصيلة في التشطيب.");
+});
