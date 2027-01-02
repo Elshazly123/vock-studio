@@ -1,4 +1,4 @@
-import {salesPlan} from "./bulbul-mind";
+import {salesPlan,conversationPlan} from "./bulbul-mind";
 import {qualityEvent,ticket} from "./bulbul-quality";
 import {salesDialogue,depositRequest} from "./bulbul-intent";
 import {dialogueLanguage} from "./bulbul-conversation";
@@ -49,7 +49,16 @@ export async function handleChat(request:Request,audience:Audience){
   let deterministic=true;
   const scope=chatScope(audience,input),simple=socialReply(input,owner);
   let displayMode:"conversation"|"limited"|null=null;
-  if(simple){
+  const history=scopedHistory(control,audience,input,true);
+  const plan=!owner&&!topics.some(t=>t==="booking"||t==="policy"||t==="contact")&&chatEnabled(process.env)&&control.modelMonthlyLimit>0&&
+   !catalogueIntent(lastUserText(input))&&!depositRequest(input)&&!chatRecommendationInput(input)
+   ?conversationPlan(history,scope):null;
+  if(plan){
+   // Start with the model. No live catalogue/ledger reads or executable actions.
+   // The local reply is constructed only if the gateway cannot answer.
+   deterministic=false;
+   local="";
+  }else if(simple){
    ({reply:local,actions,verified,deterministic}=simple);displayMode="conversation";
   }else if(scope!=="business"){
    ({reply:local,actions,verified,deterministic}=conversationBoundaryReply(input,owner,scope==="outside"?"outside":"neutral"));displayMode="conversation";
@@ -60,7 +69,15 @@ export async function handleChat(request:Request,audience:Audience){
    const {report}=snapshot;
    facts=[{label:"Report date (Cairo)",value:report.day},...report.alerts.slice(0,6).map(a=>({label:a.severity+" · "+a.title,value:a.reason+" "+a.action})),...report.sections.flatMap(s=>[{label:s.title,value:s.description},...s.metrics.map(m=>({label:s.title+" · "+m.label,value:m.value}))])];
    if(report.unavailable.length)facts.push({label:"Unavailable modules",value:report.unavailable.join(", ")});
-   ({reply:local,actions,verified,deterministic}=managementReply(input,snapshot)??managerConversation(input,report));
+   const decision=managementReply(input,snapshot);
+   ({reply:local,actions,verified,deterministic}=decision??managerConversation(input,report));
+   if(decision&&report.sections.length&&!report.unavailable.length&&
+      ["plan","priority","growth"].includes(managementIntent(lastUserText(input)))&&chatEnabled(process.env)){
+    // First give the adviser the server-computed recommendation and its figures.
+    // Keep the same permission-checked links and preserve the report on failure.
+    facts.unshift({label:"Calculated operational brief",value:decision.reply.slice(0,500)});
+    deterministic=false;
+   }
   }else{
    const latest=lastUserText(input);
    const deposit=depositRequest(input);
@@ -144,12 +161,18 @@ export async function handleChat(request:Request,audience:Audience){
    if(token&&await reserveModelCall(limit)){
     await recordAiUsage(audience,topic,"model_reserved");
     if(!await valid())return assistantJson({error:"settings_changed"},409);
-    answer=await requestChat(audience,scopedHistory(control,audience,input),facts,token,fetch,reason=>{failure=reason;console.warn("[bulbul] model fallback:",reason)});
+    answer=await requestChat(audience,plan?history:scopedHistory(control,audience,input),facts,token,fetch,reason=>{failure=reason;console.warn("[bulbul] model fallback:",reason)},!!plan);
     if(answer)mode="ai";
    }else console.warn("[bulbul] model fallback:",token?"quota_unavailable":"project_token_unavailable");
   }
   if(!await valid())return assistantJson({error:"settings_changed"},409);
   await recordAiUsage(audience,topic,mode);
+  if(plan&&!answer){
+   const fallback=simple??customerConversation(history,topics as CustomerTopic[],[]);
+   local=fallback.actions.length||/الكتالوج|توضح قصدك|catalogue|clarify/i.test(fallback.reply)
+    ?(input.locale==="ar"?"جرّب تبدأ بلقطة للنتيجة، وبعدها ورّي خطوة من شغلك توضح للعميل إزاي وصلت لها.":"Start with the result, then show one step that explains how you got there.")
+    :fallback.reply;
+  }
   const weak=!answer&&scope==="business"&&!deterministic?responseIssue(local,input):null;
   const resolved=weak?(owner?(input.locale==="ar"?"تحب أراجع سبب التغيّر ولا أحدد أول خطوة للفريق؟":"Should I examine the change or identify the first team action?"):(input.locale==="ar"?"محتاج مقارنة في السعر، ولا ترشيح يناسب هدف التصوير؟":"Would a price comparison or a recommendation for your shoot help?")):answer??local;
   const followup=recovered?repairFollowup(input,owner,originalPreviousReply,resolved):null;

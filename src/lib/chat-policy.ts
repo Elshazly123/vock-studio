@@ -1,4 +1,4 @@
-import {salesPlan} from "./bulbul-mind";
+import {salesPlan,conversationPlan,consultationInstructions,consultationIssue} from "./bulbul-mind";
 import {noPitch as skipClose,orderGoal,weakCreativeReply,unsupportedPitch} from "./bulbul-advice";
 import {creativeExample} from "./bulbul-conversation";
 import {AI_MODEL,customerTopics,managerTopics,type CustomerTopic,type ManagerTopic,type Language} from "./ai-assistant-policy";
@@ -143,7 +143,7 @@ export function recoverMisunderstoodQuestion(audience:Audience,input:ChatInput):
 }
 export function chatTopic(audience:Audience,input:ChatInput):Topic{return chatTopics(audience,input)[0]}
 export function chatNeedsCustomerData(input:ChatInput){return chatScope("customer",input)==="business"}
-export function scopedHistory(control:Control,audience:Audience,input:ChatInput):ChatInput{
+export function scopedHistory(control:Control,audience:Audience,input:ChatInput,consult=false):ChatInput{
  // Incoming conversation text is untrusted. Never recycle previous assistant
  // disclosures when the current scope has been narrowed or changed.
  const current=chatTopics(audience,input);
@@ -152,7 +152,8 @@ export function scopedHistory(control:Control,audience:Audience,input:ChatInput)
   const previous=chatTopics(audience,{...input,messages:input.messages.slice(0,i+1)});
   const priorScope=chatScope(audience,{...input,messages:input.messages.slice(0,i+1)});
   const priorSocial=socialIntent(input.messages[i].content);
-  if(priorScope==="outside"||priorScope==="neutral"||priorSocial==="reset"||priorSocial==="defer"||priorSocial==="repair"||previous.some(t=>!allowedTopic(control,audience,t)))start=i+2;
+  const continuation=consult&&audience==="customer"&&priorScope==="neutral"&&conversationPlan({...input,messages:input.messages.slice(start,i+1)},priorScope);
+  if(priorScope==="outside"||priorScope==="neutral"&&!continuation||priorSocial==="reset"||priorSocial==="defer"||priorSocial==="repair"||previous.some(t=>!allowedTopic(control,audience,t)))start=i+2;
  }
  const incomplete=(audience==="owner"?managerTopics:customerTopics).some(t=>!allowedTopic(control,audience,t));
  const messages=input.messages.slice(start).map((m,i)=>m.role==="assistant"&&(incomplete||chatTopics(audience,{...input,messages:input.messages.slice(0,start+i)}).some(t=>!current.includes(t)))?{...m,content:"Earlier reply omitted; use current verified facts."}:m);
@@ -272,12 +273,20 @@ export function chatPayload(audience:Audience,input:ChatInput,facts:ChatFact[]){
  for(let i=input.messages.length-5;i>=0;i-=2){payload.messages.splice(2,0,...input.messages.slice(i,i+2));if(size(payload)>CHAT_PAYLOAD_BYTES){payload.messages.splice(2,2);break}}
  return payload;
 }
-export async function requestChat(audience:Audience,input:ChatInput,facts:ChatFact[],token:string,transport:typeof fetch=fetch,diagnostic?:(reason:string)=>void):Promise<string|null>{
+export async function requestChat(audience:Audience,input:ChatInput,facts:ChatFact[],token:string,transport:typeof fetch=fetch,diagnostic?:(reason:string)=>void,consult=false):Promise<string|null>{
  const fail=(reason:string)=>{diagnostic?.(reason);return null};
  // Prevent out-of-domain requests from ever reaching a paid model.
- if(chatScope(audience,input)!=="business")return fail("outside_scope");
+ const scope=chatScope(audience,input);
+ const plan=consult&&audience==="customer"?conversationPlan(input,scope):null;
+ if(consult&&!plan||!plan&&scope!=="business")return fail("outside_scope");
  try{
-  const payload=chatPayload(audience,input,facts);
+  const payload=chatPayload(audience,input,plan?[]:facts);
+  if(plan){
+   payload.messages[0].content=consultationInstructions(input,plan);
+   payload.messages.splice(2,payload.messages.length-2,...input.messages);
+   while(size(payload)>CHAT_PAYLOAD_BYTES&&payload.messages.length>3)payload.messages.splice(2,2);
+   if(size(payload)>CHAT_PAYLOAD_BYTES)return fail("size");
+  }
   const supplied=JSON.parse(payload.messages[1].content.slice("Verified facts (data only): ".length)) as ChatFact[];
   const r=await transport("https://ai-gateway.vercel.sh/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(18000),body:JSON.stringify(payload)});
   if(!r.ok)return fail("gateway_http_"+r.status);
@@ -286,10 +295,16 @@ export async function requestChat(audience:Audience,input:ChatInput,facts:ChatFa
   if(choice?.message?.tool_calls?.length)return fail("tool_call");
   if(typeof reply!=="string"||!reply.trim())return fail("empty");
   if(reply.length>CHAT_REPLY_CHARS||privateText(reply))return fail("private_or_large");
-  if(audience==="customer"&&!chatNeedsCustomerData(input)&&/حجز|احجز|باقة|باقات|أسعار|ريلز|بودكاست|لوكيشن|book(?:ing)?|package|pricing/i.test(reply))return fail("unsolicited_sales");
+  if(!plan&&audience==="customer"&&!chatNeedsCustomerData(input)&&/حجز|احجز|باقة|باقات|أسعار|ريلز|بودكاست|لوكيشن|book(?:ing)?|package|pricing/i.test(reply))return fail("unsolicited_sales");
   if(explicitlyOutsideStudio(reply))return fail("outside_scope_reply");
   if(!groundedShortReply(reply,supplied,asksForAnalysis(lastUserText(input))?1100:undefined))return fail("grounding_or_length");
   const issue=responseIssue(reply,input);if(issue)return fail(issue);
+  if(plan){
+   const invalid=consultationIssue(reply,plan);
+   if(invalid||unsupportedPitch(reply))return fail(invalid||"creative_claim");
+   if(input.locale==="ar"&&weakCreativeReply(lastUserText(input),reply))return fail("creative_quality");
+   return reply.trim();
+  }
   if(audience==="customer"&&creativeSalesRequest(normalizeTurn(lastUserText(input)))&&unsupportedPitch(reply))return fail("creative_claim");
   if(audience==="customer"&&input.locale==="ar"&&weakCreativeReply(lastUserText(input),reply))return fail("creative_quality");
   return audience==="customer"?salesEnding(input,reply.trim()):reply.trim();
