@@ -169,11 +169,11 @@ export async function handleChat(request:Request,audience:Audience){
   await recordAiUsage(audience,topic,mode);
   if(plan&&!answer){
    const fallback=simple??customerConversation(history,topics as CustomerTopic[],[]);
-   local=fallback.actions.length||/الكتالوج|توضح قصدك|catalogue|clarify/i.test(fallback.reply)
+   local=plan.uncertainty===1&&input.locale==="ar"?"نبدأ من شغلك ونطلع منه فكرة بسيطة. بتقدّم منتج ولا خدمة؟":fallback.actions.length||/الكتالوج|توضح قصدك|catalogue|clarify/i.test(fallback.reply)
     ?(input.locale==="ar"?"جرّب تبدأ بلقطة للنتيجة، وبعدها ورّي خطوة من شغلك توضح للعميل إزاي وصلت لها.":"Start with the result, then show one step that explains how you got there.")
     :fallback.reply;
   }
-  const weak=!answer&&scope==="business"&&!deterministic?responseIssue(local,input):null;
+  const weak=!plan&&!answer&&scope==="business"&&!deterministic?responseIssue(local,input):null;
   const resolved=weak?(owner?(input.locale==="ar"?"تحب أراجع سبب التغيّر ولا أحدد أول خطوة للفريق؟":"Should I examine the change or identify the first team action?"):(input.locale==="ar"?"محتاج مقارنة في السعر، ولا ترشيح يناسب هدف التصوير؟":"Would a price comparison or a recommendation for your shoot help?")):answer??local;
   const followup=recovered?repairFollowup(input,owner,originalPreviousReply,resolved):null;
   const finalReply=followup??((recovered?(input.locale==="ar"?"حقك عليّ. ":"Sorry, I misunderstood. "):"")+resolved);

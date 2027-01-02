@@ -1,4 +1,4 @@
-import {salesPlan,conversationPlan,consultationInstructions,consultationIssue} from "./bulbul-mind";
+import {salesPlan,conversationPlan,consultationInstructions,consultationIssue,conciseConsultation} from "./bulbul-mind";
 import {noPitch as skipClose,orderGoal,weakCreativeReply,unsupportedPitch} from "./bulbul-advice";
 import {creativeExample} from "./bulbul-conversation";
 import {AI_MODEL,customerTopics,managerTopics,type CustomerTopic,type ManagerTopic,type Language} from "./ai-assistant-policy";
@@ -297,14 +297,17 @@ export async function requestChat(audience:Audience,input:ChatInput,facts:ChatFa
   if(reply.length>CHAT_REPLY_CHARS||privateText(reply))return fail("private_or_large");
   if(!plan&&audience==="customer"&&!chatNeedsCustomerData(input)&&/حجز|احجز|باقة|باقات|أسعار|ريلز|بودكاست|لوكيشن|book(?:ing)?|package|pricing/i.test(reply))return fail("unsolicited_sales");
   if(explicitlyOutsideStudio(reply))return fail("outside_scope_reply");
+  if(plan){
+   if(unsupportedPitch(reply)||responseIssue(reply,input))return fail("creative_claim");
+   const compact=conciseConsultation(reply,plan);
+   if(!groundedShortReply(compact,[])||responseIssue(compact,input))return fail("consultation_grounding");
+   const invalid=consultationIssue(compact,plan);
+   if(invalid)return fail(invalid);
+   if(input.locale==="ar"&&weakCreativeReply(lastUserText(input),compact))return fail("creative_quality");
+   return compact;
+  }
   if(!groundedShortReply(reply,supplied,asksForAnalysis(lastUserText(input))?1100:undefined))return fail("grounding_or_length");
   const issue=responseIssue(reply,input);if(issue)return fail(issue);
-  if(plan){
-   const invalid=consultationIssue(reply,plan);
-   if(invalid||unsupportedPitch(reply))return fail(invalid||"creative_claim");
-   if(input.locale==="ar"&&weakCreativeReply(lastUserText(input),reply))return fail("creative_quality");
-   return reply.trim();
-  }
   if(audience==="customer"&&creativeSalesRequest(normalizeTurn(lastUserText(input)))&&unsupportedPitch(reply))return fail("creative_claim");
   if(audience==="customer"&&input.locale==="ar"&&weakCreativeReply(lastUserText(input),reply))return fail("creative_quality");
   return audience==="customer"?salesEnding(input,reply.trim()):reply.trim();
