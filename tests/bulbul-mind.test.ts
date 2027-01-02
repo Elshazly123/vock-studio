@@ -60,3 +60,37 @@ for(const answer of ["مش عارف","مش عارفة","معرفش","لسه مش
  assert.doesNotMatch(dataLimitReply(chat("عاوز اصور ريلز","تمام","موضوع جديد","تمام",answer),false).reply,/مجال/);
  });
 }
+
+import {conversationPlan} from "../src/lib/bulbul-mind";
+import {scopedHistory} from "../src/lib/chat-policy";
+import {customerTopics,managerTopics} from "../src/lib/ai-assistant-policy";
+const control={managerEnabled:true,customerEnabled:true,managerTopics,customerTopics,version:1,modelMonthlyLimit:300};
+const thread=chat("عاوز اصور ريلز","بتشتغل في إيه؟","عندي شركة تشطيبات","معاك صور؟","عندي صور بس ومش عايز أظهر");
+test("model receives the customer's own industry and assets without the catalogue",async()=>{
+ const c=scopedHistory(control,"customer",thread,true);
+ assert.equal(c.messages.length,5);
+ let wire="";
+ const answer="ابدأ بصورة الأوضة بعد التشطيب، وارجع لنفس الزاوية قبل الشغل. كده الفرق هيبان من غير ما تظهر.";
+ const result=await requestChat("customer",c,[{label:"unused",value:"internal secret"}],"mock",async(_,opts)=>{
+  wire=String(opts?.body);return Response.json({choices:[{finish_reason:"stop",message:{content:answer}}]});
+ },undefined,true);
+ assert.equal(result,answer);
+ assert.match(wire,/شركة تشطيبات/);assert.match(wire,/عندي صور/);assert.doesNotMatch(wire,/internal secret/);
+});
+test("a disabled topic cannot anchor the consultation",()=>{
+ const c=scopedHistory({...control,customerTopics:customerTopics.filter(t=>t!=="reels")},"customer",thread,true);
+ assert.equal(conversationPlan(c,chatScope("customer",c)),null);
+});
+for(const msg of ["السعر كام","العربون كام","عندكم مواعيد؟","٥ ريلز","خلاص احجز","اكتب كود","إلغاء","رقم واتساب","بكام تصوير الريلز","إيه الباقات؟","عرفني عن نفسك","سعر الدولار"]){
+ test("no freeform handling for "+msg,()=>{
+ const c=chat("عاوز اصور ريلز","تمام",msg);
+ assert.equal(conversationPlan(c,chatScope("customer",c)),null);
+ });
+}
+test("no fabricated price, actions or repeated questions on uncertainty",async()=>{
+ const c=chat("عاوز اصور ريلز","هدفك؟","مش عارف","مجالك؟","مش عارف بردو");
+ for(const content of ["سعره ألف جنيه","حجزتلك","تحب تبدأ بإيه؟","صور كام ريل","العرض ١٠ جنيه"]){
+ const result=await requestChat("customer",c,[],"mock",async()=>Response.json({choices:[{finish_reason:"stop",message:{content}}]}),undefined,true);
+ assert.equal(result,null);
+ }
+});
