@@ -94,3 +94,10 @@ test("no fabricated price, actions or repeated questions on uncertainty",async()
  assert.equal(result,null);
  }
 });
+test("compact excess questions without inventing a quote",async()=>{
+ const c=chat("عاوز اصور ريلز");
+ const ask=(content:string)=>requestChat("customer",c,[],"mock",async()=>Response.json({choices:[{finish_reason:"stop",message:{content}}]}),undefined,true);
+ assert.equal(await ask("بتشتغل في مجال إيه؟ وعايز كام فيديو؟"),"بتشتغل في مجال إيه؟");
+ assert.equal(await ask("بتشتغل في مجال إيه؟ وعايز خصم ١٠ جنيه؟"),null);
+ assert.equal(await ask("ورّي النتيجة في ٣ ثواني."),"ورّي النتيجة في ثواني قليلة.");
+});
