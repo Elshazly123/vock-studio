@@ -10,7 +10,7 @@ const q=(content:string,locale:"ar"|"en"="ar")=>parseChat({locale,messages:[{rol
 const answers:Answer[]=[{summary:"Current catalogue",facts:[{label:"ريلز · ساعة واحدة",value:"١٬٨٦٠ جنيه"},{label:"ريلز · ساعتين",value:"٣٬٤٠٠ جنيه"},{label:"ريلز · يشمل حسب الكتالوج",value:"التصوير"},{label:"باقة 10 ريلز",value:"٦٬٩٥٠ جنيه"}],actions:[{label:"الأسعار",href:"/ar/pricing"},{label:"الحجز",href:"/ar/sets",kind:"book"}]}];
 test("friendly qualifying conversation leads with one question, not a price dump",()=>{
  const r=customerConversation(q("عايز أصور ريلز"),["reels"],answers);
- assert.match(r.reply,/كام ريل/);assert.equal(r.reply.match(/؟/g)?.length,1);assert.doesNotMatch(r.reply,/١٬٨٦٠/);
+ assert.match(r.reply,/الهدف/);assert.doesNotMatch(r.reply,/كام ريل/);assert.equal(r.reply.match(/؟/g)?.length,1);assert.doesNotMatch(r.reply,/١٬٨٦٠/);
  assert.equal(r.deterministic,true);assert.equal(r.actions.length,0);
  assert.match(socialReply(q("السلام عليكم"))!.reply,/وعليكم السلام/);
  assert.equal(socialReply(q("شكرا"))!.reply,"تحت أمرك.");
