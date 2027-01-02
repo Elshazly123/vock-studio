@@ -54,7 +54,8 @@ export function conversationPlan(input:ChatInput,scope:"business"|"outside"|"neu
  }
  if(!anchor)return null;
  const state=salesPlan(input);
- return {uncertainty,brief:state.brief,service:state.service};
+ const lineOnly=/جمل[هة] واحد[هة]|هوك بس|سطر واحد|one line|hook only/.test(q);
+ return {lineOnly,uncertainty,brief:state.brief,service:state.service};
 }
 
 export function consultationInstructions(input:ChatInput,plan:NonNullable<ReturnType<typeof conversationPlan>>){
@@ -68,11 +69,14 @@ export function consultationInstructions(input:ChatInput,plan:NonNullable<Return
   plan.uncertainty>1?"They are stuck. Give a simple ready-to-film example without another question.":plan.uncertainty?"Reduce the choice. Offer an example and at most one easy question. Do not ask for quantity.":"",
   input.locale==="ar"?"رد بالمصري في جملتين قصيرتين بالكتير. لو دي أول رسالة ومقالش مجاله اسأله عنه مرة واحدة. لو متردد اقترح فكرة قبل أي سؤال. ممنوع تكرار السؤال بصيغة مختلفة. لو قال مجاله، اديله فكرة متفصّلة عليه من غير مقدمات. ممنوع أرقام أو توقيتات. بلاش أسئلة ورا بعض.":"",
   "No timecodes, lists, labels or numbers. One concrete visual in plain speech. Do not describe the request back to the user.",
-  plan.brief
+  "This is a text-only chat. Never ask for files, images or uploads. Do not assume your earlier suggested assets exist. No production labels, filler or English jargon in Arabic. Never say سؤال واحد بس.",
+  plan.lineOnly?"Return only a single short headline for the project in the history. No question, label or advice.":plan.brief
  ].join(" ");
 }
 export function consultationIssue(text:string,plan:NonNullable<ReturnType<typeof conversationPlan>>){
  const q=normalizeTurn(text);
+ if(plan.lineOnly&&(text.length>105||/[؟?\n]|[:：]/.test(text)))return "headline_format";
+ if(/(?:ابعت|تبعت|بعتلي|ترسل|ارسل|ارفع|شارك|send|upload).{0,35}(?:صور|ملف|فيديو|photo|image|file|video)/.test(q))return "unsupported_upload";
  if(plan.uncertainty&&/مجالك|مجال ايه|ايه المجال|what industry/.test(q))return "repeat_qualification";
  if(text.length>350||(text.match(/[؟?]/g)?.length??0)>(plan.uncertainty>1?0:1))return "dialogue_length";
  if(/جنيه|عربون|خصم|حجزت|متاح عندنا|عندنا عرض|شامل|السعر|باقة|باقات|رقمك|عنوانك|واتس|نضمن|مضمون|تم الحجز|confirmed|deposit|egp|guarantee|our prices|phone number/.test(q))return "unverified_claim";
@@ -82,13 +86,14 @@ export function consultationIssue(text:string,plan:NonNullable<ReturnType<typeof
 
 // Keep complete sentences only. Never salvage a price, action or personal detail.
 export function conciseConsultation(raw:string,plan:NonNullable<ReturnType<typeof conversationPlan>>){
- const text=raw.trim().replace(/(?:^|\n)\s*[0-9٠-٩][.)-]\s+/g," ").replace(/(?:[0-9٠-٩]{1,2}\s*[-–إلى]+\s*)?[0-9٠-٩]{1,2}\s*(?:ثواني|ثوان|ثانية|ثانيه|ثوانى|seconds?)(?=\s|[.،)]|$)/gi,m=>/seconds?/i.test(m)?"a few seconds":"ثواني قليلة").replace(/[؟?]+/g,m=>m[0]).replace(/(^|\s)[0-9٠-٩]{1,2}\s*(?:ثواني|ثوان|ثانية|ثانيه)(?=\s|[.،]|$)/g,"$1ثواني قليلة");
+ const text=raw.trim().replace(/(?:لقطة افتتاحية|الخطوة الجاية|الخطوة التالية|فكرة ريلز?)\s*[:：]\s*/g,"").replace(/سؤال واحد بس[.!]?/g,"").replace(/(?:^|\n)\s*[0-9٠-٩][.)-]\s+/g," ").replace(/(?:[0-9٠-٩]{1,2}\s*[-–إلى]+\s*)?[0-9٠-٩]{1,2}\s*(?:ثواني|ثوان|ثانية|ثانيه|ثوانى|seconds?)(?=\s|[.،)]|$)/gi,m=>/seconds?/i.test(m)?"a few seconds":"ثواني قليلة").replace(/[؟?]+/g,m=>m[0]).replace(/(^|\s)[0-9٠-٩]{1,2}\s*(?:ثواني|ثوان|ثانية|ثانيه)(?=\s|[.،]|$)/g,"$1ثواني قليلة");
  if(/جنيه|عربون|خصم|حجزت|متاح عندنا|السعر|باقة|باقات|رقمك|عنوانك|واتس|نضمن|مضمون|تم الحجز|confirmed|deposit|egp|guarantee|https?:|www\./i.test(normalizeTurn(raw)))return raw;
  const parts=text.match(/[^.؟?!\n]+[.؟?!]?/g)??[];
  let result="",questions=0;
  for(const part of parts){
   const line=part.trim();
   if(!line)continue;
+  if(/(?:ابعت|تبعت|بعتلي|ترسل|ارسل|ارفع|شارك|send|upload).{0,35}(?:صور|ملف|فيديو|photo|image|file|video)/.test(normalizeTurn(line)))continue;
   if(/[؟?]/.test(line)&&++questions>(plan.uncertainty>1?0:1))continue;
   if((result+" "+line).length>350)break;
   result+=(result?" ":"")+line;
@@ -100,6 +105,11 @@ export function consultationFallback(input:ChatInput,plan:NonNullable<ReturnType
  const ar=input.locale==="ar";
  const users=input.messages.filter(m=>m.role==="user").map(m=>normalizeTurn(m.content));
  const q=users.at(-1)??"";
+ const project=users.join(" ");
+ if(plan.lineOnly){
+  if(/تشطيب|مقاولات|ديكور|ترميم/.test(project))return ar?"قبل ما تختار لون الحيطة، بص على تقفيل الزوايا.":"Before choosing the paint, check the corners.";
+  return ar?"شايف الفرق؟ السر في التفاصيل.":"The difference is in the details.";
+ }
  if(ar&&plan.uncertainty===1)return "خد سؤال بيتكرر من عملائك وخلّي إجابته أول ريل. بتبيع منتج ولا بتقدّم خدمة؟";
  if(ar&&/تشطيب|ديكور|مقاولات|تصميم داخلي|ترميم/.test(q))
   return "افتح بصورة المكان بعد الشغل، وارجع لنفس الزاوية قبل التشطيب. عندك صور للمرحلتين من نفس المشروع؟";
