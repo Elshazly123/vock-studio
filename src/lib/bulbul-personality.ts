@@ -1,6 +1,6 @@
 import {biography} from "./bulbul-profile";
 import {sceneAdvice} from "./bulbul-advice";
-import {creativeExample,competitor} from "./bulbul-conversation";
+import {creativeExample,competitor,uncertainTurn} from "./bulbul-conversation";
 import type {ChatFact,ChatInput} from "./chat-policy";
 import type {CustomerTopic,Language} from "./ai-assistant-policy";
 import type {Answer,Action} from "./ai-assistant-data";
@@ -44,7 +44,7 @@ export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
  const story=biography(question(input),input.locale==="ar");
  if(story){
   const previous=input.messages.at(-3);
-  const continuing=previous?.role==="user"&&biography(normalizeTurn(previous.content),true);
+  const continuing=previous?.role==="user"&&isIdentityIntent(socialIntent(previous.content));
   return reply(continuing?story.replace(/^في حكايتي كطائر افتراضي، |^In my fictional backstory, /,""):story);
  }
  if(currentSocialIntent(input)==="identity_detail"&&/^(?:احكيلي اكتر|كمل|tell me more|go on)$/.test(question(input))){
@@ -74,7 +74,7 @@ export function socialReply(input:ChatInput,owner=false):ConversationReply|null{
   case "wellbeing":return reply(t("تمام، جاهز أساعدك. إنت عامل إيه؟","I'm here and ready to help. How are you?"));
   case "identity":
   case "identity_repair":{
-   const introduction=owner?t("أنا بلبل، مديرك المساعد الذكي في VOCK. براجع البيانات المتاحة وبقترح أولويات وقرارات، والتنفيذ بموافقة الإدارة.","I'm Bulbul, VOCK's AI operations advisor. I review available data and recommend priorities and decisions; management authorizes execution."):t("أنا بلبل، مستشارك الذكي للتصوير والمحتوى في VOCK. بفهم هدفك وبساعدك تختار الأنسب وتعرف تفاصيل الخدمات والأسعار والحجز.","I'm Bulbul, VOCK's AI filming and content advisor. I help you choose what fits your goals and understand services, pricing and booking.");
+   const introduction=owner?t("أنا بلبل، مديرك المساعد الذكي في VOCK. براجع البيانات المتاحة وبقترح أولويات وقرارات، والتنفيذ بموافقة الإدارة.","I'm Bulbul, VOCK's AI operations advisor. I review available data and recommend priorities and decisions; management authorizes execution."):t("أنا بلبل، طائر VOCK الافتراضي ومستشارك الذكي في التصوير. في حكايتي عندي ٢٩ سنة ومن مدينة نصر. بحب أطلّع من الفكرة البسيطة لقطة تبيع.","I'm Bulbul, VOCK's AI filming and content advisor. I help you choose what fits your goals and understand services, pricing and booking.");
    return reply(kind==="identity_repair"?t("حقك عليّ، سؤالك واضح. ","Sorry, your question is clear. ")+introduction:introduction);
   }
   case "identity_detail":return reply(owner?t("أنا بلبل، مديرك المساعد الذكي في VOCK. أقدر أراجع مؤشرات الحجوزات والتحصيل والمبيعات والمونتاج حسب البيانات والصلاحيات المتاحة، وأحدد الأولويات وأقترح قرارات. مش بأنفّذ قرارات من غير موافقة الإدارة.","I'm Bulbul, VOCK's AI operations advisor. I can review authorized booking, collections, sales and editing metrics, identify priorities and recommend decisions. Management approval is required for execution."):t("أنا بلبل، مستشارك الذكي في VOCK. لو عندك فكرة محتوى، أساعدك تختار بين الريلز والبودكاست والتصوير واللوكيشن حسب هدفك وميزانيتك. أوضح الأسعار والخدمات من البيانات المتاحة، وأرشدك للحجز لو حبيت.","I'm Bulbul, VOCK's AI advisor. I help you choose reels, podcasts, photography or studio rental based on your goals and budget. I explain services and prices from available data, and guide you through booking if you wish."));
@@ -105,8 +105,31 @@ export function conversationBoundaryReply(input:ChatInput,owner:boolean,scope:"n
   return reply(owner?t("ممكن أكون فهمتك غلط. أقدر أساعدك في مراجعة الحجوزات والتحصيل والمبيعات وأولويات الشغل.","I may have misunderstood. I can help review bookings, collections, sales and business priorities."):t("ممكن أكون فهمتك غلط. أنا بلبل، مستشارك في VOCK، وأقدر أساعدك في التصوير والمحتوى وتفاصيل الخدمات.","I may have misunderstood. I'm Bulbul, VOCK's advisor for filming, content and studio services."));
  return reply(clarification);
 }
+// Only inherit a short answer from a recent customer request for reels.
+function reelDiscovery(input:ChatInput){
+ if(input.locale!=="ar")return null;
+ const q=question(input);
+ if(/^(?:انا )?(?:عايز|عاوز|عايزه|عايزة|محتاج|حابب|نفسي) (?:ا?صور|اعمل) ريلز?(?: عندكم| معاكم)?$/.test(q))
+  return reply("خلّينا نحدد الهدف الأول. عايز الريلز تجيب طلبات ولا تعرّف الناس بشغلك؟");
+ const unsure=uncertainTurn(q);
+ if(!unsure&&!/^(?:طلبات|مبيعات|انتشار|تعريف بالبراند|عايز ابيع|الاتنين)$/.test(q))return null;
+ let repeats=0,goal="";
+ for(const turn of input.messages.slice(0,-1).reverse()){
+  if(turn.role!=="user")continue;
+  const prior=normalizeTurn(turn.content);
+  if(uncertainTurn(prior)){repeats++;continue}
+  if(/^(?:طلبات|مبيعات|انتشار|تعريف بالبراند|عايز ابيع|الاتنين)$/.test(prior)){goal=goal||prior;continue}
+  if(!/ريلز?/.test(prior)||/بودكاست|لوكيشن|عربون|الغاء|دفعت|استرداد/.test(prior))break;
+  if(unsure&&repeats)return reply("جرّب تبدأ بريل واحد. صوّر شغلك وهو بيتعمل، وابدأ بالنتيجة وبعدين ورّي الخطوات. كده عندك أول فكرة من غير ما تختار باقة دلوقتي.");
+  if(unsure&&!goal)return reply("ولا يهمك. نبدأ بسؤال بيتكرر من عملائك ونحوّله لريل قصير. شغلك في مجال إيه؟");
+  const target=unsure?goal:q;
+  return reply(/انتشار|تعريف/.test(target)?"ابدأ بلقطة للنتيجة النهائية، وبعدها ورّي تفصيلة من الكواليس تميّز شغلك. بتقدّم إيه؟":"ابدأ بمشكلة عند العميل، وورّيه الحل وهو بيتجرّب. اختم بخطوة واحدة للطلب. بتبيع إيه عشان نختار أول لقطة؟");
+ }
+ return null;
+}
 export function dataLimitReply(input:ChatInput,owner:boolean):ConversationReply{
  if(!owner&&input.locale==="ar"){
+  const discovery=reelDiscovery(input);if(discovery)return discovery;
   const idea=sceneAdvice(latest(input));
   if(idea)return reply(idea);
  }
@@ -215,6 +238,7 @@ export function customerConversation(input:ChatInput,topics:CustomerTopic[],answ
  const chooseActions=(...a:(Action|undefined)[])=>safeActions(...a).slice(0,2);
  const social=socialReply(input);if(social)return social;
  if(!topics.length)return conversationBoundaryReply(input,false,"neutral");
+ if(topics.length===1&&topics[0]==="reels"){const discovery=reelDiscovery(input);if(discovery)return discovery;}
  if(l==="ar"&&topics.includes("reels")&&!topics.some(x=>["policy","contact","booking"].includes(x))&&
     !/بكام|سعر|احجز|عربون|استرداد/.test(q)&&
     /خايف|متردد|قلقان|محدش هيطلب|محدش يطلب|مش ضامن|مش واثق/.test(q)&&

@@ -1,3 +1,5 @@
+import {customerConversation,dataLimitReply} from "../src/lib/bulbul-personality";
+import {salesDialogue} from "../src/lib/bulbul-intent";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {parseChat,chatScope,requestChat,chatTopics} from "../src/lib/chat-policy";
@@ -37,3 +39,24 @@ test("follow-up reaches gateway with objection and goal, but standalone request 
  assert.match(system,/Stage objection, goal orders, concern risk/);
  assert.equal(socialReply(chat("سنك كام","٢٩","واتولدت فين؟"))!.reply,"اتولدت في مدينة نصر بالقاهرة.");
 });
+test("Egyptian mobile spelling in a continuous conversation",()=>{
+ const turns:string[]=[];
+ for(const [msg,pattern] of [["عرفنى عن نفسك",/بلبل.*٢٩/],["بتحب اى",/القهوة/],["عاوز اصور ريلز",/طلبات/],["مش عارف",/مجال/],["مش عارف بردو",/بريل واحد/]] as const){
+  turns.push(msg);
+  const c=salesDialogue(chat(...turns));
+  const social=socialReply(c);
+  if(!social)assert.deepEqual(chatTopics("customer",c),["reels"]);
+  const r=social??customerConversation(c,["reels"],[]);
+  assert.match(r.reply,pattern);
+  assert.doesNotMatch(r.reply,/توضح قصدك|كام ريل/);
+  turns.push(r.reply);
+ }
+});
+for(const answer of ["مش عارف","مش عارفة","معرفش","لسه مش محدد","مش عارف كام ريل"]){
+ test("uncertain about count "+answer,()=>{
+ const c=chat("عاوز اصور ريلز","كام ريل في الجلسة؟",answer);
+ assert.deepEqual(chatTopics("customer",c),["reels"]);
+ assert.match(dataLimitReply(c,false).reply,/مجال/);
+ assert.doesNotMatch(dataLimitReply(chat("عاوز اصور ريلز","تمام","موضوع جديد","تمام",answer),false).reply,/مجال/);
+ });
+}

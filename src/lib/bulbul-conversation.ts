@@ -86,9 +86,11 @@ export function currentSocialIntent(input:ChatInput):SocialIntent|null{
 
 // Only genuinely dependent short turns inherit a prior data scope. A fresh
 // open question should not be silently answered using yesterday's subject.
+export const uncertainTurn=(q:string)=>/^(?:(?:انا|بصراح[هة]|والله|لسه|لا|برضو|بردو) )*(?:مش ?عارف[هة]?|معرفش|مش محدد[هة]?|محتار[هة]?|مش متاكد[هة]?|مش عارفين|معنديش فكر[هة]|مش عارف[هة]? احدد|مش عارف[هة]? كام)(?: (?:لسه|بصراح[هة]|برضه|برده|برضو|بردو|والله|العدد|ريل|ريلز|بالظبط|كام))*$/u.test(q);
 export function followsPriorScope(text:string){
  const q=normalizeTurn(text);
  if(socialIntent(text))return false;
+ if(uncertainTurn(q)||/^(?:طلبات|مبيعات|انتشار|تعريف بالبراند|عايز ابيع|الاتنين)$/.test(q))return true;
  if(/^(?:(?:طب|طيب|تمام) )?(?:(?:تنصحني|ممكن) )?(?:ابدا ازاي|ازاي ابدا|ابدا بايه|اعمل ايه|اختار ازاي|تنصحني بايه|how should i start|where do i start|what should i do)$/.test(q))return true;
  if(/^(?:(?:طب|طيب|تمام|لا) )?(?:(?:لو|خليها|عايز|عاوز) )?(?:ساع[ةه](?: واحد[ةه])?|ساعتين|[0-9]+ ?(?:ساع[ةه]|ساعات|hours?)|one hour|two hours)(?: بس)?(?: بكام| بكام بقي| سعرها كام| هتبقي بكام| بكم)?$/.test(q))return true;
  if(catalogueIntent(text)==="alternatives"||dependentOfferQuery(text))return true;
